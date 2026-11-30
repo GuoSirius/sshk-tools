@@ -103,6 +103,30 @@ describe('content:writeFile 门控收窄（#189）', () => {
   })
 })
 
+describe('content:templateSlots（extends 模板插槽清单）', () => {
+  it('子模板 extends 母版时返回母版 slot_* 清单，且落点只取系统根内文件', async () => {
+    // 母版放系统根（@system/），子模板放自定义根（@root/），验证双根解析 + 继承展开
+    mkdirSync(path.join(roots.system, 'base/template/std'), { recursive: true })
+    mkdirSync(path.join(roots.custom, 'procell/template/std/v1'), { recursive: true })
+    writeFileSync(path.join(roots.system, 'base/template/std/master.njk'),
+      '{% block css %}{% endblock %}{{ slot_header | safe }}|{{ slot_body | safe }}|{{ slot_footer | safe }}')
+    writeFileSync(path.join(roots.custom, 'procell/template/std/v1/template.njk'),
+      "{% extends '@system/base/template/std/master.njk' %}{% block css %}<link rel=\"stylesheet\" href=\"@root/x.css\" />{% endblock %}")
+    const res = (await handlersOf(false).get('content:templateSlots')!({
+      source: 'custom', file: 'procell/template/std/v1/template.njk',
+    })) as string[]
+    expect(res).toEqual(['header', 'body', 'footer'])
+  })
+
+  it('无 extends 的模板返回自身 slot_*；file 缺失抛 validation', async () => {
+    mkdirSync(path.join(roots.system, 'elab/template/std/v1'), { recursive: true })
+    writeFileSync(path.join(roots.system, 'elab/template/std/v1/template.njk'), '{{ slot_body }}{{ slot_body }}{{ slot_foot | safe }}')
+    const h = handlersOf(false)
+    expect(await h.get('content:templateSlots')!({ source: 'system', file: 'elab/template/std/v1/template.njk' })).toEqual(['body', 'foot'])
+    await expect(h.get('content:templateSlots')!({ source: 'system', file: '' })).rejects.toThrow('file 必填')
+  })
+})
+
 describe('content:readFile 覆盖层优先', () => {
   it('覆盖命中返回覆盖内容；未覆盖文件回落系统根；无文件返回 null', async () => {
     mkdirSync(path.join(roots.system, path.dirname(SAMPLE)), { recursive: true })

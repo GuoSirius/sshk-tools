@@ -21,7 +21,7 @@ import { loadEdmModel } from './edm-manifest.js'
 import { collectSystemCssContent } from '../core/system-css.js'
 import { resolveCssBundle } from '../core/css-resolve.js'
 import { mergeFragmentPolicy } from '../core/fragment-policy.js'
-import { extractSlotKeysFromSource } from '../core/slots.js'
+import { extractSlotKeysFromTemplate } from '../core/template-loader.js'
 import { unifiedBrandId } from './edm-brand-identity.js'
 
 const sysBrandId = unifiedBrandId
@@ -83,6 +83,27 @@ async function versionCss(
 
 const systemVersionCss = (root: string, brandCode: string, kind: 'fragment' | 'template', familyCode: string, dir: string, html: string): Promise<string> =>
   versionCss(root, root, root, brandCode, kind, familyCode, dir, html)
+
+/** 版本 slot 清单：extends 模板的 slot_* 在母版，须展开继承链（与 versionCss 同一套 roots 语义） */
+function versionSlots(
+  root: string,
+  systemRoot: string,
+  customRoot: string,
+  brandCode: string,
+  kind: 'fragment' | 'template',
+  familyCode: string,
+  dir: string,
+  html: string,
+): string[] {
+  return extractSlotKeysFromTemplate(html, {
+    sourceRoot: root,
+    systemRoot,
+    customRoot,
+    versionDir: path.join(root, brandCode, kind, familyCode, dir || 'default'),
+  })
+}
+const systemVersionSlots = (root: string, brandCode: string, kind: 'fragment' | 'template', familyCode: string, dir: string, html: string): string[] =>
+  versionSlots(root, root, root, brandCode, kind, familyCode, dir, html)
 
 /**
  * 播种系统内容进 NeDB（幂等；返回本次实际新增条数）。
@@ -181,7 +202,7 @@ export async function seedSystemContent(repo: Repository, root: string): Promise
             css: await systemVersionCss(root, b.code, 'template', fam.code, v.dir, html),
             cssMode: 'inline' as const,
           },
-          slots: extractSlotKeysFromSource(html).map((key) => ({ key, type: '', required: false, multiple: false })),
+          slots: systemVersionSlots(root, b.code, 'template', fam.code, v.dir, html).map((key) => ({ key, type: '', required: false, multiple: false })),
           dataSchema: fam.meta.dataSchema,
           fields: v.meta.fields ?? undefined,
           sampleData: v.sample ?? undefined,
@@ -326,7 +347,7 @@ export async function seedCustomContent(repo: Repository, root: string, systemRo
             css: await versionCss(root, systemRoot, root, b.code, 'template', fam.code, v.dir, html),
             cssMode: 'inline' as const,
           },
-          slots: extractSlotKeysFromSource(html).map((key) => ({ key, type: '', required: false, multiple: false })),
+          slots: versionSlots(root, systemRoot, root, b.code, 'template', fam.code, v.dir, html).map((key) => ({ key, type: '', required: false, multiple: false })),
           dataSchema: fam.meta.dataSchema,
           fields: v.meta.fields ?? undefined,
           sampleData: v.sample ?? undefined,

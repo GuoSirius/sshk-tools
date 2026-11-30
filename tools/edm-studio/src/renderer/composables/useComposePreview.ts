@@ -5,7 +5,6 @@ import type { PlacementItem, SlotDef } from '../compose-types'
 import { normalizeFields, type FieldDef } from '../sample-schema'
 import { api } from '../tool-api'
 import { mergeFragmentPolicy, policyAllows, type FragmentPolicy } from '../../core/fragment-policy'
-import { extractSlotKeysFromSource } from '../../core/slots'
 import type { Source, TreeNode } from './useContentTree'
 
 /**
@@ -99,8 +98,12 @@ export function useComposePreview(deps: ComposePreviewDeps): ComposePreview {
               }
               if (n.data.cat === 'template') {
                 try {
-                  tslots[slotCacheKey(ver)] = extractSlotKeysFromSource(await deps.read(ver.data.sourcePath, ver.data.source))
-                } catch { /* 忽略单版本源码读取失败 */ }
+                  // extends 子模板的 slot_* 在母版：交主进程展开继承链后提取，渲染侧不再纯文本扫描
+                  tslots[slotCacheKey(ver)] = (await api('content:templateSlots', {
+                    file: ver.data.sourcePath,
+                    source: ver.data.source,
+                  })) as string[]
+                } catch { /* 忽略单版本读取失败 */ }
               }
             }
           } catch { /* 忽略单族解析失败 */ }

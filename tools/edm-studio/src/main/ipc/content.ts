@@ -8,6 +8,7 @@ import { renderSystemPreview, renderSystemCompose, type SystemSelector } from '.
 import { resolveEntitySample } from '../../core/sample-data.js'
 import { resolveRenderMeta } from '../render-meta.js'
 import { hasSampleOverride, isSampleFile, readSampleOverride, resetSampleOverride, writeSampleOverride } from '../sample-overlay.js'
+import { extractSlotKeysFromTemplate, type TemplateRoots } from '../../core/template-loader.js'
 import { SYSTEM_FILE_EXTS, type ActionHandler, type EdmIpcContext, type Payload } from './context'
 
 /**
@@ -40,6 +41,32 @@ export function registerContentActions(ctx: EdmIpcContext, handlers: Map<string,
     } catch {
       return null
     }
+  })
+
+  /**
+   * 继承感知的模板 slot 清单（2026-11-30 extends 模板插槽区消失修复）。
+   * 子模板 `{% extends %}` 后 slot_* 只在母版，渲染器侧纯文本扫描看不见；
+   * 统一由主进程展开继承链后提取，与 CSS 收集同一套 loader 前缀语义。
+   */
+  handlers.set('content:templateSlots', async (data: Payload) => {
+    const source = str(data, 'source') === 'custom' ? 'custom' : 'system'
+    const root = ctx.resolveContentRoot(source)
+    const file = str(data, 'file')
+    if (!file) throw new AppError('file 必填', 'validation')
+    const abs = ctx.confine(root, file)
+    let html: string
+    try {
+      html = await fs.readFile(abs, 'utf8')
+    } catch {
+      return []
+    }
+    const roots: TemplateRoots = {
+      systemRoot: ctx.resolveContentRoot('system'),
+      customRoot: ctx.resolveContentRoot('custom'),
+      sourceRoot: root,
+      versionDir: path.dirname(abs),
+    }
+    return extractSlotKeysFromTemplate(html, roots)
   })
 
   handlers.set('content:writeFile', async (data: Payload) => {

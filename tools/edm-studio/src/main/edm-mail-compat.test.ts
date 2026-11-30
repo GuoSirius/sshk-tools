@@ -54,6 +54,8 @@ const COMPAT_WAIVERS: Record<string, string[]> = {
   // 渐变带纯色回落）；火焰装饰 ::after 的 absolute/transform 属渐进增强，邮件客户端剥离不影响布局。
   'procell/css/standard-default.css': ['伪元素', '交互伪类', '结构性伪类', '绝对定位', '变换'],
   'procell/template/standard/default/css/template.css': ['阴影'],
+  // 导航链接 hover 变色属渐进增强（邮件客户端剥掉后保留基础色 #2ebac0，不影响布局）。
+  'procell/fragment/header/default/css/header.css': ['交互伪类'],
   // webinar 标题白底横条用 absolute + calc 向左溢出 16px 覆盖父级 padding，
   // 属渐进增强（邮件客户端剥离后退化为本格白底，不影响正文布局）。
   'elabscience/fragment/webinar/default/fragment.njk': ['绝对定位', 'calc 计算'],

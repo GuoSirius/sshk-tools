@@ -10,6 +10,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import nunjucks from 'nunjucks'
+import { extractSlotKeysFromSource } from './slots.js'
 
 export interface TemplateRoots {
   systemRoot: string
@@ -99,5 +100,70 @@ export function expandTemplateRefs(
   } catch (err) {
     console.warn(`[edm] 模板继承展开失败，CSS 引用按原始源码收集：${(err as Error).message.split('\n')[0]}`)
     return source
+  }
+}
+
+/**
+ * 插槽表达式在「结构展开」阶段的临时哨兵：把 `{{ slot_x | safe }}` 换成纯文本，
+ * 避免空 ctx 的 nunjucks 展开把 slot 求值成空（结果便无法再提取 slot_*）。
+ * 母版 njk 经 loader 读入时同样 masking，故 extends 继承来的 slot 也保留。
+ */
+const SLOT_EXPR_RE = /\{\{\s*slot_([A-Za-z_][\w-]*)\s*(?:\|[^\}]*)?\}\}/g
+const SLOT_SENTINEL_PREFIX = '@@EDMSLOT_'
+const SLOT_SENTINEL_SUFFIX = '@@'
+
+function maskSlotExprs(src: string): string {
+  return src.replace(SLOT_EXPR_RE, (_all, key: string) => `${SLOT_SENTINEL_PREFIX}${key}${SLOT_SENTINEL_SUFFIX}`)
+}
+
+/** 哨兵 → slot key，展开后按出现顺序去重；同时兼容未被 mask 的真实 `{{ slot_* }}` */
+function slotKeysFromExpanded(html: string): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  const re = new RegExp(`${SLOT_SENTINEL_PREFIX}([A-Za-z_][\\w-]*)${SLOT_SENTINEL_SUFFIX}`, 'g')
+  for (const m of html.matchAll(re)) {
+    const key = m[1]
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    out.push(key)
+  }
+  // 母版/子模板里若有 mask 正则未覆盖的写法（如带空白的过滤器链），回落原始提取作为补充
+  for (const key of extractSlotKeysFromSource(html)) {
+    if (!seen.has(key)) { seen.add(key); out.push(key) }
+  }
+  return out
+}
+
+/**
+ * 继承感知的 slot 提取（2026-11-30 extends 模板插槽区消失修复）。
+ *
+ * 背景：#213 定「njk 源码为 slot 唯一真相源」，但 `extractSlotKeysFromSource` 只扫单文件源码；
+ * 子模板改为 `{% extends %}` 后 slot_* 只在母版，静态扫描得到空清单 → 片段预览不显示插槽区。
+ *
+ * 口径：与 CSS 提取（expandTemplateRefs）同样先展开继承结构，但**不能**用其空 ctx 结果——
+ * 那会把 `{{ slot_x | safe }}` 求值成空。此处用带哨兵的 loader，把每个 slot 表达式替换为纯文本后
+ * 再展开，母版继承来的 slot 同样以哨兵形式出现在结果里，最后按出现顺序还原为 key。
+ * 失败（母版缺失/语法错）回退原始源码提取，保证不中断。
+ */
+export function extractSlotKeysFromTemplate(
+  source: string,
+  roots: TemplateRoots,
+  memory: MemoryTemplates = new Map(),
+): string[] {
+  if (!/\{%\s*(extends|include|import)\b/.test(source)) return extractSlotKeysFromSource(source)
+  try {
+    const base = new TemplateLoader(roots, memory)
+    const loader: nunjucks.ILoader = {
+      getSource(name) {
+        const got = base.getSource(name)
+        return { ...got, src: maskSlotExprs(got.src) }
+      },
+    }
+    const env = new nunjucks.Environment(loader, { throwOnUndefined: false, autoescape: false })
+    const expanded = env.renderString(maskSlotExprs(source), {})
+    return slotKeysFromExpanded(expanded)
+  } catch (err) {
+    console.warn(`[edm] 插槽继承展开失败，按原始源码提取：${(err as Error).message.split('\n')[0]}`)
+    return extractSlotKeysFromSource(source)
   }
 }

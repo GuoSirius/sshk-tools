@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { TemplateLoader, expandTemplateRefs, memTemplateName, resolveTemplatePath, type TemplateRoots } from './template-loader'
+import { TemplateLoader, expandTemplateRefs, extractSlotKeysFromTemplate, memTemplateName, resolveTemplatePath, type TemplateRoots } from './template-loader'
 import { renderMail } from './render'
 import { resolveCssBundle } from './css-resolve'
 import { extractCssHrefs, stripCssLinks } from './css-refs'
@@ -168,5 +168,39 @@ describe('extends + block css 收集（2026-11-30 修复）', () => {
     const child = "{% extends '@system/not-exist.njk' %}<link rel=\"stylesheet\" href=\"@system/css/fallback.css\" />"
     const expanded = expandTemplateRefs(child, r)
     expect(expanded).toBe(child)
+  })
+})
+
+describe('继承感知的 slot 提取（2026-11-30 extends 模板插槽区消失修复）', () => {
+  it('子模板 extends 母版时，slot 清单来自母版且保持出现顺序', () => {
+    const root = tmp()
+    const r = rootsOf(root)
+    put(path.join(r.systemRoot, 'base/master.njk'),
+      '<head>{% block css %}<link rel="stylesheet" href="@system/css/base.css" />{% endblock %}</head>' +
+      '<body>{{ slot_header | safe }}{{ slot_body | safe }}{{ slot_footer | safe }}</body>')
+    const child = "{% extends '@system/base/master.njk' %}{% block css %}<link rel=\"stylesheet\" href=\"@root/procell.css\" />{% endblock %}"
+    expect(extractSlotKeysFromTemplate(child, r)).toEqual(['header', 'body', 'footer'])
+  })
+
+  it('无 extends 时行为与原 extractSlotKeysFromSource 一致（slot 表达式不被求值）', () => {
+    const root = tmp()
+    const r = rootsOf(root)
+    const src = '<div>{{ slot_body | safe }}</div><div>{{ slot_header }}</div>'
+    expect(extractSlotKeysFromTemplate(src, r)).toEqual(['body', 'header'])
+  })
+
+  it('include 引入的 slot 也能提取', () => {
+    const root = tmp()
+    const r = rootsOf(root)
+    put(path.join(r.versionDir, 'slots.njk'), '{{ slot_promo | safe }}')
+    const src = "<div>{% include './slots.njk' %}</div><div>{{ slot_body | safe }}</div>"
+    expect(extractSlotKeysFromTemplate(src, r)).toEqual(['promo', 'body'])
+  })
+
+  it('母版缺失时回退原始源码提取，不抛错', () => {
+    const root = tmp()
+    const r = rootsOf(root)
+    const child = "{% extends '@system/not-exist.njk' %}{{ slot_body | safe }}"
+    expect(extractSlotKeysFromTemplate(child, r)).toEqual(['body'])
   })
 })
