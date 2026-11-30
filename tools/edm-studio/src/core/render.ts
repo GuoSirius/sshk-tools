@@ -4,6 +4,7 @@ import { EDM_JUICE_OPTIONS } from './juice-options.js'
 import { htmlMinify } from './minify.js'
 import { createHash } from 'node:crypto'
 import { injectCss } from './css-bundle.js'
+import { stripCssLinks } from './css-refs.js'
 import { buildRenderMeta, EMPTY_RENDER_META, type RenderMeta } from './render-meta.js'
 import { TemplateLoader, type TemplateRoots, type MemoryTemplates } from './template-loader.js'
 
@@ -59,8 +60,12 @@ export async function renderMail(input: RenderInput): Promise<RenderStages> {
   const rendered = loader && input.templateName
     ? env.render(input.templateName, context)
     : env.renderString(input.templateHtml, context)
+  // extends 母版带入的 stylesheet link（block 外的 @system/… 等逻辑 URI）在渲染后才出现，
+  // 其 CSS 已由 resolveCssBundle 收集进 cssBundle —— 渲染后统一剥离，避免逻辑 URI 残留产物。
+  // 仅在 CSS 链路内（cssBundle 显式传入）剥离，裸调用 renderMail 保持原样。
+  const withoutLinks = input.cssBundle !== undefined ? stripCssLinks(rendered) : rendered
   // css 汇集结果放最前，juice 的 applyStyleTags 会把它内联到 style 属性
-  const assembled = injectCss(rendered, input.cssBundle ?? '')
+  const assembled = injectCss(withoutLinks, input.cssBundle ?? '')
 
   // 全套邮件兼容选项见 juice-options.ts（对齐 juice-email-cli 默认配置，静态打进 exe）
   const inlined = juice(assembled, EDM_JUICE_OPTIONS)

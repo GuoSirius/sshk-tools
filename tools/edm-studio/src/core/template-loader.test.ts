@@ -2,8 +2,10 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { TemplateLoader, memTemplateName, resolveTemplatePath, type TemplateRoots } from './template-loader'
+import { TemplateLoader, expandTemplateRefs, memTemplateName, resolveTemplatePath, type TemplateRoots } from './template-loader'
 import { renderMail } from './render'
+import { resolveCssBundle } from './css-resolve'
+import { extractCssHrefs, stripCssLinks } from './css-refs'
 
 const dirs: string[] = []
 function tmp(): string {
@@ -112,5 +114,59 @@ describe('extends / include 跨文件渲染（需求 2）', () => {
       memoryTemplates: mem,
     })
     expect(stages.assembled).toContain('<em>嵌套</em>')
+  })
+})
+
+describe('extends + block css 收集（2026-11-30 修复）', () => {
+  it('母版 block 的 <link> 经展开后能被 CSS 提取；slot 变量不被展开求值', async () => {
+    const root = tmp()
+    const r = rootsOf(root)
+    // 母版：block 内放 base.css，block 外放 layout.css
+    put(path.join(r.systemRoot, 'base/master.njk'),
+      '<head><link rel="stylesheet" href="@system/css/layout.css" />{% block css %}<link rel="stylesheet" href="@system/css/base.css" />{% endblock %}</head><body class="child">{{ slot_body | safe }}</body>')
+    put(path.join(r.systemRoot, 'css/layout.css'), '.layout{color:red}')
+    put(path.join(r.systemRoot, 'css/base.css'), '.base{color:blue}')
+
+    const child = "{% extends '@system/base/master.njk' %}{% block css %}<link rel=\"stylesheet\" href=\"@system/css/child.css\" />{% endblock %}"
+    put(path.join(r.systemRoot, 'css/child.css'), '.child{color:green}')
+
+    // ① 展开：母版 block 已被子模板 block 覆盖 → 子模板的 link 可见，母版 block 里的 link 被替换
+    const expanded = expandTemplateRefs(child, r)
+    expect(expanded).toContain('child.css')
+    expect(expanded).not.toContain('base.css')
+    // block 外的 layout.css 仍保留（母版全局样式）
+    expect(expanded).toContain('layout.css')
+
+    // ② CSS 提取走展开源码，剥离走原始源码（slot 占位符不被求值成空）
+    const bundle = await resolveCssBundle({
+      sources: [{ html: child, ctx: r, extractHtml: expanded }],
+    })
+    expect(extractCssHrefs(bundle.htmls[0]!)).toEqual([])
+    expect(bundle.htmls[0]).toContain('{% block css %}')
+    expect(bundle.css).toContain('.child{color:green}')
+    expect(bundle.css).toContain('.layout{color:red}')
+    expect(bundle.css).not.toContain('.base{color:blue}')
+
+    // ③ 渲染仍走原始源码（slot 保留）；渲染后剥离母版逻辑 URI link
+    const stages = await renderMail({
+      templateHtml: bundle.htmls[0]!,
+      bindings: { body: '<b>正文</b>' },
+      data: {},
+      render: { strict: false, autoEscape: true },
+      cssBundle: bundle.css,
+      roots: r,
+    })
+    expect(stages.assembled).toContain('<b>正文</b>')
+    expect(stripCssLinks(stages.assembled)).toBe(stages.assembled)
+    expect(stages.inlined).not.toContain('<style>')
+    expect(stages.final.replace(/\s/g, '')).toContain('color:green')
+  })
+
+  it('展开失败（母版缺失）时回退原始源码，CSS 提取不中断', () => {
+    const root = tmp()
+    const r = rootsOf(root)
+    const child = "{% extends '@system/not-exist.njk' %}<link rel=\"stylesheet\" href=\"@system/css/fallback.css\" />"
+    const expanded = expandTemplateRefs(child, r)
+    expect(expanded).toBe(child)
   })
 })

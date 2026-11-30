@@ -50,6 +50,13 @@ const COMPAT_WAIVERS: Record<string, string[]> = {
   // standard-default.css 是迁移进来的既有富样式资产：伪元素/伪类由 juice 全套选项承接，
   // 渐变均带 background-color 纯色回落，box-shadow/混合模式属渐进增强（与 reset.css / template.css 同一口径）
   'elabscience/css/standard-default.css': ['伪元素', '交互伪类', '结构性伪类', '阴影', '混合模式', '渐变 shorthand（需拆为 background-image）'],
+  // 2026-11-30：procell 资产对齐 elabscience 同口径（伪元素/伪类/结构伪类由 juice 承接、
+  // 渐变带纯色回落）；火焰装饰 ::after 的 absolute/transform 属渐进增强，邮件客户端剥离不影响布局。
+  'procell/css/standard-default.css': ['伪元素', '交互伪类', '结构性伪类', '绝对定位', '变换'],
+  'procell/template/standard/default/css/template.css': ['阴影'],
+  // webinar 标题白底横条用 absolute + calc 向左溢出 16px 覆盖父级 padding，
+  // 属渐进增强（邮件客户端剥离后退化为本格白底，不影响正文布局）。
+  'elabscience/fragment/webinar/default/fragment.njk': ['绝对定位', 'calc 计算'],
 }
 
 const FORBIDDEN: Array<{ re: RegExp; label: string }> = [

@@ -1,2 +1,4 @@
-subject: EDM 邮件
-preheader: 新品与解决方案速递
+subject: 自定义邮件主题
+preheader: 自定义邮件摘要信息
+leftGap: 100px
+rightGap: 10px

@@ -32,6 +32,12 @@ export interface CssRefContext {
 export interface CssRefSource {
   html: string
   ctx: CssRefContext
+  /**
+   * CSS 引用提取用的源码；仅当模板含 extends/include 时填入「继承展开后的完整 HTML」。
+   * 缺省回落 html。注意：本字段只喂 extractCssHrefs，剥离/渲染仍用原始 html，
+   * 避免 slot_* 变量在展开阶段被求值成空（2026-11-30 block css 修复）。
+   */
+  extractHtml?: string
 }
 
 export interface LinkedCss {
@@ -90,7 +96,7 @@ export function collectLinkedCss(sources: CssRefSource[]): LinkedCss {
   const seen = new Set<string>()
 
   for (const source of sources) {
-    for (const href of extractCssHrefs(source.html)) {
+    for (const href of extractCssHrefs(source.extractHtml ?? source.html)) {
       try {
         const resolved = resolveCssRef(href, source.ctx)
         if (!resolved) {
@@ -138,5 +144,5 @@ export function injectCssIntoHead(html: string, css: string): string {
 
 /** 是否含显式 css 引用（用于「显式优先、无 link 时回退就近链」的兼容判断） */
 export function hasExplicitCssRefs(sources: CssRefSource[]): boolean {
-  return sources.some((s) => extractCssHrefs(s.html).length > 0)
+  return sources.some((s) => extractCssHrefs(s.extractHtml ?? s.html).length > 0)
 }

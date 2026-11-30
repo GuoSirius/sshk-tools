@@ -1,3 +1,214 @@
+a {
+  display: inline-block;
+  color: #000;
+}
+
+a:hover {
+  text-decoration: underline !important;
+}
+
+/* 表格样式 */
+.table-bordered {
+  color: #2c2c2c;
+  border: 1px solid #dedede;
+  border-radius: 3px;
+}
+
+.table-bordered.no-border {
+  border-color: transparent;
+}
+
+.table-bordered thead {
+  border-radius: 3px 3px 0 0;
+  background-color: #eaeaea;
+}
+
+.table-bordered th,
+.table-bordered td {
+  padding: 16px;
+  border: 1px solid #dedede;
+}
+
+.table-bordered.no-border th,
+.table-bordered.no-border td {
+  border-color: transparent;
+}
+
+.table-bordered.condensed th,
+.table-bordered.condensed td {
+  padding: 5px 8px;
+  /*border: 1px solid #dedede;*/
+}
+
+.table-stripe {
+  border: 1px solid #7dc0bb;
+}
+
+.table-stripe thead {}
+
+.table-stripe .stripe-row,
+.table-stripe tbody tr:nth-child(2n) {
+  background-color: #e6f3f2;
+}
+
+.table-stripe th,
+.table-stripe td {
+  padding: 5px 8px;
+  border: 1px solid #7dc0bb;
+}
+
+.table-dashed {
+  border: 1px dashed #5AAFA9;
+  border-radius: 20px;
+}
+
+/* 标题、图标样式 */
+.title {
+  color: #005f66;
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.square-title {
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.square-title::before {
+  content: '';
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  margin-bottom: -1px;
+  background-color: #5AAFA9;
+}
+
+.title-mark {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.title-mark-square {
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  background-color: #5AAFA9;
+}
+
+.title-mark-rectangle {
+  width: 8px;
+  height: 22px;
+  margin-right: 8px;
+  vertical-align: -2px;
+  background-color: #fd8b37;
+}
+
+.rectangle-title {
+  color: #16585d;
+  font-size: 24px;
+  font-weight: bold;
+}
+
+.rectangle-title::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 22px;
+  margin-right: 8px;
+  margin-bottom: -2px;
+  background-color: #fd8b37;
+}
+
+.title-slash {
+  /*line-height: 42px;*/
+  line-height: 1.3;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  padding-right: 81px;
+  color: #fff;
+  font-size: 20px;
+  font-weight: bold;
+  background: #32afb4 url('https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202603301420/slash-bg.jpg') no-repeat scroll right center / 49px 100%;
+  /*background: #32afb4 url('https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202603301420/title-icon.png') no-repeat scroll right center / auto 100%;*/
+}
+
+.red-bg-title {
+  min-height: 64px;
+  line-height: 1.3;
+  padding: 10px 45px 32px 24px;
+  position: relative;
+  color: #fff;
+  font-size: 24px;
+  font-weight: bold;
+  background: url('https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202609010927/title-bg.webp') no-repeat scroll left top / 100% 100%;
+}
+
+.red-bg-title.fire {}
+
+.red-bg-title.fire::after {
+  content: '';
+  display: block;
+  min-width: 45px;
+  height: 100%;
+  margin-top: -10px;
+  position: absolute;
+  top: 50%;
+  right: -8px;
+  transform: translate(0%, -50%);
+  background: url('https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202609010927/fire-icon.webp') no-repeat scroll left top / 100% 100%;
+}
+
+.title-mark-fire {
+  width: 45px;
+  height: 44px;
+  margin-left: 6px;
+  background: url('https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202609010927/fire-icon.webp') no-repeat scroll left center / 100% 100%;
+}
+
+.dot {
+  margin-top: -2px;
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+/* 按钮类样式 */
+.button {
+  padding: 6px 16px;
+  color: #fff;
+  font-size: 16px;
+  border-radius: 6px;
+  background-color: #32afb4;
+}
+
+.button-orange {
+  padding: 6px 16px;
+  color: #fff;
+  font-size: 16px;
+  border-radius: 6px;
+  background-color: #fd8b37;
+}
+
+.text-link {
+  color: #32afb4;
+}
+
+.text-link:hover,
+.text-link-hover:hover {
+  color: #1f7e82 !important;
+}
+
+.text-link-light {
+  color: #18c0b0;
+}
+
+.text-link-light:hover,
+.text-link-light-hover:hover {
+  color: #18c0b0 !important;
+}
+
+/* 背景样式 */
 .bg-primary {
   background-color: #32afb4;
 }
@@ -31,6 +242,7 @@
   background: url('https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202609010927/lightning-bg.webp') no-repeat scroll left top / 100% 100%;
 }
 
+/* 边框样式 */
 .border {
   border: 1px solid #dedede;
 }
@@ -47,6 +259,18 @@
   color: #18c0b0;
 }
 
+.color-white {
+  color: #fff;
+}
+
+.color-orange {
+  color: #f7750b;
+}
+
+.color-light-orange {
+  color: #fd8b37;
+}
+
 .color-blue {
   color: #0048c2;
 }
@@ -55,154 +279,15 @@
   color: #005f66;
 }
 
-.table-bordered {
-  color: #2c2c2c;
-  border: 1px solid #dedede;
-  border-radius: 3px;
-}
-
-.table-bordered.no-border {
-  border-color: transparent;
-}
-
-.table-bordered thead {
-  border-radius: 3px 3px 0 0;
-  background-color: #eaeaea;
-}
-
-.table-bordered th, .table-bordered td {
-  padding: 16px;
-  border: 1px solid #dedede;
-}
-
-.table-bordered.no-border th, .table-bordered.no-border td {
-  border-color: transparent;
-}
-
-.table-bordered.condensed th, .table-bordered.condensed td {
-  padding: 5px 8px;
-}
-
-.table-stripe {
-  border: 1px solid #7dc0bb;
-}
-
-/* 斑马纹用显式 stripe-row 类，避免 juice 与 Outlook 均不支持的结构性伪类 */
-.table-stripe .stripe-row td {
-  background-color: #e6f3f2;
-}
-
-.table-stripe th, .table-stripe td {
-  padding: 5px 8px;
-  border: 1px solid #7dc0bb;
-}
-
-.table-dashed {
-  border: 1px dashed #5AAFA9;
-  border-radius: 20px;
-}
-
-.title {
-  color: #005f66;
-  font-size: 20px;
-  font-weight: bold;
-}
-
-.square-title {
-  font-size: 18px;
-  font-weight: bold;
-}
-
-.title-mark-square {
-  width: 16px;
-  height: 16px;
-  margin-right: 6px;
-  vertical-align: -1px;
-  background-color: #5AAFA9;
-}
-
-.rectangle-title {
-  color: #16585d;
-  font-size: 24px;
-  font-weight: bold;
-}
-
-.title-mark-rectangle {
-  width: 8px;
-  height: 22px;
-  margin-right: 8px;
-  vertical-align: -2px;
-  background-color: #fd8b37;
-}
-
-.title-slash {
-  line-height: 1.3;
-  padding-top: 6px;
-  padding-bottom: 6px;
-  padding-right: 81px;
-  color: #fff;
-  font-size: 20px;
-  font-weight: bold;
-  background: #32afb4 url('https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202603301420/slash-bg.jpg') no-repeat scroll right center / 49px 100%;
-}
-
-.red-bg-title {
-  min-height: 64px;
-  line-height: 1.3;
-  padding: 10px 45px 32px 24px;
-  color: #fff;
-  font-size: 24px;
-  font-weight: bold;
-  background: url('https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202609010927/title-bg.webp') no-repeat scroll left top / 100% 100%;
-}
-
-.title-mark-fire {
-  width: 45px;
-  height: 44px;
-  margin-left: 6px;
-  background: url('https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202609010927/fire-icon.webp') no-repeat scroll left center / 100% 100%;
-}
-
-.dot {
-  margin-top: -2px;
-  font-size: 12px;
-  vertical-align: middle;
-}
-
-.image-box {
-  line-height: 0;
-  font-size: 0;
-  user-select: none;
-}
-
-.button {
-  padding: 6px 16px;
-  color: #fff;
-  font-size: 16px;
-  border-radius: 6px;
-  background-color: #32afb4;
-}
-
-.button-orange {
-  padding: 6px 16px;
-  color: #fff;
-  font-size: 16px;
-  border-radius: 6px;
-  background-color: #fd8b37;
-}
-
-.text-link, .text-link-hover {
-  color: #32afb4;
-}
-
-.text-link-light, .text-link-light-hover {
-  color: #18c0b0;
-}
-
-.color-light-orange {
-  color: #fd8b37;
+.color-red {
+  color: #ff0207;
 }
 
 .color-dark-red {
   color: #e92614;
+}
+
+/* 部分特殊样式 */
+.poster {
+  background: url('https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202609010927/top-bg.webp') left top / 100% auto no-repeat scroll;
 }

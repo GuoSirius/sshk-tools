@@ -20,7 +20,7 @@ import {
   type CssRefContext,
 } from './css-refs.js'
 import { resolveCssBundle, type CssResolveSource } from './css-resolve.js'
-import type { TemplateRoots } from './template-loader.js'
+import { expandTemplateRefs, type TemplateRoots } from './template-loader.js'
 
 export interface CssRootOptions {
   /** 系统根（@system 基准）；缺省取当前 root */
@@ -147,7 +147,14 @@ export async function renderSystemPreview(
   // #212：单渲与组合共用 resolveEntitySample，保证模板数据读取口径一致
   const sample = await resolveEntitySample(root, sel, { sampleOverride: opts.sampleOverride })
 
-  const sources: CssResolveSource[] = [{ html: source, ctx: cssCtx(root, dir, opts) }]
+  const tplCtx = cssCtx(root, dir, opts)
+  const sources: CssResolveSource[] = [{
+    html: source,
+    ctx: tplCtx,
+    // 模板 extends 母版时，CSS 引用需从展开后的完整 HTML 提取（含母版 block 内 <link>）；
+    // fragment 不展开（其渲染本就不走 loader）。
+    extractHtml: sel.kind === 'template' ? expandTemplateRefs(source, tplCtx as TemplateRoots) : undefined,
+  }]
   const explicit = hasExplicitCssRefs(sources)
   if (!explicit) sources[0]!.fallbackCss = await collectSystemCssContent(root, sel)
   const bundle = await resolveCssBundle({ sources, outputRoot: opts.outputRoot, unoEnabled: opts.unoEnabled })
@@ -228,8 +235,13 @@ export async function renderSystemCompose(
     })
   }
 
+  const tplCtx = cssCtx(root, templateDir, opts)
   const sources: CssResolveSource[] = [
-    { html: templateHtml, ctx: cssCtx(root, templateDir, opts) },
+    {
+      html: templateHtml,
+      ctx: tplCtx,
+      extractHtml: expandTemplateRefs(templateHtml, tplCtx as TemplateRoots),
+    },
     ...raw.map((r) => ({ html: r.html, ctx: r.ctx })),
   ]
   const explicit = hasExplicitCssRefs(sources)

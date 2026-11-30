@@ -18,7 +18,7 @@ import { compose, type ComposePlacement } from '../../core/compose.js'
 import { resolveCssBundle } from '../../core/css-resolve.js'
 import { resolveRenderMeta, parseVersionEntityId } from '../render-meta.js'
 import type { RenderMeta } from '../../core/render-meta.js'
-import type { TemplateRoots } from '../../core/template-loader.js'
+import { expandTemplateRefs, type TemplateRoots } from '../../core/template-loader.js'
 import type { ActionHandler, EdmIpcContext, Payload } from './context'
 
 /** 邮件域 action（R19 统一组合引擎；产物覆盖式 D19）+ 产物根分享解析（plans/09 ShareHub） */
@@ -45,6 +45,7 @@ export function registerMailActions(ctx: EdmIpcContext, handlers: Map<string, Ac
         ? path.join(sourceRoot, parsed.brandCode, kind, parsed.familyCode, parsed.versionDirName)
         : sourceRoot
       return {
+        kind,
         html: entity.source.html,
         metaPoint: {
           sourceRoot,
@@ -62,7 +63,13 @@ export function registerMailActions(ctx: EdmIpcContext, handlers: Map<string, Ac
         fallbackCss: entity.source.cssMode === 'inline' ? entity.source.css : undefined,
       }
     })
-    const sources = points.map(({ html, ctx: ctxArg, fallbackCss }) => ({ html, ctx: ctxArg, fallbackCss }))
+    const sources = points.map(({ kind, html, ctx: ctxArg, fallbackCss }) => ({
+      html,
+      ctx: ctxArg,
+      fallbackCss,
+      // 模板 extends 母版时 CSS 引用从展开后的完整 HTML 提取；fragment 不展开（其渲染不走 loader）
+      extractHtml: kind === 'template' ? expandTemplateRefs(html, ctxArg as TemplateRoots) : undefined,
+    }))
     const bundle = await resolveCssBundle({ sources, outputRoot: ctx.outputRoot, unoEnabled: true })
     for (const w of bundle.warnings) console.warn(`[edm] css 引用警告：${w}`)
     // 四级 meta 反查（修订 1/13）：真相源在磁盘 meta.yaml，与 css 共用推导出的版本目录

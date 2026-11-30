@@ -48,7 +48,9 @@ async function collectExplicit(sources: CssResolveSource[]): Promise<ResolveCssR
   const seen = new Set<string>()
 
   for (const source of sources) {
-    for (const href of extractCssHrefs(source.html)) {
+    // CSS 引用从继承展开后的源码提取（母版 block 里的 <link> 才能被看到）；
+    // 剥离仍作用于原始 html（见本函数返回值），二者不可互换。
+    for (const href of extractCssHrefs(source.extractHtml ?? source.html)) {
       let resolved: string | null
       try {
         resolved = resolveCssRef(href, source.ctx)

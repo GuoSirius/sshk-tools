@@ -9,7 +9,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import type nunjucks from 'nunjucks'
+import nunjucks from 'nunjucks'
 
 export interface TemplateRoots {
   systemRoot: string
@@ -70,4 +70,34 @@ export class TemplateLoader implements nunjucks.ILoader {
 /** 生成一个内存模板注册名（与主模板 sourcePath 区分，避免磁盘路径冲突） */
 export function memTemplateName(key: string): string {
   return `${MEM_PREFIX}${key}`
+}
+
+/**
+ * 展开模板继承链（extends / include / import）为完整 HTML，**仅用于 CSS 引用提取**。
+ *
+ * 背景（2026-11-30 block css 失效修复）：CSS 预处理必须看到母版 block 里的 <link>。
+ * 若在原始子模板源码上直接提取，extends 未展开 → 只看到子模板 block 内容，
+ * stripCssLinks 剥离后又会让 nunjucks 渲染时空 block 覆盖母版 —— CSS 彻底丢失。
+ *
+ * 口径：
+ * - 独立 Environment（strict=false / autoescape=false）+ 空 ctx，只展开结构不求值数据；
+ * - 结果**不可**作为渲染输入（{{ slot_* }} / {{ leftGap }} 等已被求值成空），渲染仍走原始源码；
+ * - 展开失败（母版缺失/语法错）回退原始源码并告警，保证 CSS 提取不中断。
+ */
+export function expandTemplateRefs(
+  source: string,
+  roots: TemplateRoots,
+  memory: MemoryTemplates = new Map(),
+): string {
+  if (!/\{%\s*(extends|include|import)\b/.test(source)) return source
+  try {
+    const env = new nunjucks.Environment(new TemplateLoader(roots, memory), {
+      throwOnUndefined: false,
+      autoescape: false,
+    })
+    return env.renderString(source, {})
+  } catch (err) {
+    console.warn(`[edm] 模板继承展开失败，CSS 引用按原始源码收集：${(err as Error).message.split('\n')[0]}`)
+    return source
+  }
 }

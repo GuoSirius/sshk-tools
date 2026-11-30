@@ -54,8 +54,12 @@ describe('系统 EDM 资产迁移不变量', () => {
       expect(preview.html).toContain('<style>')
 
       if (v.dir !== 'default') continue // v1 为旧演示资产，不纳入迁移纪律校验
-      // 框架自动注入仅 normalize.css + uno；reset.css（基础样式层）等一切 css 必须显式 link
-      expect(v.html).toMatch(/<link rel="stylesheet" href="@system\/css\/reset\.css"\s*\/?\s*>/)
+      // 框架自动注入仅 normalize.css + uno；reset.css（基础样式层）等一切 css 必须显式 link。
+      // extends 模板（2026-11-30）：reset.css 由母版显式 link，子模板只需 {% block css %} 覆盖；
+      // 其生效证据由下方 mso-table-lspace 内联断言保证（展开母版 → 收集 → 注入 → 内联）。
+      if (!v.html.includes('{% extends')) {
+        expect(v.html).toMatch(/<link rel="stylesheet" href="@system\/css\/reset\.css"\s*\/?\s*>/)
+      }
       expect(preview.html).toContain('mso-table-lspace') // reset.css 经显式 link 解析后确实内联
       type FieldLike = { key?: string; type?: string; itemFields?: FieldLike[] }
       const fields = v.fields as FieldLike[]

@@ -50,22 +50,23 @@
     </tr>
     <tr>
       <td></td>
-      <td colspan="2" class="bg-gray pb-[16px]">
+      <td colspan="2" class="bg-gray pb-[16px] px-[16px]">
         <table cellspacing="0" cellpadding="0" border="0">
           <colgroup>
             <col/>
           </colgroup>
           <tbody class="align-middle">
             <tr>
-              <td class="bg-white p-[8px_16px_0]">
-                <span class="title {{ introductionTitleClassName }}">{{ introductionTitle }}</span>
+              <td class="relative">
+                <div class="bg-white absolute" style="width: calc(100% + 32px); height: 20px; left: -16px;"></div>
+                <span class="title relative {{ introductionTitleClassName }}">{{ introductionTitle }}</span>
               </td>
             </tr>
             <tr>
               <td class="h-[12px]"></td>
             </tr>
             <tr>
-              <td class="px-[16px]">
+              <td>
                 {% for it1 in introductionLists %}
                   <p class="pb-[5px] {{ introductionItemClassName | default('') }}">{{ it1.value | safe }}</p>
                 {% endfor %}
@@ -73,7 +74,7 @@
             </tr>
             {% if introductionButtonText %}
               <tr>
-                <td class="text-right pt-[18px] pr-[16px]">
+                <td class="text-right pt-[18px]">
                   <a {% if introductionButtonLink %} href="{{ introductionButtonLink }}" {% endif %} class="button-linear-orange font-bold decoration-none">{{ introductionButtonText }}</a>
                 </td>
               </tr>
@@ -88,24 +89,25 @@
     </tr>
     <tr>
       <td></td>
-      <td colspan="2" class="bg-gray pb-[16px]">
+      <td colspan="2" class="bg-gray pb-[16px] px-[16px]">
         <table cellspacing="0" cellpadding="0" border="0">
           <colgroup>
             <col/>
           </colgroup>
           <tbody class="align-middle">
             <tr>
-              <td class="bg-white p-[8px_16px_0]">
-                <span class="title {{ reserveTitleClassName }}">{{ reserveTitle }}</span>
+              <td class="relative">
+                <div class="bg-white absolute" style="width: calc(100% + 32px); height: 20px; left: -16px;"></div>
+                <span class="title relative {{ reserveTitleClassName }}">{{ reserveTitle }}</span>
               </td>
             </tr>
             <tr>
               <td class="h-[12px]"></td>
             </tr>
             <tr>
-              <td class="px-[16px]">
+              <td>
                 {% for it2 in reserveLists %}
-                  <p class="pb-[5px] {{ reserveItemClassName | default('') }}">{{ it2.value }}</p>
+                  <p class="pb-[5px] {{ reserveItemClassName | default('') }}">{{ it2.value | safe }}</p>
                 {% endfor %}
                 <p class="pb-[5px] calendar {{ reserveItemClassName | default('') }}">
                   <strong>{{ reserveDate }}</strong>
@@ -117,7 +119,7 @@
             </tr>
             {% if reserveButtonText %}
               <tr>
-                <td class="text-right pt-[18px] pr-[16px]">
+                <td class="text-right pt-[18px]">
                   <a {% if reserveButtonLink %} href="{{ reserveButtonLink }}" {% endif %} class="button-linear-orange font-bold decoration-none">{{ reserveButtonText }}</a>
                 </td>
               </tr>
@@ -134,7 +136,7 @@
       <tr>
         <td></td>
         <td colspan="2">
-          <p class="color-blue gift">{{ goodNews }}</p>
+          <p class="color-blue gift">{{ goodNews | safe }}</p>
         </td>
         <td></td>
       </tr>
