@@ -1,1 +1,7 @@
-.edm-header .edm-nav-link { text-decoration: none; }
+.navigation a {
+  color: #2ebac0;
+}
+
+.navigation a:hover {
+  color: #1f7e82 !important;
+}

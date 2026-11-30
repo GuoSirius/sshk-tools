@@ -75,7 +75,7 @@ a:hover {
 }
 
 .square-title::before {
-  content: '';
+  /* content: ''; */
   display: inline-block;
   width: 16px;
   height: 16px;
@@ -112,7 +112,7 @@ a:hover {
 }
 
 .rectangle-title::before {
-  content: '';
+  /* content: ''; */
   display: inline-block;
   width: 8px;
   height: 22px;

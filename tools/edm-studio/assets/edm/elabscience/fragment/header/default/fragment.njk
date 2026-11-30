@@ -1,16 +1,18 @@
-<link rel="stylesheet" href="@system/css/reset.css"/>
-<link rel="stylesheet" href="@root/elabscience/css/standard-default.css"/>
-<link rel="stylesheet" href="./css/header.css"/>
+<link rel="stylesheet" href="@system/css/reset.css" />
+<link rel="stylesheet" href="@root/elabscience/css/standard-default.css" />
+<link rel="stylesheet" href="./css/header.css" />
 <table cellspacing="0" cellpadding="0" border="0">
   <colgroup>
-    <col width="{{ template.leftGap | default('10px', true) }}"/>
-    <col/> <col/> <col width="{{ template.rightGap | default('10px', true) }}"/>
+    <col width="{{ template.leftGap | default('10px', true) }}" />
+    <col />
+    <col />
+    <col width="{{ template.rightGap | default('10px', true) }}" />
   </colgroup>
   <tbody>
     <tr>
       <td colspan="4">
         <a href="{{ logoLink }}" class="image-box">
-          <img src="{{ logoImage }}" alt="{{ logoAlt }}" class="w-full"/>
+          <img src="{{ logoImage }}" alt="{{ logoAlt }}" class="w-full" />
         </a>
       </td>
     </tr>
@@ -24,9 +26,9 @@
           <tbody>
             <tr>
               {% for item in navLinks %}
-                <td>
-                  <a href="{{ item.link }}" class="decoration-none color-[#006DB8]">{{ item.name }}</a>
-                </td>
+              <td>
+                <a href="{{ item.link }}" class="decoration-none color-[#006DB8]">{{ item.name }}</a>
+              </td>
               {% endfor %}
             </tr>
           </tbody>

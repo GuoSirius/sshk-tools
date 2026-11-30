@@ -2,9 +2,9 @@ logoImage: https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/header.webp
 logoLink: https://www.procellsystem.com/
 logoAlt: Procell
 navLinks:
-  - label: Cell Culture Media
-    href: https://www.procellsystem.com/search-category=cell-culture-media
-  - label: Auxiliary Reagents
-    href: https://www.procellsystem.com/search-category=auxiliary-reagents
-  - label: Cell Function Research Kits
-    href: https://www.procellsystem.com/search-category=cell-function-research-kits
+  - name: Cell Culture Media
+    link: https://www.procellsystem.com/search-category=cell-culture-media
+  - name: Auxiliary Reagents
+    link: https://www.procellsystem.com/search-category=auxiliary-reagents
+  - name: Cell Function Research Kits
+    link: https://www.procellsystem.com/search-category=cell-function-research-kits
