@@ -16,10 +16,11 @@
  *   壳组件 FileManagerPage/ModelConsolePage/ShareManagerPage 随 P4-8b 工具包退役删除，
  *   应用本体不再 import 工具代码（边界铁律 §五.1）。
  */
-import { computed, onActivated, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Expand, Fold } from '@element-plus/icons-vue'
 import { provideToolId } from '@sshk/ui-kit'
+import { isDevFeaturesEnabled, SSHK_DEV } from '@sshk/shared'
 import type { ToolMenu } from '@sshk/shared'
 import { MODULE_IDS } from '@app/shared/module-ids'
 import { useSidebarNav } from '@renderer/composables/useSidebarNav'
@@ -49,7 +50,7 @@ import { FILE_CONFIG_GROUPS, FORM_CONFIG_GROUPS, MODEL_CONFIG_GROUPS } from './m
 defineOptions({ name: 'AppAdminPage' })
 
 // 工具 id 注入（#129 铁律）：本壳承载四个模块共树，provide 不写死某个模块默认值（曾兜底
-// 'file-manager'，深层组件忘覆盖会静默挂错命名空间），而是按激活页动态映射（PAGE_MODULE page→组
+// 'file-manager'，深层组件忘覆盖会静默挂错命名空间），而是按激活页动态映射（navIndex.pageModule page→组
 // + MODULE_BY_GROUP 组→模块 id，见下方 activePage 定义之后）；模块 id 单一来源 @app/shared module-ids。
 const emit = defineEmits<{ 'create-tool': [] }>()
 
@@ -90,13 +91,16 @@ const MENU_ICONS = {
   config: 'M12 8a4 4 0 100 8 4 4 0 000-8zm8.4 3.1l2-.6-1-3.4-2 .6a8 8 0 00-1.2-1.2l.6-2-3.4-1-.6 2a8 8 0 00-1.7 0l-.6-2-3.4 1 .6 2a8 8 0 00-1.2 1.2l-2-.6-1 3.4 2 .6a8 8 0 000 1.7l-2 .6 1 3.4 2-.6c.4.4.8.8 1.2 1.2l-.6 2 3.4 1 .6-2a8 8 0 001.7 0l.6 2 3.4-1-.6-2c.4-.4.8-.8 1.2-1.2l2 .6 1-3.4-2-.6a8 8 0 000-1.7z',
 } as const
 
-const APP_MENUS: ToolMenu[] = [
+/** devOnly 为本壳局部字段：dev 恒显；打包版由 app.developerMode 控制（不进 shared 菜单契约） */
+type AdminMenu = Omit<ToolMenu, 'children'> & { devOnly?: boolean; children?: AdminMenu[] }
+
+const APP_MENUS: AdminMenu[] = [
   {
     id: 'files',
     label: '文件管理',
     icon: MENU_ICONS.filesGroup,
     children: [
-      { id: 'files', label: '文件系统', icon: MENU_ICONS.files },
+      { id: 'files', label: '文件系统', icon: MENU_ICONS.files, devOnly: true },
       { id: 'contents', label: '内容管理', icon: MENU_ICONS.contents },
       { id: 'profiles', label: '通道配置', icon: MENU_ICONS.profiles },
       { id: 'fileconfig', label: '工具设置', icon: MENU_ICONS.config },
@@ -117,6 +121,7 @@ const APP_MENUS: ToolMenu[] = [
     id: 'share',
     label: '分享管理',
     icon: MENU_ICONS.shareGroup,
+    devOnly: true,
     children: [
       { id: 'routes', label: '路由管理', icon: MENU_ICONS.routes },
       { id: 'logs', label: '访问日志', icon: MENU_ICONS.logs },
@@ -136,6 +141,7 @@ const APP_MENUS: ToolMenu[] = [
     id: 'forms',
     label: '表单设计',
     icon: MENU_ICONS.formsGroup,
+    devOnly: true,
     children: [
       { id: 'forms', label: '表单管理', icon: MENU_ICONS.forms },
       { id: 'controls', label: '控件管理', icon: MENU_ICONS.controls },
@@ -155,26 +161,38 @@ const APP_MENUS: ToolMenu[] = [
   },
 ]
 
+/** devFeatures 唯一口径（D-2 · AGENTS 铁律）：dev 恒显；打包版由 app.developerMode 控制 */
+const developerModeOn = ref(false)
+async function refreshDeveloperMode(): Promise<void> {
+  developerModeOn.value = Boolean(await window.api.config.get('app.developerMode'))
+}
+void refreshDeveloperMode()
+const offDeveloperModeChanged = window.api.config.onChanged((payload) => {
+  if (payload.namespace === 'app' && payload.key === 'developerMode') void refreshDeveloperMode()
+})
+onBeforeUnmount(offDeveloperModeChanged)
+const devFeatures = computed(() => isDevFeaturesEnabled(SSHK_DEV, developerModeOn.value))
+
 /**
- * 可见菜单树（2026-11-22 需求）：hidden 项不渲染；分组下全部子级隐藏时该分组一并隐藏（递归）。
- * 菜单渲染 / 页面注册表（PAGE_MODULE/PAGE_CHAIN）/ 模块默认页全部从可见树派生——隐藏页直接
- * 从导航体系消失，深链进入按「指定无效」回落到第一个有效可见页。
+ * 可见菜单树（2026-11-22 需求）：hidden 项不渲染；devOnly 项随 devFeatures 门控；
+ * 分组下全部子级隐藏时该分组一并隐藏（递归）。菜单渲染 / 页面注册表 / 模块默认页
+ * 全部从可见树派生——隐藏页从导航体系消失，深链进入按「指定无效」回落到首个有效可见页。
  */
-function filterVisibleMenus(items: ToolMenu[]): ToolMenu[] {
+function filterVisibleMenus(items: AdminMenu[], enabled: boolean): ToolMenu[] {
   const out: ToolMenu[] = []
   for (const item of items) {
-    if (item.hidden) continue
+    if (item.hidden || (item.devOnly && !enabled)) continue
     if (item.children?.length) {
-      const children = filterVisibleMenus(item.children)
+      const children = filterVisibleMenus(item.children, enabled)
       if (!children.length) continue // 全部子级隐藏 → 父级也不显示
-      out.push({ ...item, children })
+      out.push({ id: item.id, label: item.label, icon: item.icon, children })
     } else {
-      out.push(item)
+      out.push({ id: item.id, label: item.label, icon: item.icon })
     }
   }
   return out
 }
-const VISIBLE_MENUS: ToolMenu[] = filterVisibleMenus(APP_MENUS)
+const visibleMenus = computed(() => filterVisibleMenus(APP_MENUS, devFeatures.value))
 
 /** 深度优先取首个叶子页（无 children 的项） */
 function firstLeafOf(items: ToolMenu[]): ToolMenu | null {
@@ -189,41 +207,39 @@ function firstLeafOf(items: ToolMenu[]): ToolMenu | null {
   return null
 }
 
-/** 各模块默认页 = 可见树中该组首个叶子页（URL 只带模块段 / 页段非法时回退；隐藏页自动跳过） */
-const MODULE_DEFAULT_PAGE: Record<string, string> = {}
-for (const group of VISIBLE_MENUS) {
-  const leaf = firstLeafOf(group.children ?? [])
-  if (leaf) MODULE_DEFAULT_PAGE[group.id] = leaf.id
-}
-
-// 页面 id → 所属模块（含三级页）+ 祖先分组链（激活页自动展开用）；父分组 id 不入 PAGE_MODULE。
-// 仅登记可见树：hidden 页不在册 → 深链/点击均按「指定无效」处理，回落首个有效可见页
-const PAGE_MODULE: Record<string, string> = {}
-const PAGE_CHAIN: Record<string, string[]> = {}
-for (const group of VISIBLE_MENUS) {
-  const walk = (items: ToolMenu[], chain: string[]): void => {
-    for (const item of items) {
-      if (item.children?.length) { walk(item.children, [...chain, item.id]); continue }
-      PAGE_MODULE[item.id] = group.id
-      PAGE_CHAIN[item.id] = chain
+/** 可见树派生的导航索引：模块默认页 / 页面→模块 / 页面→祖先链，devOnly 切换后自动重算 */
+const navIndex = computed(() => {
+  const menus = visibleMenus.value
+  const moduleDefaultPage: Record<string, string> = {}
+  const pageModule: Record<string, string> = {}
+  const pageChain: Record<string, string[]> = {}
+  for (const group of menus) {
+    const leaf = firstLeafOf(group.children ?? [])
+    if (leaf) moduleDefaultPage[group.id] = leaf.id
+    const walk = (items: ToolMenu[], chain: string[]): void => {
+      for (const item of items) {
+        if (item.children?.length) { walk(item.children, [...chain, item.id]); continue }
+        pageModule[item.id] = group.id
+        pageChain[item.id] = chain
+      }
     }
+    walk(group.children ?? [], [group.id])
   }
-  walk(group.children ?? [], [group.id])
-}
+  return { menus, moduleDefaultPage, pageModule, pageChain, firstModuleId: menus[0]?.id ?? 'settings' }
+})
 
 const route = useRoute()
 const router = useRouter()
 // route.params 变化经 computed 响应式同步 active（watch 显式化与 computed 等价，这里取纯推导）
 // 需求（2026-11-22）：未指定或指定无效时打开第一个有效、可见的菜单页（可见树首组的首个叶子页）
-const firstModuleId = VISIBLE_MENUS[0]?.id ?? 'settings'
 const activeModule = computed(() => {
   const m = route.params.module as string | undefined
-  return m !== undefined && m in MODULE_DEFAULT_PAGE ? m : firstModuleId
+  return m !== undefined && m in navIndex.value.moduleDefaultPage ? m : navIndex.value.firstModuleId
 })
 const activePage = computed<string>(() => {
   const p = route.params.page as string | undefined
-  if (p !== undefined && PAGE_MODULE[p] === activeModule.value) return p
-  return MODULE_DEFAULT_PAGE[activeModule.value] ?? 'general'
+  if (p !== undefined && navIndex.value.pageModule[p] === activeModule.value) return p
+  return navIndex.value.moduleDefaultPage[activeModule.value] ?? 'general'
 })
 
 // ── 工具 id 动态注入（#129 铁律，需在 activePage 之后）：整壳一个 provide 点，子树 useToolId()
@@ -235,7 +251,7 @@ const MODULE_BY_GROUP: Record<string, string> = {
   share: MODULE_IDS.shareManager,
   forms: MODULE_IDS.formManager,
 }
-provideToolId(() => MODULE_BY_GROUP[PAGE_MODULE[activePage.value] ?? ''] ?? '')
+provideToolId(() => MODULE_BY_GROUP[navIndex.value.pageModule[activePage.value] ?? ''] ?? '')
 
 // 落点规整（2026-11-22 需求）：/app 裸路径或指定无效（模块/页面段非法）时，按「第一个有效菜单页」
 // 解析并把 URL 规整为 /app/<module>/<page>（replace 不留历史）；指定有效时 URL 原样保留。
@@ -280,16 +296,16 @@ const activeMeta = computed(() => PAGE_META[activePage.value] ?? { title: '应�
 //    让「指定的菜单及页面」可见，其余分组不受影响；收起态窄轨显图标 + hover 就地展开
 //    与工具侧栏（ToolShellLayout）共用同一实现（useSidebarNav）──
 const collapsed = ref(false)
-const { hover: navHover, openIds, expanded: navExpanded, onEnter: onSideEnter, onLeave: onSideLeave, toggleGroup } = useSidebarNav({ menus: () => VISIBLE_MENUS, collapsed })
+const { hover: navHover, openIds, expanded: navExpanded, onEnter: onSideEnter, onLeave: onSideLeave, toggleGroup } = useSidebarNav({ menus: () => navIndex.value.menus, collapsed })
 watch(activePage, (page) => {
-  const chain = PAGE_CHAIN[page]
+  const chain = navIndex.value.pageChain[page]
   if (!chain?.length || chain.every((id) => openIds.value.has(id))) return
   const next = new Set(openIds.value)
   for (const id of chain) next.add(id)
   openIds.value = next
 }, { immediate: true })
 function selectItem(pageId: string): void {
-  const moduleId = PAGE_MODULE[pageId]
+  const moduleId = navIndex.value.pageModule[pageId]
   if (moduleId) void router.push(`/app/${moduleId}/${pageId}`)
 }
 </script>
@@ -306,7 +322,7 @@ function selectItem(pageId: string): void {
       >
         <div class="admin-side-menu">
           <SidebarMenu
-            :items="VISIBLE_MENUS"
+            :items="visibleMenus"
             :active="activePage"
             :open-ids="openIds"
             :show-children="navExpanded"

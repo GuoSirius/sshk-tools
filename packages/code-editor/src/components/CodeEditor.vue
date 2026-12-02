@@ -17,9 +17,10 @@ const props = withDefaults(
     schema?: object | null
     height?: string
     dark?: boolean
+    /** 右侧代码缩略图：默认开启，宿主可显式传 false 关闭 */
     minimap?: boolean
   }>(),
-  { language: '', path: '', readonly: false, schema: null, height: '320px', dark: true, minimap: false },
+  { language: '', path: '', readonly: false, schema: null, height: '320px', dark: true, minimap: true },
 )
 
 const emit = defineEmits<{
