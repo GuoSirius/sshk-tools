@@ -3,6 +3,7 @@ import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { type FsChannelInfo, type FsEntry } from '@sshk/shared'
 import { normalizeUploadConfig } from '@sshk/upload-core/types'
+import { buildDirectUrl } from '@sshk/share-core/ui'
 import { friendlyError } from './useFsListing'
 
 /**
@@ -277,14 +278,14 @@ export function useFsTransfer(deps: FsTransferDeps) {
   }
 
   // ── 下载 ──
-  /** 行内复制外链：baseUrl + 编码后的文件路径（与 EDM 上传回填同一拼接规则）；
-   *  仅远程/云通道可用（本地通道改用 ShareHub「分享链接」）。未配 baseUrl 给出引导。 */
+  /** 行内复制外链：复用 buildDirectUrl（去路径前导 / + 逐段编码 + 可选签名模板），
+   *  与媒体预览直链同一拼接规则；仅远程/云通道可用（本地通道改用 ShareHub「分享链接」）。未配 baseUrl 给出引导。 */
   async function rowLink(entry: FsEntry): Promise<void> {
     const cfg = normalizeUploadConfig(await uploadApi.getConfig())
     const p = [...cfg.remote.profiles, ...cfg.cloud.profiles].find((x) => x.id === deps.profileId())
     const base = p?.baseUrl?.trim().replace(/\/+$/, '')
     if (!base) { ElMessage.warning('当前通道未配置 baseUrl（外链域名前缀），无法生成链接；请到「通道配置」填写后再试'); return }
-    const url = `${base}/${entry.path.split('/').map(encodeURIComponent).join('/')}`
+    const url = buildDirectUrl(base, entry.path, p?.signUrlTemplate)
     await osApi.clipboardWrite(url)
     ElMessage.success(`链接已复制：${url}`)
   }

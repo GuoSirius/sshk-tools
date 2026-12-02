@@ -45,6 +45,9 @@ describe('分享凭证按 id 反查', () => {
       .toBe('https://cdn.example.com/photos/a%20b.mp4')
     expect(buildDirectUrl('https://cdn.example.com', '/a/b.mp4', 'https://cdn/sign?token=xyz&src={url}'))
       .toBe('https://cdn/sign?token=xyz&src=https://cdn.example.com/a/b.mp4')
+    // 文件管理行「链接」复制：内部路径恒带前导 /，域名后不得出现 //
+    expect(buildDirectUrl('https://file.elabscience.com', '/assets/images/ce-new.png'))
+      .toBe('https://file.elabscience.com/assets/images/ce-new.png')
     expect(buildDirectUrl('', '/a.mp4', 'x{url}')).toBe('') // 无域名 = 无直链
     expect(buildDirectUrl('https://x', '/a.mp4', 'no-placeholder')).toBe('https://x/a.mp4') // 模板无效回裸链
   })
