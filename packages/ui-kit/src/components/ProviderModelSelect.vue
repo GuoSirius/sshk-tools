@@ -129,7 +129,7 @@ defineExpose({ fetchModels })
         <slot name="model-extra" />
       </div>
     </el-form-item>
-    <el-form-item v-if="$slots.hint" class="pm-hint-item" label-width="0">
+    <el-form-item v-if="$slots.hint" label=" " class="pm-hint-item">
       <div class="pm-hint"><slot name="hint" /></div>
     </el-form-item>
   </div>
@@ -139,6 +139,7 @@ defineExpose({ fetchModels })
 .pm-select { width: 100%; }
 .pm-row { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
 .pm-row :deep(.el-select) { flex: 1; min-width: 0; max-width: 320px; }
+.pm-hint-item { margin-top: -18px; }
 .pm-hint { font-size: 12px; opacity: 0.65; }
 /* inline 两列：厂商/模型并排等分，hint 独占下方整行 */
 .pm-select.is-inline { display: flex; flex-wrap: wrap; gap: 0 24px; }
