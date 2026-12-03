@@ -7,7 +7,7 @@
  */
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { callHostApi, FormGrid, FormHint, type HostApiSpec } from '@sshk/ui-kit'
+import { callHostApi, FormGrid, FormHint, PickField, type HostApiSpec } from '@sshk/ui-kit'
 import { IPC_CHANNELS, SSHK_DEV } from '@sshk/shared'
 import type { ThemeMode } from '@sshk/shared'
 import { appConfig, loadAppConfig, saveAppConfig } from '@renderer/composables/useAppConfig'
@@ -139,10 +139,7 @@ onMounted(() => { void loadAppConfig() })
         <el-form size="small" label-width="auto">
           <FormGrid>
             <el-form-item class="full" label="产物目录">
-              <div class="combo">
-                <el-input clearable v-model="appConfig.outputDir" placeholder="留空 = 默认 userData/sshk-data" />
-                <el-button @click="pickDir">选择</el-button>
-              </div>
+              <PickField v-model="appConfig.outputDir" placeholder="留空 = 默认 userData/sshk-data" @pick="pickDir" />
               <FormHint>变更需重启生效；路径不进备份包</FormHint>
             </el-form-item>
           </FormGrid>

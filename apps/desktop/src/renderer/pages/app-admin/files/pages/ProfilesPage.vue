@@ -19,6 +19,7 @@ import {
   ToolPageLayout,
   ConfirmDialog,
   FormHint,
+  PickField,
   hostApiMissing,
   callHostApi,
   reloadHostWindow,
@@ -413,10 +414,7 @@ onMounted(() => {
     <div class="grid">
       <section class="panel">
         <div class="panel-head"><el-icon><FolderOpened /></el-icon><span>本地默认目录</span></div>
-        <div class="path-row">
-          <el-input clearable v-model="cfg.local.defaultDir" size="small" placeholder="留空则使用应用当前目录" />
-          <el-button size="small" :icon="FolderOpened" @click="pickLocalDir">选择目录</el-button>
-        </div>
+        <PickField v-model="cfg.local.defaultDir" placeholder="留空则使用应用当前目录" button-text="选择目录" @pick="pickLocalDir" />
         <FormHint inline detail="工具可在自己的「上传通道」配置里覆盖此目录；未覆盖时统一落到这里">可被工具覆盖</FormHint>
       </section>
 
@@ -582,10 +580,7 @@ onMounted(() => {
 .panel-wide { grid-column: 1 / -1; }
 .panel-head { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 14px; }
 .head-filter { margin-left: auto; }
-/* 输入框与按钮统一 size=small + 基线居中，避免「输入高 / 按钮矮」的错位（N2） */
-.path-row { display: flex; align-items: center; gap: 8px; width: 100%; }
-.path-row > :first-child { flex: 1; min-width: 0; }
-.path-row > :last-child { flex: none; }
+/* 「输入框+选择按钮」统一走 ui-kit PickField（2026-12-03），旧 .path-row 布局删除 */
 .profile { border: 1px dashed var(--sshk-border); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
 .profile.is-open { border-style: solid; border-color: var(--el-color-primary-light-5); }
 /* 拖拽排序：手柄常驻示意可拖，拖动中的占位半透明 */

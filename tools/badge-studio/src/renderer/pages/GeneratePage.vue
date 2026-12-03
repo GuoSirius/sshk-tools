@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { CodeEditor, formatHtml, compactHtml } from '@sshk/code-editor'
-import { FormHint } from '@sshk/ui-kit'
+import { FormHint, ProviderModelSelect } from '@sshk/ui-kit'
 import { Document, Delete } from '@element-plus/icons-vue'
 import {
   recentHtmls, clearRecent, htmlPath, useRecent, removeRecent, clearHtmlSelection, type RecentHtml,
@@ -10,14 +10,17 @@ import {
   pastedHtml, pastedStats, parsePastedStats, pickImages,
   addRow, hasStats, clearRows, statRows, statsFile,
   imageFiles, imageThumbs, previewList, loadThumb, recognizing, vision, visionRaw,
-  visionProviderId, onProviderChange, providers, activeProvider, recognizeImages,
-  visionModel, modelOptions, modelsLoading, fetchProviderModels, saveVisionConfig,
+  visionProviderId, activeProvider, recognizeImages,
+  visionModel, loadProvidersForSelect, loadModelsForSelect, saveVisionConfig,
   badgeAttr, posterName, badgePositionText, badgePositionImage, badgePositionOptions,
   clicksField, fieldOptions, posterWidth, previewHtml, previewFrame,
   statsWarnings, customMetricKeys, removeMetric, metricOf, setMetric,
   removeRow, syncCsvFromRows, newMetricKey, addMetric,
   nameAttention,
 } from '../store'
+
+/** Provider 默认模型作为常驻选项合并进模型下拉（组件联动远端列表） */
+const defaultModelExtra = computed(() => (activeProvider.value?.model ? [activeProvider.value.model] : []))
 
 /** 海报名聚焦提示（用户 2026-11-18：保存时名字为空 → 自动展开配置并聚焦输入框） */
 const nameInputRef = ref<{ focus: () => void } | null>(null)
@@ -324,35 +327,17 @@ function askRemoveRecent(item: RecentHtml): void {
           </el-form-item>
 
           <template v-if="vision.provider === 'cloud'">
-            <el-form-item label="Provider">
-              <el-select v-model="visionProviderId" size="small" class="vision-cfg-select" @change="onProviderChange">
-                <el-option
-                  v-for="p in providers"
-                  :key="p._id"
-                  :label="`${p.name} · ${p.hasApiKey ? '已配置密钥' : '未配置密钥'}`"
-                  :value="p._id"
-                />
-              </el-select>
-              <el-tag size="small" :type="activeProvider?.hasApiKey ? 'success' : 'info'">
-                {{ activeProvider?.hasApiKey ? '密钥已从模型管理复用' : '请先到模型管理填 API Key' }}
-              </el-tag>
-            </el-form-item>
-            <el-form-item label="模型">
-              <el-select
-                v-model="visionModel"
-                size="small"
-                filterable
-                allow-create
-                default-first-option
-                :loading="modelsLoading"
-                placeholder="下拉选择或手动输入"
-                class="vision-cfg-select"
-              >
-                <el-option v-for="m in modelOptions" :key="m" :label="m" :value="m" />
-              </el-select>
-              <el-button size="small" :loading="modelsLoading" @click="fetchProviderModels">拉取模型列表</el-button>
-              <span class="muted">端点与密钥来自「模型管理」的同一份 Provider</span>
-            </el-form-item>
+            <!-- 厂商+模型联动统一走 ui-kit ProviderModelSelect（2026-12-03），交互/结果与 EDM 导入等一致 -->
+            <ProviderModelSelect
+              v-model:provider-id="visionProviderId"
+              v-model:model="visionModel"
+              provider-label="Provider"
+              :load-providers="loadProvidersForSelect"
+              :load-models="loadModelsForSelect"
+              :extra-models="defaultModelExtra"
+            >
+              <template #hint>端点与密钥来自「模型管理」的同一份 Provider；拉取失败可直接手动输入模型名</template>
+            </ProviderModelSelect>
           </template>
 
           <FormHint v-else>
@@ -582,7 +567,6 @@ function askRemoveRecent(item: RecentHtml): void {
 .vision-cfg .el-form-item { margin-bottom: 12px; }
 .vision-cfg :deep(.el-form-item__content) { gap: 8px; font-size: 12px; }
 .vision-cfg :deep(.el-form-item__label) { font-size: 12px; }
-.vision-cfg-select { width: 240px; }
 /* 保存行：描述紧贴按钮左侧、整体居右（用户 2026-11-19） */
 .vision-cfg-save :deep(.el-form-item__content) { justify-content: flex-end; }
 /* 编辑器工具行：说明文字占左，按钮组统一居右 */

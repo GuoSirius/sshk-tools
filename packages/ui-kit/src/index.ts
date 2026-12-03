@@ -10,6 +10,12 @@ export type { OpsAction } from './table-ops'
 export { default as ListPagination } from './components/ListPagination.vue'
 export { default as SecretField } from './components/SecretField.vue'
 export { default as ConnectivityField } from './components/ConnectivityField.vue'
+/** 2026-12-03 统一封装（用户拍板）：输入+选择 / 厂商+模型联动 / 本地图片选择回显 */
+export { default as PickField } from './components/PickField.vue'
+export { default as ProviderModelSelect } from './components/ProviderModelSelect.vue'
+export { default as ImagePickField } from './components/ImagePickField.vue'
+export type { ProviderLite } from './field-types'
+export type { ImagePickItem } from './field-types'
 /** P2-1 列表页统一状态（useTablePage）与表单长文案常量 */
 export { useTablePage } from './composables/useTablePage'
 export type { UseTablePageOptions, UseTablePageReturn } from './composables/useTablePage'

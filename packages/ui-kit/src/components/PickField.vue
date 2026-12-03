@@ -1,0 +1,55 @@
+<script setup lang="ts">
+/**
+ * PickField「输入框 + 选择按钮」统一控件（2026-12-03 用户拍板：全项目封装统一，禁止各页自写）：
+ * - 输入框可编辑（如产物目录可手填）或只读（如文件/目录选择回显），按钮触发 pick 事件由使用方实现；
+ * - 按钮文案/类型可配；extra slot 承载行内附加动作（如「上传切图」）；
+ * - 对齐既有口径（GeneralPage .combo / MountEditDialog .field-row），替代散落的同款布局。
+ */
+withDefaults(
+  defineProps<{
+    modelValue?: string
+    /** 只读回显（选择器类）；false = 可编辑（手填 + 按钮兜底） */
+    readonly?: boolean
+    placeholder?: string
+    buttonText?: string
+    buttonType?: 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'default'
+    plain?: boolean
+    disabled?: boolean
+    clearable?: boolean
+  }>(),
+  {
+    modelValue: '',
+    readonly: false,
+    placeholder: '',
+    buttonText: '选择',
+    buttonType: 'primary',
+    plain: true,
+    disabled: false,
+    clearable: true,
+  },
+)
+const emit = defineEmits<{
+  (e: 'update:modelValue', v: string): void
+  (e: 'pick'): void
+}>()
+</script>
+
+<template>
+  <div class="pick-field">
+    <el-input
+      :model-value="modelValue"
+      :readonly="readonly"
+      :clearable="!readonly && clearable"
+      :placeholder="placeholder"
+      :disabled="disabled"
+      @update:model-value="emit('update:modelValue', String($event ?? ''))"
+    />
+    <el-button :type="buttonType" :plain="plain" :disabled="disabled" @click="emit('pick')">{{ buttonText }}</el-button>
+    <slot name="extra" />
+  </div>
+</template>
+
+<style scoped>
+.pick-field { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.pick-field :deep(.el-input) { flex: 1; min-width: 0; }
+</style>

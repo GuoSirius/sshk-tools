@@ -19,8 +19,6 @@ export const vision = ref({
 export const providers = ref<LlmProviderInfo[]>([])
 export const visionProviderId = ref('')
 export const visionModel = ref('')
-export const modelOptions = ref<string[]>([])
-export const modelsLoading = ref(false)
 export const imageFiles = ref<string[]>([])
 export const imageThumbs = ref<Record<string, string>>({})
 export const previewList = computed(() => imageFiles.value.map((file) => imageThumbs.value[file] ?? ''))
@@ -47,29 +45,24 @@ export async function loadProviders(): Promise<void> {
       || ''
   }
   visionModel.value = (await textConfig('vision.modelOverride', '')) || activeProvider.value?.model || ''
-  modelOptions.value = activeProvider.value?.model ? [activeProvider.value.model] : []
 }
 
-export function onProviderChange(): void {
-  visionModel.value = activeProvider.value?.model ?? ''
-  modelOptions.value = activeProvider.value?.model ? [activeProvider.value.model] : []
+/**
+ * ProviderModelSelect 注入 loader（2026-12-03 统一封装）：
+ * 厂商清单复用 loadProviders 的默认选中/模型回填逻辑；模型走真实 /models 查询，
+ * 联动/刷新/手输兜底/自动取首项全部由组件负责（与 EDM 导入页同一套交互）。
+ */
+export async function loadProvidersForSelect(): Promise<LlmProviderInfo[]> {
+  await loadProviders()
+  return providers.value
 }
 
-export async function fetchProviderModels(): Promise<void> {
-  if (!visionProviderId.value) {
-    ElMessage.warning('请先在「模型管理」新增 Provider')
-    return
-  }
-  modelsLoading.value = true
+export async function loadModelsForSelect(providerId: string): Promise<string[]> {
   try {
-    const list = await host.llm.providerModels(visionProviderId.value)
-    modelOptions.value = Array.from(new Set([...modelOptions.value, ...list.filter(Boolean)]))
-    if (!visionModel.value && modelOptions.value[0]) visionModel.value = modelOptions.value[0]
-    ElMessage.success(`拉取到 ${list.length} 个模型`)
+    return (await host.llm.providerModels(providerId)).filter(Boolean)
   } catch (err) {
     ElMessage.warning(`模型列表拉取失败：${(err as Error).message}；可手动输入模型名`)
-  } finally {
-    modelsLoading.value = false
+    return []
   }
 }
 

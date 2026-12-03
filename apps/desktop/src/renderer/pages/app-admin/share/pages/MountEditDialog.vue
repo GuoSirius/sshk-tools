@@ -5,7 +5,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
-import { FormGrid, FormHint } from '@sshk/ui-kit'
+import { FormGrid, FormHint, PickField } from '@sshk/ui-kit'
 import { host } from '../host'
 
 export interface MountForm { id: string; dir: string; alias: string; enabled: boolean; allowIndex: boolean; password: string }
@@ -101,10 +101,13 @@ const dialogVisible = computed({ get: () => visible.value, set: () => {} })
     <el-form size="small" label-width="auto" @submit.prevent>
       <FormGrid>
         <el-form-item class="full" label="本地目录">
-          <div class="field-row">
-            <el-input :model-value="form.dir" readonly placeholder="未选择目录" class="grow" />
-            <el-button type="primary" plain data-autofocus @click="pickDir">选择目录</el-button>
-          </div>
+          <PickField
+            :model-value="form.dir"
+            readonly
+            placeholder="未选择目录"
+            button-text="选择目录"
+            @pick="pickDir"
+          />
           <div v-if="errors.dir" class="field-tip">{{ errors.dir }}</div>
           <FormHint v-else inline detail="选择要对外分享的本地目录；保存后每条挂载生成一条固定链接">每个目录一条固定链接</FormHint>
         </el-form-item>
@@ -145,8 +148,7 @@ const dialogVisible = computed({ get: () => visible.value, set: () => {} })
 <style scoped>
 .dialog-header { display: flex; align-items: center; justify-content: space-between; width: 100%; font-weight: 600; }
 .dlg-close { background: none; border: 0; cursor: pointer; color: var(--el-text-color-secondary); font-size: 15px; padding: 0 2px; }
-.grow { flex: 1; min-width: 0; }
-.field-row { display: flex; align-items: center; gap: 8px; width: 100%; }
+/* 「输入框+选择按钮」统一走 ui-kit PickField（2026-12-03），旧 .grow/.field-row 删除 */
 .field-tip { color: var(--el-color-danger); font-size: 12px; line-height: 1.4; margin-top: 2px; }
 .switch-row { display: flex; align-items: center; gap: 4px; }
 .full { grid-column: 1 / -1; }
