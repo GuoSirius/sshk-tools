@@ -12,6 +12,8 @@ export interface RecommendInput {
   blocks?: string[]
   /** Excel 表头 / 关键词 */
   keywords?: string[]
+  /** 已选模板版本的 ai.blocks（模板预期组成）：片段推导的主信号——用户修正模板后按它重推片段（2026-12-03 定版交互） */
+  templateBlocks?: string[]
 }
 
 export interface RecommendHit<T> {
@@ -91,6 +93,8 @@ interface FamilyHit {
 
 function recommendFamilies(brands: CatalogBrand[], input: RecommendInput, kind: 'template' | 'fragment', brandCode?: string): RecommendHit<FamilyHit>[] {
   const hints = [...(input.blocks ?? []), ...(input.keywords ?? [])]
+  // 片段推导主信号 = 已选模板的预期组成（ai.blocks），权重 ×2 高于输入线索
+  const tmplBlocks = kind === 'fragment' ? (input.templateBlocks ?? []) : []
   const hits: RecommendHit<FamilyHit>[] = []
   for (const brand of brands) {
     if (brandCode && brand.code !== brandCode) continue
@@ -102,11 +106,28 @@ function recommendFamilies(brands: CatalogBrand[], input: RecommendInput, kind: 
           fam.code, ...strArray(ai['blocks']), ...strArray(ai['scenes']),
           ...strArray(ai['keywords']), String(ai['intent'] ?? ''), String(ai['slot'] ?? ''),
         ].filter(Boolean)
-        const { score, reason } = scoreSemantic(hints, tags)
+        const base = scoreSemantic(hints, tags)
+        const tmpl = tmplBlocks.length ? scoreSemantic(tmplBlocks, tags) : { score: 0, reason: '' }
+        const score = base.score + tmpl.score * 2
         if (score === 0) continue
         // orderHint 作为同分时的稳定次序（小值在前：header → body → footer）
         const order = typeof ai['orderHint'] === 'number' ? ai['orderHint'] : 50
+        const reason = [
+          tmpl.reason && `模板组成命中：${tmpl.reason}`,
+          base.reason,
+        ].filter(Boolean).join('；')
         hits.push({ item: { brand, family: fam, version: ver }, score: score * 10 - order / 100, reason })
+      }
+    }
+  }
+  // 语义 0 命中但所选品牌有该类资产时，回填品牌内候选（低置信）——
+  // 保证第二步永远有可选项可修正（普诺赛只有 1 个模板、0 命中时曾直接空死）
+  if (!hits.length && brandCode) {
+    const brand = brands.find((b) => b.code === brandCode)
+    const families = brand ? (kind === 'template' ? brand.templates : brand.fragments) : []
+    for (const fam of families) {
+      for (const ver of fam.versions) {
+        hits.push({ item: { brand: brand!, family: fam, version: ver }, score: 0, reason: '低置信：语义未命中，品牌内候选' })
       }
     }
   }

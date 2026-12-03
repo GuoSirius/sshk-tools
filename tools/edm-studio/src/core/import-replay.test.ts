@@ -188,4 +188,22 @@ describe('P2-10 历史需求推荐回放（59 期，片段组合一致率 ≥80%
     expect(assetBrand?.score).toBeGreaterThan(0)
     expect(assetBrand?.reason).not.toBe('')
   }, 30000)
+
+  /**
+   * 模板→片段联动回归（2026-12-03 用户定版交互：修正模板后按模板预期组成重推片段）：
+   * 线索贫瘠（无语义命中）时，传入 literature 模板的 ai.blocks 预期组成，
+   * 片段推荐必须以 literature 族置顶（模板组成信号 ×2 权重）。
+   */
+  it('templateBlocks 主信号：文献模板预期组成把 literature 片段推到 Top-1', async () => {
+    const model = await loadEdmModel(EDM_ROOT)
+    const catalog: EdmCatalog = unionEdmCatalog(model, { root: '', topCss: [], brands: [] })
+    const result = recommendFromCatalog(catalog, {
+      brandCode: 'elabscience',
+      blocks: [], keywords: [], // 无输入线索
+      templateBlocks: ['cover', 'literature', 'abstract', 'cited-products', 'title'],
+    })
+    expect(result.fragments.length).toBeGreaterThan(0)
+    expect(result.fragments[0]!.item.family.code).toBe('literature')
+    expect(result.fragments[0]!.reason).toContain('模板组成命中')
+  }, 30000)
 })

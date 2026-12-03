@@ -79,8 +79,8 @@ function onTargetConfirm(payload: { source: unknown; target: unknown }): void {
 
 function nextStep(): void {
   if (!canNext.value) return
-  // 进入第二步时重算推荐（onMounted 时 Excel 还没选，线索为空必然推荐为空——2026-12-03 实锤断点）
-  if (step.value === 1) w.refreshRecommend()
+  // 进第二步：本地推导 + 自动选中；本地低置信且已配模型时升级 AI 推导（2026-12-03 定版交互）
+  if (step.value === 1) void w.derive()
   if (step.value === 2) void w.buildMapping()
   step.value = Math.min(4, step.value + 1)
 }
@@ -111,10 +111,10 @@ const brandReason = computed(() => {
   return hit.reason ? `品牌依据：${hit.reason}` : ''
 })
 
-/** 手动切换品牌：标记 touched 后推导不再覆盖用户选择 */
+/** 手动切换品牌：标记 touched 后推导不再覆盖；并按新品牌重推 + 自动选中模板/片段 */
 function onBrandChange(): void {
   w.brandTouched.value = true
-  w.refreshRecommend()
+  w.refreshRecommend(true)
 }
 
 async function applySkeleton(s: SkeletonSuggestion): Promise<void> {
@@ -296,6 +296,7 @@ async function generate(): Promise<void> {
                 :value="b.code"
               />
             </el-select>
+            <el-button plain type="primary" :loading="w.refining.value" @click="w.derive()">重新推导</el-button>
             <div v-if="brandReason" class="muted brand-reason">{{ brandReason }}</div>
           </el-form-item>
         </el-form>
