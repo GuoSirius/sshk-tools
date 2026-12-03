@@ -8,6 +8,7 @@ import { registerFragmentActions } from './ipc/fragment.js'
 import { registerMailActions } from './ipc/mail.js'
 import { registerSystemActions } from './ipc/system.js'
 import { registerContentActions } from './ipc/content.js'
+import { registerImportActions } from './ipc/import.js'
 
 export type { EdmIpcDeps } from './ipc/context.js'
 
@@ -45,6 +46,7 @@ export function registerEdmIpc(ipc: IpcMain, deps: EdmIpcDeps): void {
   registerMailActions(ctx, handlers)
   registerSystemActions(ctx, handlers)
   registerContentActions(ctx, handlers)
+  registerImportActions(ctx, handlers)
 
   ipc.handle(EDM_API_CHANNEL, async (_event: IpcMainInvokeEvent, payload: { action: string; data?: Payload }) => {
     const { action, data = {} as Payload } = payload

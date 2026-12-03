@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest'
+import type { RawWorkbook } from './import-excel.js'
+import { a1ToRowCol, parseExcelBook } from './import-excel.js'
+
+describe('a1ToRowCol', () => {
+  it('A1/B3/AA10 正确换算为 0 基行列', () => {
+    expect(a1ToRowCol('A1')).toEqual({ row: 0, col: 0 })
+    expect(a1ToRowCol('B3')).toEqual({ row: 2, col: 1 })
+    expect(a1ToRowCol('AA10')).toEqual({ row: 9, col: 26 })
+  })
+  it('非法坐标返回 -1', () => {
+    expect(a1ToRowCol('')).toEqual({ row: -1, col: -1 })
+    expect(a1ToRowCol('!ref')).toEqual({ row: -1, col: -1 })
+  })
+})
+
+describe('parseExcelBook', () => {
+  const raw: RawWorkbook = {
+    SheetNames: ['需求', '空表'],
+    Sheets: {
+      '需求': {
+        '!ref': 'A1:C3',
+        A1: '名称', B1: '货号', C1: '链接',
+        A2: '文献A', B2: 'CAT-001', C2: 'https://x.test/a',
+        A3: { v: '文献B' }, B3: 123,
+      },
+      '空表': { '!ref': 'A1', A1: '' },
+    },
+  }
+
+  it('全单元格带坐标、排序、跳过空值', () => {
+    const book = parseExcelBook(raw, '需求.xlsx')
+    expect(book.name).toBe('需求.xlsx')
+    expect(book.sheets).toHaveLength(2)
+    const s = book.sheets[0]!
+    expect(s.ref).toBe('A1:C3')
+    expect(s.rows).toBe(3)
+    expect(s.cols).toBe(3)
+    expect(s.cells.map((c) => c.ref)).toEqual(['A1', 'B1', 'C1', 'A2', 'B2', 'C2', 'A3', 'B3'])
+    expect(s.cells.find((c) => c.ref === 'B3')?.value).toBe('123')
+    expect(s.cells.find((c) => c.ref === 'A3')?.value).toBe('文献B')
+  })
+
+  it('首行提取表头候选（去重、过滤空）', () => {
+    const s = parseExcelBook(raw, 'x').sheets[0]!
+    expect(s.headers).toEqual(['名称', '货号', '链接'])
+  })
+
+  it('空表不报错，cells 为空', () => {
+    const s = parseExcelBook(raw, 'x').sheets[1]!
+    expect(s.cells).toEqual([])
+    expect(s.headers).toEqual([])
+  })
+})

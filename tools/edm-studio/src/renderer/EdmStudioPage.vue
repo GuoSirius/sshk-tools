@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 import { ToolPageLayout, provideToolId } from '@sshk/ui-kit'
 import ContentManagePage from './pages/ContentManagePage.vue'
 import MailsPage from './pages/MailsPage.vue'
+import ImportPage from './pages/ImportPage.vue'
 import UploadProgressToast from './components/UploadProgressToast.vue'
 import { ensureLoaded } from './store'
 import { subscribeUploadProgress } from './upload-progress'
@@ -23,6 +24,7 @@ const tab = computed(() => props.menu ?? 'mails')
 const pages: Record<string, unknown> = {
   content: ContentManagePage,
   mails: MailsPage,
+  import: ImportPage,
 }
 const active = computed(() => pages[tab.value] ?? MailsPage)
 

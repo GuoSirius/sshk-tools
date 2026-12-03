@@ -25,6 +25,10 @@
   "requiredGrant": "",
   "menus": [
     {
+      "id": "import",
+      "label": "文件导入"
+    },
+    {
       "id": "mails",
       "label": "邮件管理"
     },

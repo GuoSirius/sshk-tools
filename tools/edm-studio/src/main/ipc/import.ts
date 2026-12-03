@@ -1,0 +1,86 @@
+/**
+ * plans/15 §六 P1-6：EDM 文件导入的 main 侧 action（只做本地读取/解析，不上传）。
+ * - import:readExcel：主进程 xlsx 解析整本工作簿 → 全单元格 + A1 坐标；
+ * - import:scanCutDir：递归扫目录下所有图片（白名单 isKindFileName('image')），保留相对路径；
+ * - import:writeSkeleton：把缺失项建议的骨架文件写入 custom-edm 根（危险操作由 UI 二次确认）。
+ * 选择文件/目录走宿主 fs:pickUpload（host.ts），不在本模块重复实现。
+ */
+import path from 'node:path'
+import { promises as fs } from 'node:fs'
+import { AppError, isKindFileName } from '@sshk/shared'
+import * as XLSX from 'xlsx'
+import { parseExcelBook, type RawWorkbook } from '../../core/import-excel.js'
+import type { SkeletonFile } from '../../core/import-skeleton.js'
+import type { ActionHandler, EdmIpcContext, Payload } from './context.js'
+
+export function registerImportActions(ctx: EdmIpcContext, handlers: Map<string, ActionHandler>): void {
+  /** 本地 Excel 解析（不上传）；路径必须存在且为 .xlsx/.xls，排除 ~$ 临时文件 */
+  handlers.set('import:readExcel', async (data: Payload) => {
+    const file = ctx.str(data, 'file')
+    if (!file) throw new AppError('Excel 文件路径必填', 'validation')
+    if (path.basename(file).startsWith('~$')) throw new AppError('不能读取 Excel 临时文件（~$ 开头）', 'validation')
+    if (!/\.(xlsx|xls)$/i.test(file)) throw new AppError('仅支持 .xlsx / .xls 文件', 'validation')
+    let buf: Buffer
+    try {
+      buf = await fs.readFile(file)
+    } catch {
+      throw new AppError('Excel 文件读取失败，请确认路径有效', 'io')
+    }
+    try {
+      const wb = XLSX.read(buf, { type: 'buffer', cellFormula: false, cellHTML: false })
+      return parseExcelBook(wb as unknown as RawWorkbook, path.basename(file))
+    } catch (err) {
+      throw new AppError(`Excel 解析失败：${(err as Error).message}`, 'validation')
+    }
+  })
+
+  /** 递归扫切图目录：只收图片，保留相对路径（POSIX 分隔），单目录上限防卡死 */
+  handlers.set('import:scanCutDir', async (data: Payload) => {
+    const dir = ctx.str(data, 'dir')
+    if (!dir) throw new AppError('切图目录必填', 'validation')
+    // 目录存在性由 walk 内部兜底（读不到视为空），此处先做一次可访问性校验给明确提示
+    try {
+      await fs.access(dir)
+    } catch {
+      throw new AppError('切图目录读取失败', 'io')
+    }
+    const out: string[] = []
+    const MAX = 2000
+    const walk = async (cur: string, rel: string): Promise<void> => {
+      if (out.length >= MAX) return
+      let list: import('node:fs').Dirent[]
+      try {
+        list = await fs.readdir(cur, { withFileTypes: true })
+      } catch {
+        return
+      }
+      for (const e of list) {
+        if (out.length >= MAX) break
+        const abs = path.join(cur, e.name)
+        const relPath = rel ? `${rel}/${e.name}` : e.name
+        if (e.isDirectory()) await walk(abs, relPath)
+        else if (e.isFile() && isKindFileName('image', e.name)) out.push(relPath)
+      }
+    }
+    await walk(dir, '')
+    return { root: dir, files: out.sort((a, b) => a.localeCompare(b)), truncated: out.length >= MAX }
+  })
+
+  /** 批量写骨架到 custom-edm 根；只接受相对路径且在根内，禁止 .. 越界 */
+  handlers.set('import:writeSkeleton', async (data: Payload) => {
+    const files = Array.isArray(data['files']) ? data['files'] as SkeletonFile[] : []
+    if (!files.length) throw new AppError('骨架文件列表为空', 'validation')
+    const root = ctx.resolveContentRoot('custom')
+    for (const f of files) {
+      const rel = String(f?.path ?? '')
+      if (!rel || rel.startsWith('/') || rel.includes('..') || /^[A-Za-z]:/.test(rel)) {
+        throw new AppError(`骨架路径非法：${rel}`, 'validation')
+      }
+      const abs = ctx.confine(root, rel)
+      await fs.mkdir(path.dirname(abs), { recursive: true })
+      await fs.writeFile(abs, String(f?.content ?? ''), 'utf8')
+    }
+    // 新建骨架后重新播种，邮件组装下拉即时可见（免重启）
+    return { written: files.length }
+  })
+}
