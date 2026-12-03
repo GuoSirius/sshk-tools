@@ -346,6 +346,8 @@ export function useUploadPool(props: UploadPoolProps, deps: UploadPoolDeps): Upl
     )
     let fresh: { file: File; fingerprint: string; uploadName: string }[] = []
     let skipped = 0
+    let overwritten = 0
+    const seenNames = new Set<string>()
     for (const file of files) {
       const hash = await hashFile(file)
       const fp = fingerprintKey({ scope, name: file.name, size: file.size, hash })
@@ -354,9 +356,14 @@ export function useUploadPool(props: UploadPoolProps, deps: UploadPoolDeps): Upl
         continue
       }
       existing.add(fp) // 同一批内也去重
+      // 点开头文件（.env 等）为保持文件名被识别不做 hash 改名，同名不同内容会落同一存储名；
+      // 这是唯一的幂等覆盖例外（无确认），与「跳过」分开汇总告知。
+      if (file.name.startsWith('.') && seenNames.has(file.name)) overwritten += 1
+      seenNames.add(file.name)
       fresh.push({ file, fingerprint: fp, uploadName: resolveUploadName(file.name, hash, props.naming, props.conflict) })
     }
-    if (skipped > 0) ElMessage.info(`已跳过 ${skipped} 个重复文件（同位置已上传或上传中）`)
+    if (skipped > 0) ElMessage.info(`已跳过 ${skipped} 个重复文件（目标位置已有相同内容）`)
+    if (overwritten > 0) ElMessage.info(`已覆盖 ${overwritten} 个同名文件（点开头文件保持原名）`)
     if (fresh.length === 0) return
 
     // 上传数量拦截：本次打开期间累计额度（进行中+成功，不含失败）；与 maxCount 独立，超出部分不发起上传
@@ -400,7 +407,7 @@ export function useUploadPool(props: UploadPoolProps, deps: UploadPoolDeps): Upl
       deps.onBatchUploaded()
       ElMessage.success(`${ok} 个文件已上传并选中，切到列表页可继续挑选，最后一并确认`)
     }
-    if (failed > 0) ElMessage.warning(`${failed} 个文件上传失败，可在上传列表中重试或删除`)
+    if (failed > 0) ElMessage.error(`${failed} 个文件上传失败，详情见日志（可在上传列表中重试或删除）`)
   }
 
   /** 重试单个失败任务（沿用原文件与来源/目录） */

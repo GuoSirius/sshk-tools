@@ -19,7 +19,6 @@ const IMG_SRC_RE = /(<img\b[^>]*?\bsrc\s*=\s*)(["'])(data:image\/([a-zA-Z0-9.+-]
 
 export function extractInlineImages(html: string): InlineImage[] {
   const out: InlineImage[] = []
-  let index = 0
   for (const m of html.matchAll(IMG_SRC_RE)) {
     const subtype = m[4] ?? 'png'
     const base64 = m[5] ?? ''
@@ -31,7 +30,9 @@ export function extractInlineImages(html: string): InlineImage[] {
       quote: m[2] ?? '"',
       dataUrl: m[3] ?? '',
       mime: `image/${subtype}`,
-      name: `inline-${++index}.${ext}`,
+      // 名字不带序号：交给 @sshk/file-picker 的 upload() 统一兜底改成内容寻址名
+      // （plans/15 §一），避免这里固定 inline-N 造成同内容多次转存落到不同存储名。
+      name: `inline.${ext}`,
       size: Math.max(0, Math.floor((base64.length * 3) / 4) - padding),
     })
   }

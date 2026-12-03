@@ -5,6 +5,7 @@
  * 密钥与 profile 解析全在 main 进程，渲染层只拿 profile 概要与上传结果。
  */
 import { readAsDataUrl } from '@sshk/shared'
+import { ensureContentName } from './upload-dedupe'
 import type {
   FilePickerLibrary,
   FilePickerSource,
@@ -87,25 +88,29 @@ export function createHostImageLibrary(
       ]
     },
     async upload(file, source, target, onProgress) {
-      // 注册按文件名的真实进度监听（分片/byte 上报），结束一律注销避免泄漏
+      // B 类统一兜底改名：FilePicker 弹框传来的 hash 名原样透传；富文本粘贴、内联转存、
+      // EDM 切图等入口只传原 File，统一在这里改成内容寻址名（不引入第二套 hash 算法）。
+      const uploadName = await ensureContentName(file)
+      // 进度按【实际提交的存储名】注册：main 的进度事件 name = req.name，用改名前的原名永远匹配不到。
       subscribeProgressOnce(upload)
       let hooks: Set<FilePickerUploadProgressHook> | undefined
       if (onProgress && upload.onProgress) {
-        hooks = progressHooks.get(file.name) ?? new Set()
+        hooks = progressHooks.get(uploadName) ?? new Set()
         hooks.add(onProgress)
-        progressHooks.set(file.name, hooks)
+        progressHooks.set(uploadName, hooks)
       }
       const unregister = () => {
         if (!hooks) return
         hooks.delete(onProgress!)
-        if (hooks.size === 0) progressHooks.delete(file.name)
+        if (hooks.size === 0) progressHooks.delete(uploadName)
       }
       onProgress?.({ percent: 0, status: 'uploading' })
       try {
+        // 用原 File 读 dataURL（内容不变），只把 name 换成存储名，不复制第二份数据。
         const dataUrl = await readAsDataUrl(file)
         const result = await upload.single({
           ...requestOf(source, target ?? {}),
-          name: file.name,
+          name: uploadName,
           size: file.size,
           mime: file.type,
           dataUrl,

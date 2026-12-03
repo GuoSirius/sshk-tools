@@ -1,6 +1,6 @@
 import { webcrypto } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { contentName, fingerprintKey, hashFile, resolveUploadName } from './upload-dedupe'
+import { contentName, ensureContentName, fingerprintKey, hashFile, resolveUploadName } from './upload-dedupe'
 
 const subtle = webcrypto.subtle as unknown as SubtleCrypto
 const blob = (s: string): Blob => new Blob([s])
@@ -89,6 +89,34 @@ describe('contentName', () => {
 
   it('hash 不可用时退回原名', () => {
     expect(contentName('banner.png', '')).toBe('banner.png')
+  })
+})
+
+describe('ensureContentName（B 类统一兜底改名）', () => {
+  const asFile = (name: string, content = 'hello'): File => new File([content], name)
+
+  it('原始文件名 → 内容寻址名 xxx-<hash8>.ext', async () => {
+    expect(await ensureContentName(asFile('banner.png'), subtle)).toMatch(/^banner-[0-9a-f]{8}\.png$/)
+    expect(await ensureContentName(asFile('README'), subtle)).toMatch(/^README-[0-9a-f]{8}$/)
+  })
+
+  it('已是 hash 名的原样透传，不二次改名', async () => {
+    const name = 'banner-a1b2c3d4.png'
+    expect(await ensureContentName(asFile(name, 'different-content'), subtle)).toBe(name)
+  })
+
+  it('点开头文件保持原名（工具识别依赖完整文件名）', async () => {
+    expect(await ensureContentName(asFile('.gitignore'), subtle)).toBe('.gitignore')
+  })
+
+  it('同内容同名恒得同一存储名，与源/桶/目录无关（判重仍由 scope 单独承担）', async () => {
+    const a = await ensureContentName(asFile('banner.png'), subtle)
+    const b = await ensureContentName(asFile('banner.png'), subtle)
+    expect(a).toBe(b)
+  })
+
+  it('hash 不可用时退回原名，不阻断上传', async () => {
+    expect(await ensureContentName(asFile('banner.png'), null)).toBe('banner.png')
   })
 })
 

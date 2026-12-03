@@ -56,6 +56,23 @@ export function contentName(name: string, hash: string): string {
   return `${base}-${hash.slice(0, NAME_HASH_LEN)}${ext}`
 }
 
+/** 已是内容寻址名 `xxx-<8位hex>[.ext]`（点开头文件例外，其完整名有意义） */
+const HASHED_NAME_RE = /^(.*)-([0-9a-f]{8})(\.[^.]*)?$/i
+
+/**
+ * B 类引用类上传的统一兜底命名（plans/15 §一）：
+ * - FilePicker 弹框按命名策略改过的 hash 名原样透传，杜绝双重改名；
+ * - 其余入口（富文本粘贴 / 内联转存 / EDM 切图）只传原 File，在这里改成内容寻址名；
+ * - 点开头文件由 contentName 保持原名（工具识别依赖完整名）。
+ */
+export async function ensureContentName(
+  file: File,
+  subtle: SubtleCrypto | null = globalThis.crypto?.subtle ?? null,
+): Promise<string> {
+  if (!file.name.startsWith('.') && HASHED_NAME_RE.test(file.name)) return file.name
+  return contentName(file.name, await hashFile(file, subtle))
+}
+
 /**
  * 按命名/冲突策略解析实际存储名：
  * - naming=hash（默认）：内容寻址名，同名不同内容并存（现状逻辑）；
