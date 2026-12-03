@@ -11,8 +11,8 @@ import type { EdmCatalog, CatalogVersion, CatalogBrand, CatalogFamily } from '..
 import { recommendFromCatalog, type RecommendResult } from '../../core/import-recommend'
 import type { SkeletonSuggestion } from '../../core/import-skeleton'
 
-export interface WizardImage { path: string; name: string; url: string }
-export interface MappingField {
+/** 效果图（仅本地预览留档，不参与上传）。url=dataURL 预览——localres:// 白名单不含任意本地路径，直读必加载失败 */
+export interface WizardImage { path: string; name: string; url: string }export interface MappingField {
   key: string
   label: string
   type: string
@@ -55,9 +55,6 @@ export function useImportWizard() {
   const providerId = ref('')
   const model = ref('')
   const providers = ref<LlmProviderLite[]>([])
-  /** 按厂商拉取的真实模型清单（plans/15 §2.2）；失败回退到 provider 默认 model（allow-create 手输兜底） */
-  const models = ref<string[]>([])
-  const modelsLoading = ref(false)
 
   // ── 第二步：并集目录 + 推荐 ──
   const catalog = ref<EdmCatalog | null>(null)
@@ -80,30 +77,34 @@ export function useImportWizard() {
   const activeSheet = ref('')
   const cells = computed(() => excelBook.value?.sheets.find((s) => s.name === activeSheet.value)?.cells ?? [])
 
-  async function loadProviders(): Promise<void> {
+  /**
+   * ProviderModelSelect 注入的厂商/模型 loader（2026-12-03 统一封装）：
+   * 组件负责联动/刷新/手输兜底；这里只负责拉数据 + 厂商默认选中 + 默认模型 extraModels。
+   */
+  async function loadProviders(): Promise<LlmProviderLite[]> {
     try {
       providers.value = (await llmApi().providers()).filter((p) => p.enabled !== false)
       if (!providerId.value) providerId.value = providers.value[0]?._id ?? ''
-      await loadModels()
     } catch {
       providers.value = []
     }
+    return providers.value
   }
 
-  /** 按当前厂商拉真实模型列表（plans/15 §2.2）。失败回退到该厂商的默认 model，allow-create 允许手输。 */
-  async function loadModels(): Promise<void> {
+  /** 当前厂商的默认模型（Provider 配置的 model），作为常驻选项合并进模型下拉 */
+  const extraModels = computed(() => {
     const p = providers.value.find((x) => x._id === providerId.value)
+    return p?.model ? [p.model] : []
+  })
+
+  async function loadModelsFor(id: string): Promise<string[]> {
+    const p = providers.value.find((x) => x._id === id)
     const fallback = p?.model ? [p.model] : []
-    if (!providerId.value) { models.value = []; return }
-    modelsLoading.value = true
     try {
-      const list = (await llmApi().providerModels(providerId.value)).filter((m) => typeof m === 'string' && m.trim())
-      models.value = list.length ? list : fallback
+      const list = (await llmApi().providerModels(id)).filter((m) => typeof m === 'string' && m.trim())
+      return list.length ? list : fallback
     } catch {
-      models.value = fallback // 拉取失败不阻断，下拉 allow-create 可手输
-    } finally {
-      modelsLoading.value = false
-      if (!models.value.includes(model.value)) model.value = models.value[0] ?? ''
+      return fallback // 拉取失败不阻断，组件下拉 allow-create 可手输
     }
   }
 
@@ -118,7 +119,15 @@ export function useImportWizard() {
 
   async function pickEffects(): Promise<void> {
     const paths = await host.os.pickFile({ filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] }], multi: true }) as string[]
-    effectImages.value = paths.map((p) => ({ path: p, name: p.split(/[\\/]/).pop() ?? p, url: `localres://${encodeURI(p)}` }))
+    if (!paths.length) return
+    // 预览用 dataURL：localres:// 白名单只放行上传目录/媒体临时目录，任意本地路径必然加载失败
+    const items: WizardImage[] = []
+    for (const p of paths) {
+      let url = ''
+      try { url = await host.os.readDataUri(p) as string } catch { /* 读取失败留空 → 缩略图占位 */ }
+      items.push({ path: p, name: p.split(/[\\/]/).pop() ?? p, url })
+    }
+    effectImages.value = items
   }
 
   async function pickCutDir(): Promise<void> {
@@ -231,13 +240,13 @@ export function useImportWizard() {
   return {
     // 输入
     excelPath, excelBook, effectImages, cutDir, cutFiles, uploadTarget,
-    providerId, model, providers, models, modelsLoading, sheetNames, activeSheet, cells,
+    providerId, model, providers, extraModels, sheetNames, activeSheet, cells,
     // 目录与推荐
     catalog, selectedBrand, recommend,
     selectedTemplate, selectedFragments, mapping, skeletons,
     // 切图上传
     cutUpload, uploadingCuts, uploadCuts,
     // 动作
-    loadProviders, loadModels, pickExcel, pickEffects, pickCutDir, loadCatalog, refreshRecommend, buildMapping,
+    loadProviders, loadModelsFor, pickExcel, pickEffects, pickCutDir, loadCatalog, refreshRecommend, buildMapping,
   }
 }
