@@ -15,6 +15,7 @@ import { loadEdmModel } from '../main/edm-manifest.js'
 import { unionEdmCatalog } from './catalog-union.js'
 import { recommendFromCatalog } from './import-recommend.js'
 import type { EdmCatalog } from './catalog-union.js'
+import type { BrandNode } from './edm-types.js'
 
 const EDM_ROOT = fileURLToPath(new URL('../../assets/edm', import.meta.url))
 
@@ -157,5 +158,34 @@ describe('P2-10 历史需求推荐回放（59 期，片段组合一致率 ≥80%
     const fams = result.fragments.slice(0, 3).map((h) => h.item.family.code)
     expect(fams.length).toBeGreaterThan(0) // 恒空即本次用户报障复现
     expect(fams).toContain('literature')
+  }, 30000)
+
+  /**
+   * 品牌推导回归（2026-12-03 用户实锤 + 追问「品牌不是应该推导吗」）：
+   * ① 空壳品牌（只有 meta.yaml 的 demo）即使被默认选中，品牌推荐也不能让它霸榜——
+   *    品牌分 = 直接命中 + 名下资产语义命中聚合，壳品牌无资产分恒低；
+   * ② 中文自由文献线索下，推导出的品牌必须是「有资产的 Top1」（elabscience/procell），而非壳品牌。
+   */
+  it('品牌推荐聚合名下资产命中：壳品牌垫底，有资产品牌可被中文线索推导', async () => {
+    const model = await loadEdmModel(EDM_ROOT)
+    // 模拟运行时并集：demo 为只有 meta.yaml 的空自定义品牌（custom 根实况）
+    const emptyBrand: BrandNode = {
+      code: 'demo', path: '', meta: { code: 'demo', name: 'demo' },
+      css: [], fragmentCss: [], templateCss: [],
+      fragmentMeta: null, templateMeta: null, fragments: [], templates: [],
+    }
+    const catalog: EdmCatalog = unionEdmCatalog(model, { root: '', topCss: [], brands: [emptyBrand] })
+    const result = recommendFromCatalog(catalog, {
+      brandCode: 'demo', // 向导默认选中的壳品牌
+      blocks: ['文献解读文章推广 EDM.jpg'],
+      keywords: ['banner 文案', '文献解读', 'A study published in Nature', 'Related Reading'],
+    })
+    // 模板/片段：壳品牌下必空 → 跨品牌回退兜底（不出现死胡同）
+    expect(result.fellBackToAllBrands).toBe('demo')
+    expect(result.templates.length + result.fragments.length).toBeGreaterThan(0)
+    // 品牌排名：demo 靠 +100 已选置顶，但紧随其后的有资产品牌分数必须 > 0（可推导）
+    const assetBrand = result.brands.find((h) => h.item.code === 'elabscience' || h.item.code === 'procell')
+    expect(assetBrand?.score).toBeGreaterThan(0)
+    expect(assetBrand?.reason).not.toBe('')
   }, 30000)
 })

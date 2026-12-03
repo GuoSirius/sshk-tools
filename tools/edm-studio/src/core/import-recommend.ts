@@ -24,6 +24,11 @@ export interface RecommendResult {
   brands: RecommendHit<CatalogBrand>[]
   templates: RecommendHit<{ brand: CatalogBrand; family: CatalogFamily; version: CatalogVersion }>[]
   fragments: RecommendHit<{ brand: CatalogBrand; family: CatalogFamily; version: CatalogVersion }>[]
+  /**
+   * 所选品牌下无任何模板/片段资产时（如只有 meta.yaml 的空自定义品牌），
+   * 推荐回退为跨品牌扫描并置此字段，UI 据此提示「推荐来自全部品牌」。
+   */
+  fellBackToAllBrands?: string
 }
 
 function aiOf(meta: Record<string, unknown>): Record<string, unknown> {
@@ -50,14 +55,31 @@ function scoreSemantic(hints: string[], tags: string[]): { score: number; reason
   return { score: hit.length, reason: hit.length ? `语义命中：${hit.join('、')}` : '' }
 }
 
-/** 品牌推荐：按 code/name/tags 与关键词匹配；用户已选品牌置顶 */
+/** 品牌推荐：直接命中（code/name/tags）+ 该品牌名下模板/片段资产的语义命中聚合。
+ * 品牌名多为英文（elabscience/procell），中文 Excel 线索很难直接命中品牌名，
+ * 但其资产（文献/banner 片段）命中可以聚合上来——这是 plans/15「品牌推导」的主要信号。 */
 function recommendBrands(brands: CatalogBrand[], input: RecommendInput): RecommendHit<CatalogBrand>[] {
   const hints = [...(input.keywords ?? []), ...(input.blocks ?? [])]
   return brands.map((b) => {
     const tags = [b.code, b.name, ...strArray(b.meta['tags']), ...strArray(b.meta['description'] ? [b.meta['description'] as string] : [])]
-    const { score, reason } = scoreSemantic(hints, tags)
+    const direct = scoreSemantic(hints, tags)
+    let famScore = 0
+    const famReasons: string[] = []
+    for (const fam of [...b.templates, ...b.fragments]) {
+      for (const ver of fam.versions) {
+        const ai = aiOf(ver.meta)
+        const vTags = [
+          fam.code, ...strArray(ai['blocks']), ...strArray(ai['scenes']),
+          ...strArray(ai['keywords']), String(ai['intent'] ?? ''), String(ai['slot'] ?? ''),
+        ].filter(Boolean)
+        const r = scoreSemantic(hints, vTags)
+        if (r.score > 0) { famScore += r.score; if (r.reason) famReasons.push(r.reason) }
+      }
+    }
     const chosen = input.brandCode === b.code
-    return { item: b, score: score + (chosen ? 100 : 0), reason: chosen ? '用户已选品牌' : reason }
+    const score = direct.score + famScore + (chosen ? 100 : 0)
+    const reason = chosen ? '用户已选品牌' : [...new Set(famReasons)].join('；') || direct.reason
+    return { item: b, score, reason }
   }).sort((a, b) => b.score - a.score).slice(0, 5)
 }
 
@@ -67,11 +89,11 @@ interface FamilyHit {
   version: CatalogVersion
 }
 
-function recommendFamilies(brands: CatalogBrand[], input: RecommendInput, kind: 'template' | 'fragment'): RecommendHit<FamilyHit>[] {
+function recommendFamilies(brands: CatalogBrand[], input: RecommendInput, kind: 'template' | 'fragment', brandCode?: string): RecommendHit<FamilyHit>[] {
   const hints = [...(input.blocks ?? []), ...(input.keywords ?? [])]
   const hits: RecommendHit<FamilyHit>[] = []
   for (const brand of brands) {
-    if (input.brandCode && brand.code !== input.brandCode) continue
+    if (brandCode && brand.code !== brandCode) continue
     const families = kind === 'template' ? brand.templates : brand.fragments
     for (const fam of families) {
       for (const ver of fam.versions) {
@@ -91,14 +113,25 @@ function recommendFamilies(brands: CatalogBrand[], input: RecommendInput, kind: 
   return hits.sort((a, b) => b.score - a.score).slice(0, 6)
 }
 
+/** 所选品牌下是否有任何模板/片段版本（空自定义品牌只有 meta.yaml，没有任何族） */
+function brandHasAssets(brand: CatalogBrand): boolean {
+  return brand.templates.some((f) => f.versions.length) || brand.fragments.some((f) => f.versions.length)
+}
+
 /**
  * 三层推荐入口。只消费 catalog 候选，不生成任何新族/版本；
  * 缺失项判定由 import-skeleton 负责（本函数返回空候选即代表需要新建建议）。
+ * 所选品牌下无资产时跨品牌回退（用户实锤：默认选中只有 meta.yaml 的 demo 品牌 → 第二步恒空）。
  */
 export function recommendFromCatalog(catalog: { brands: CatalogBrand[] }, input: RecommendInput): RecommendResult {
+  const chosen = catalog.brands.find((b) => b.code === input.brandCode)
+  // 默认品牌兜底：所选 code 不存在或无资产时，改扫「第一个有资产的品牌」及全部候选
+  const effectiveBrand = chosen && brandHasAssets(chosen) ? input.brandCode : undefined
+  const fellBack = effectiveBrand !== input.brandCode && !!input.brandCode
   return {
     brands: recommendBrands(catalog.brands, input),
-    templates: recommendFamilies(catalog.brands, input, 'template'),
-    fragments: recommendFamilies(catalog.brands, input, 'fragment'),
+    templates: recommendFamilies(catalog.brands, input, 'template', effectiveBrand),
+    fragments: recommendFamilies(catalog.brands, input, 'fragment', effectiveBrand),
+    ...(fellBack ? { fellBackToAllBrands: chosen?.name ?? input.brandCode } : {}),
   }
 }

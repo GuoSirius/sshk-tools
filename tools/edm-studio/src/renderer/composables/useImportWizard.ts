@@ -146,20 +146,43 @@ export function useImportWizard() {
       ElMessage.error(`资产目录加载失败：${(err as Error).message}（品牌/模板/片段推荐不可用）`)
       return
     }
-    selectedBrand.value = selectedBrand.value || catalog.value.brands[0]?.code || ''
+    // 品牌不在此处预选：refreshRecommend 里按线索推导（plans/15 三层推荐第一层），
+    // 推导不出（全 0 分）再兜底「第一个有资产的品牌」
     refreshRecommend()
   }
 
-  function refreshRecommend(): void {
-    if (!catalog.value) return
+  /** 用户是否手动选过品牌：手动选择后推导不再覆盖（plans/15 三层推荐第一层，推导只是默认值） */
+  const brandTouched = ref(false)
+
+  function runRecommend(brandCode: string): RecommendResult {
     const sheet = excelBook.value?.sheets.find((s) => s.name === activeSheet.value)
-    recommend.value = recommendFromCatalog(catalog.value, {
-      brandCode: selectedBrand.value,
+    return recommendFromCatalog(catalog.value!, {
+      brandCode,
       // 线索 = 效果图文件名全量（中文文件名如「文献解读…」是重要语义来源，勿按英文关键词 filter 丢弃）
       blocks: effectImages.value.map((i) => i.name),
       // 表头 + 前 20 个单元格文本：推荐打分为 tag 子串反向命中，自由文本进池即可，无需分词
       keywords: [...(sheet?.headers ?? []), ...cells.value.slice(0, 20).map((c) => c.value)],
     })
+  }
+
+  function refreshRecommend(): void {
+    if (!catalog.value) return
+    let res = runRecommend(selectedBrand.value)
+    // 品牌推导：用户没手动选时，采纳推荐 Top1 中「有资产」的品牌（demo 这类壳品牌即使名字命中也不采纳）
+    if (!brandTouched.value) {
+      const hasAssets = (b: { templates: { versions: unknown[] }[]; fragments: { versions: unknown[] }[] }): boolean =>
+        b.templates.some((f) => f.versions.length) || b.fragments.some((f) => f.versions.length)
+      const hit = res.brands.find((h) => h.score > 0 && h.score < 100 && hasAssets(h.item))
+      if (hit && hit.item.code !== selectedBrand.value) {
+        selectedBrand.value = hit.item.code
+        res = runRecommend(selectedBrand.value)
+      } else if (!selectedBrand.value) {
+        // 全部 0 分（线索没命中任何品牌）→ 兜底第一个有资产的品牌
+        const fb = catalog.value.brands.find(hasAssets) ?? catalog.value.brands[0]
+        if (fb) { selectedBrand.value = fb.code; res = runRecommend(selectedBrand.value) }
+      }
+    }
+    recommend.value = res
   }
 
   /**
@@ -249,7 +272,7 @@ export function useImportWizard() {
     excelPath, excelBook, effectImages, cutDir, cutFiles, uploadTarget,
     providerId, model, providers, extraModels, sheetNames, activeSheet, cells,
     // 目录与推荐
-    catalog, selectedBrand, recommend,
+    catalog, selectedBrand, recommend, brandTouched,
     selectedTemplate, selectedFragments, mapping, skeletons,
     // 切图上传
     cutUpload, uploadingCuts, uploadCuts,

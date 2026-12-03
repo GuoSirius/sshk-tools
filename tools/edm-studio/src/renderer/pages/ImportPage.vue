@@ -92,6 +92,31 @@ function toggleFragment(item: { brand: unknown; family: unknown; version: { path
   else list.push(item as typeof list[number])
 }
 
+/** 品牌下拉文案：带资产数与来源，空的壳品牌一眼可见（demo 实锤教训） */
+interface BrandLike { code: string; name: string; origins: string[]; templates: { versions: unknown[] }[]; fragments: { versions: unknown[] }[] }
+function brandOptionLabel(b: BrandLike): string {
+  const nT = b.templates.reduce((n, f) => n + f.versions.length, 0)
+  const nF = b.fragments.reduce((n, f) => n + f.versions.length, 0)
+  const src = b.origins.includes('custom') ? '自定义' : '系统'
+  if (!nT && !nF) return `${b.name}（${src}·无模板/片段）`
+  return `${b.name}（${src}·模板${nT}/片段${nF}）`
+}
+
+/** 品牌推导理由（plans/15 三层推荐第一层）：显示当前选中品牌的推荐依据 */
+const brandReason = computed(() => {
+  const code = w.selectedBrand.value
+  if (!code) return ''
+  const hit = w.recommend.value?.brands.find((h) => h.item.code === code)
+  if (!hit) return ''
+  return hit.reason ? `品牌依据：${hit.reason}` : ''
+})
+
+/** 手动切换品牌：标记 touched 后推导不再覆盖用户选择 */
+function onBrandChange(): void {
+  w.brandTouched.value = true
+  w.refreshRecommend()
+}
+
 async function applySkeleton(s: SkeletonSuggestion): Promise<void> {
   try {
     await ElMessageBox.confirm(
@@ -261,31 +286,46 @@ async function generate(): Promise<void> {
       <!-- 第二步：推荐 -->
       <section v-show="step === 2" class="wizard-section">
         <el-form label-width="auto">
-          <el-form-item label="品牌">
-            <el-select v-model="w.selectedBrand.value" @change="w.refreshRecommend()">
-              <el-option v-for="b in w.catalog.value?.brands ?? []" :key="b.code" :label="`${b.name}${b.origins.includes('custom') ? '（自定义）' : ''}`" :value="b.code" />
+          <el-form-item>
+            <template #label>品牌<LabelHint detail="模板/片段推荐只在所选品牌（含跨品牌回退）的资产内进行" /></template>
+            <el-select v-model="w.selectedBrand.value" @change="onBrandChange">
+              <el-option
+                v-for="b in w.catalog.value?.brands ?? []"
+                :key="b.code"
+                :label="brandOptionLabel(b)"
+                :value="b.code"
+              />
             </el-select>
+            <div v-if="brandReason" class="muted brand-reason">{{ brandReason }}</div>
           </el-form-item>
         </el-form>
+        <el-alert
+          v-if="w.recommend.value?.fellBackToAllBrands"
+          type="warning"
+          show-icon
+          :closable="false"
+          class="scope-alert"
+          :title="`品牌「${w.recommend.value.fellBackToAllBrands}」下没有模板/片段资产（只有品牌壳）——以下推荐来自全部品牌，卡片头已标品牌；或直接切品牌`"
+        />
         <div class="section-title">推荐模板</div>
         <div class="card-grid">
           <el-card v-for="hit in w.recommend.value?.templates ?? []" :key="hit.item.version.path" shadow="hover"
                    class="pick-card" :class="{ picked: w.selectedTemplate.value?.version.path === hit.item.version.path }"
                    @click="w.selectedTemplate.value = hit.item">
-            <template #header>{{ hit.item.family.code }} / {{ hit.item.version.dir }} <el-tag size="small">{{ hit.item.version.origin }}</el-tag></template>
+            <template #header>{{ hit.item.brand.name }} · {{ hit.item.family.code }} / {{ hit.item.version.dir }} <el-tag size="small">{{ hit.item.version.origin }}</el-tag></template>
             <div class="muted">{{ hit.reason || '按语义推荐' }}</div>
           </el-card>
-          <el-empty v-if="!w.recommend.value?.templates.length" description="无匹配模板" />
+          <el-empty v-if="!w.recommend.value?.templates.length" description="无匹配模板（可点下方创建建议）" />
         </div>
         <div class="section-title">推荐片段（可多选）</div>
         <div class="card-grid">
           <el-card v-for="hit in w.recommend.value?.fragments ?? []" :key="hit.item.version.path" shadow="hover"
                    class="pick-card" :class="{ picked: w.selectedFragments.value.some((f) => f.version.path === hit.item.version.path) }"
                    @click="toggleFragment(hit.item)">
-            <template #header>{{ hit.item.family.code }} / {{ hit.item.version.dir }} <el-tag size="small">{{ hit.item.version.origin }}</el-tag></template>
+            <template #header>{{ hit.item.brand.name }} · {{ hit.item.family.code }} / {{ hit.item.version.dir }} <el-tag size="small">{{ hit.item.version.origin }}</el-tag></template>
             <div class="muted">{{ hit.reason || '按语义推荐' }}</div>
           </el-card>
-          <el-empty v-if="!w.recommend.value?.fragments.length" description="无匹配片段" />
+          <el-empty v-if="!w.recommend.value?.fragments.length" description="无匹配片段（可点下方创建建议）" />
         </div>
         <el-button text type="warning" @click="suggestMissing">没有合适的？查看创建建议</el-button>
         <div v-for="s in w.skeletons.value" :key="s.reason" class="skeleton-card">
@@ -342,6 +382,8 @@ async function generate(): Promise<void> {
 .wizard-section { margin-bottom: var(--sshk-gap-lg); }
 .section-title { font-weight: 600; margin: var(--sshk-gap-md) 0 var(--sshk-gap-sm); }
 .muted { opacity: 0.65; font-size: 12px; }
+.brand-reason { width: 100%; margin-top: 2px; }
+.scope-alert { margin-bottom: var(--sshk-gap-md); }
 .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sshk-gap-md); }
 .pick-card { cursor: pointer; }
 .pick-card.picked { border-color: var(--el-color-primary); }
