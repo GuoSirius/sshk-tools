@@ -27,6 +27,7 @@ afterEach(() => {
 })
 
 describe('R8 系统内容播种', () => {
+  // 全量两轮播种是重 IO 测试：pre-commit verify 与 build 并行时资源竞争会顶破 5s 默认线（2026-12-03 实锤），给足余量
   it('首次播种有产出，二次播种幂等零新增', async () => {
     const repo = makeRepo()
     const first = await seedSystemContent(repo, EDM_ROOT)
@@ -38,7 +39,7 @@ describe('R8 系统内容播种', () => {
 
     const second = await seedSystemContent(repo, EDM_ROOT)
     expect(second).toEqual({ brands: 0, fragments: 0, fragmentVersions: 0, templates: 0, templateVersions: 0, removed: 0 })
-  })
+  }, 20000)
 
   it('文件为真相：刷新已归档跳过的系统版本 / 文件删除清理未归档索引', async () => {
     const repo = makeRepo()
@@ -75,7 +76,7 @@ describe('R8 系统内容播种', () => {
     const cleaned = await seedSystemContent(repo, root)
     expect(cleaned.removed).toBeGreaterThan(0)
     expect(await repo.get<FragmentVersion>('fragmentVersions', otherId)).toBeNull()
-  })
+  }, 20000)
 
   it('归档同 code 的旧随机 id 品牌（垃圾数据），确定性 id 保留且二次播种幂等', async () => {
     const repo = makeRepo()

@@ -16,8 +16,10 @@ withDefaults(defineProps<{ detail?: string }>(), { detail: '' })
 <style>
 .sshk-label-hint {
   flex: none;
+  display: inline-block;
   width: 14px;
   height: 14px;
+  margin-top: 8px;
   margin-left: 4px;
   border: 1px solid currentColor;
   border-radius: 50%;
