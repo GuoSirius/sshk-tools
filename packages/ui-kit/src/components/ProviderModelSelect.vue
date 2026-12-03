@@ -23,12 +23,15 @@ const props = withDefaults(
     showKeyState?: boolean
     /** 常驻模型选项（如 Provider 默认模型），与远端列表合并去重 */
     extraModels?: string[]
+    /** 布局：stacked=两行（默认）/ inline=两列并排（2026-12-03 用户要求两种都支持） */
+    layout?: 'stacked' | 'inline'
   }>(),
   {
     providerLabel: '模型厂商',
     modelLabel: '模型',
     showKeyState: true,
     extraModels: () => [],
+    layout: 'stacked',
   },
 )
 const emit = defineEmits<{
@@ -86,7 +89,7 @@ defineExpose({ fetchModels })
 </script>
 
 <template>
-  <div class="pm-select">
+  <div class="pm-select" :class="{ 'is-inline': layout === 'inline' }">
     <el-form-item :label="providerLabel">
       <div class="pm-row">
         <el-select
@@ -126,7 +129,7 @@ defineExpose({ fetchModels })
         <slot name="model-extra" />
       </div>
     </el-form-item>
-    <el-form-item v-if="$slots.hint" label=" ">
+    <el-form-item v-if="$slots.hint" class="pm-hint-item" label-width="0">
       <div class="pm-hint"><slot name="hint" /></div>
     </el-form-item>
   </div>
@@ -137,4 +140,8 @@ defineExpose({ fetchModels })
 .pm-row { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
 .pm-row :deep(.el-select) { flex: 1; min-width: 0; max-width: 320px; }
 .pm-hint { font-size: 12px; opacity: 0.65; }
+/* inline 两列：厂商/模型并排等分，hint 独占下方整行 */
+.pm-select.is-inline { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.pm-select.is-inline :deep(.el-form-item) { flex: 1 1 0; min-width: 0; }
+.pm-select.is-inline :deep(.pm-hint-item) { flex-basis: 100%; }
 </style>

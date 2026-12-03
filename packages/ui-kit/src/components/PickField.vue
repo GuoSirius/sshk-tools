@@ -50,6 +50,8 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
-.pick-field { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+/* 根容器 width:100% 块级占行（与旧 .combo/.field-row 同口径）：
+   用 flex:1 会与 width:100% 的 FormHint 同行分空间（0+100% 不触发换行 → 输入框被压成 0 宽，2026-12-03 实锤） */
+.pick-field { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
 .pick-field :deep(.el-input) { flex: 1; min-width: 0; }
 </style>

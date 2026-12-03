@@ -59,7 +59,8 @@ const srcList = computed(() => props.items.map((i) => i.src).filter(Boolean))
 </template>
 
 <style scoped>
-.image-pick-field { display: flex; gap: 8px; align-items: center; flex: 1; min-width: 0; }
+/* 根容器 width:100% 块级占行（同 PickField 口径，勿用 flex:1——会被 width:100% 的 FormHint 压塌） */
+.image-pick-field { display: flex; gap: 8px; align-items: center; width: 100%; min-width: 0; }
 .image-pick-field :deep(.el-input) { flex: 1; min-width: 0; }
 .thumb { flex: none; width: 36px; height: 36px; border-radius: 4px; border: 1px solid var(--sshk-border, rgba(128, 128, 128, 0.25)); cursor: zoom-in; }
 .thumb-error { display: flex; align-items: center; justify-content: center; color: var(--el-text-color-placeholder); background: var(--el-fill-color-light, rgba(128, 128, 128, 0.1)); font-size: 16px; }
