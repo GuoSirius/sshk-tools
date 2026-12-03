@@ -5,7 +5,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { FormHint, ImagePickField, PickField, ProviderModelSelect } from '@sshk/ui-kit'
+import { ImagePickField, LabelHint, PickField, ProviderModelSelect } from '@sshk/ui-kit'
 import { UploadTargetDialog, createHostImageLibrary } from '@sshk/file-picker'
 import { api } from '../tool-api'
 import { host } from '../host'
@@ -23,7 +23,18 @@ const targetOpen = ref(false)
 
 /** 效果图预览项（ImagePickField）：dataURL 缩略图，点击放大 */
 const effectItems = computed(() => w.effectImages.value.map((i) => ({ name: i.name, src: i.url })))
-const targetText = computed(() => (w.uploadTarget.value ? '已选择上传目标' : ''))
+
+/** 上传目标摘要（用户 2026-12-03：要显示源、桶、目录，勿用「已选择」糊弄） */
+const targetText = computed(() => {
+  const t = w.uploadTarget.value as { source?: { type?: string; label?: string }; target?: { bucket?: string; prefix?: string; remotePath?: string; localDir?: string } } | null
+  if (!t?.source) return ''
+  const parts = [t.source.label ?? t.source.type ?? '']
+  const g = t.target ?? {}
+  if (t.source.type === 'cloud') parts.push(`桶 ${g.bucket || '默认'}`, `目录 ${g.prefix || '/'}`)
+  else if (t.source.type === 'remote') parts.push(`目录 ${g.remotePath || '/'}`)
+  else if (t.source.type === 'local') parts.push(`本地 ${g.localDir || ''}`)
+  return parts.filter(Boolean).join(' · ')
+})
 
 /**
  * 切图上传器（plans/15 §2.3）：本地绝对路径 → os.readDataUri → File → B 类统一 library.upload。
@@ -170,7 +181,8 @@ async function generate(): Promise<void> {
       <!-- 第一步：五项独立输入 -->
       <section v-show="step === 1" class="wizard-section">
         <el-form label-width="auto">
-          <el-form-item label="Excel 文件">
+          <el-form-item>
+            <template #label>Excel 文件<LabelHint detail="本地读取不上传；支持 .xlsx/.xls，自动排除 ~$ 临时文件" /></template>
             <PickField
               :model-value="w.excelPath.value"
               readonly
@@ -178,18 +190,18 @@ async function generate(): Promise<void> {
               button-text="选择 Excel"
               @pick="w.pickExcel"
             />
-            <FormHint detail="本地读取不上传；支持 .xlsx/.xls，自动排除 ~$ 临时文件" />
           </el-form-item>
-          <el-form-item label="效果图">
+          <el-form-item>
+            <template #label>效果图<LabelHint detail="仅本地预览留档（点击缩略图放大），不参与上传与生成" /></template>
             <ImagePickField
               :items="effectItems"
               placeholder="未选择"
               button-text="选择效果图"
               @pick="w.pickEffects"
             />
-            <FormHint detail="仅本地预览留档（点击缩略图放大），不参与上传与生成" />
           </el-form-item>
-          <el-form-item label="切图目录">
+          <el-form-item>
+            <template #label>切图目录<LabelHint detail="仅扫描目录内图片（≤2000 张）；图片经下方目标上传后进邮件" /></template>
             <PickField
               :model-value="w.cutDir.value"
               readonly
@@ -197,9 +209,9 @@ async function generate(): Promise<void> {
               button-text="选择目录"
               @pick="w.pickCutDir"
             />
-            <FormHint detail="仅扫描目录内图片（≤2000 张）；图片经下方目标上传后进邮件" />
           </el-form-item>
-          <el-form-item label="切图上传目标">
+          <el-form-item>
+            <template #label>切图上传目标<LabelHint detail="重复文件跳过、失败提示，均不中断；本地源仅可预览，不能生成邮件" /></template>
             <PickField
               :model-value="targetText"
               readonly
@@ -218,11 +230,12 @@ async function generate(): Promise<void> {
                 >上传切图</el-button>
               </template>
             </PickField>
-            <FormHint detail="重复文件跳过、失败提示，均不中断；本地源仅可预览，不能生成邮件" />
           </el-form-item>
+          <!-- 厂商+模型两列并排（layout=inline；两行口径用默认 stacked，2026-12-03 用户定版） -->
           <ProviderModelSelect
             v-model:provider-id="w.providerId.value"
             v-model:model="w.model.value"
+            layout="inline"
             :load-providers="w.loadProviders"
             :load-models="w.loadModelsFor"
             :extra-models="w.extraModels.value"
