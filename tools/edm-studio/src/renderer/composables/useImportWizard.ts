@@ -4,22 +4,33 @@
  */
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { api, llmApi, type LlmProviderLite } from '../tool-api'
+import { api, llmApi, type LlmProviderLite, type LlmContentPart } from '../tool-api'
 import { host } from '../host'
-import type { ExcelBook } from '../../core/import-excel'
+import type { ExcelBook, ExcelCell } from '../../core/import-excel'
 import type { EdmCatalog, CatalogVersion, CatalogBrand, CatalogFamily } from '../../core/catalog-union'
 import { recommendFromCatalog, type RecommendResult } from '../../core/import-recommend'
 import type { SkeletonSuggestion } from '../../core/import-skeleton'
 
 /** 效果图（仅本地预览留档，不参与上传）。url=dataURL 预览——localres:// 白名单不含任意本地路径，直读必加载失败 */
-export interface WizardImage { path: string; name: string; url: string }export interface MappingField {
+export interface WizardImage { path: string; name: string; url: string }
+
+export interface MappingField {
   key: string
   label: string
   type: string
-  /** 用户确认后的值（可来自 Excel 单元格 / 手填） */
+  /** 用户确认后的值（可来自 Excel 单元格 / 效果图 OCR / 手填） */
   value: string
-  /** 值来源描述：Excel A1 坐标 / 手工 */
+  /** 值来源描述：Excel A1 坐标 / 效果图识别 / 手工 */
   source: string
+}
+
+/** 字段映射分组（2026-12-03 用户定版）：模板一组 + 每个选中片段各一组，第三步逐组确认 */
+export interface MappingGroup {
+  /** 'template' 或片段版本 path（family/version dir） */
+  key: string
+  /** 展示名：「模板字段」/「片段 banner/default」 */
+  label: string
+  fields: MappingField[]
 }
 
 /** 切图上传结果（plans/15 §1.4 #6：成功/跳过/失败汇总，不中断整体导入） */
@@ -64,7 +75,7 @@ export function useImportWizard() {
   // ── 第三步：字段映射 ──
   const selectedTemplate = ref<{ brand: CatalogBrand; family: CatalogFamily; version: CatalogVersion } | null>(null)
   const selectedFragments = ref<{ brand: CatalogBrand; family: CatalogFamily; version: CatalogVersion }[]>([])
-  const mapping = ref<MappingField[]>([])
+  const mappingGroups = ref<MappingGroup[]>([])
 
   // ── 缺失项建议 ──
   const skeletons = ref<SkeletonSuggestion[]>([])
@@ -169,14 +180,34 @@ export function useImportWizard() {
     })
   }
 
+  /** 版本级 ai 段（slot/blocks/blocks 读取的小工具） */
+  function aiOfVersion(v: CatalogVersion): { slot?: string; blocks?: string[] } {
+    const ai = (v.meta['ai'] ?? {}) as { slot?: unknown; blocks?: unknown }
+    return {
+      slot: typeof ai.slot === 'string' ? ai.slot : undefined,
+      blocks: Array.isArray(ai.blocks) ? ai.blocks.map(String) : [],
+    }
+  }
+
   /** 推导结果自动选中（2026-12-03 用户定版交互）：
-   * 模板 = 推荐 Top1（当前选中不在候选内时重置）；片段 = 推导清单整体选中。
-   * 用户随后可取消/新增片段、换模板（换模板触发 watch 重推片段）。 */
+   * 模板 = 推荐 Top1（当前选中不在候选内时重置）；片段 = 推导清单整体选中，
+   * 并确保页头（slot=header）/页尾（slot=footer）齐备——本地语义漏选头尾时从所选品牌补齐。 */
   function autoSelect(res: RecommendResult): void {
     const cur = selectedTemplate.value
     const ok = cur && res.templates.some((h) => h.item.version.path === cur.version.path)
     if (!ok && res.templates.length) setTemplateSilent(res.templates[0]!.item)
-    selectedFragments.value = res.fragments.map((h) => h.item)
+    let frags = [...res.fragments.map((h) => h.item)]
+    const brand = selectedTemplate.value?.brand
+    if (brand) {
+      for (const slot of ['header', 'footer'] as const) {
+        if (frags.some((f) => aiOfVersion(f.version).slot === slot)) continue
+        const cand = brand.fragments
+          .flatMap((fam) => fam.versions.map((v) => ({ brand, family: fam, version: v })))
+          .filter((it) => aiOfVersion(it.version).slot === slot && !frags.some((s) => s.version.path === it.version.path))
+        if (cand[0]) frags.push(cand[0])
+      }
+    }
+    selectedFragments.value = frags
   }
 
   function refreshRecommend(auto = false): void {
@@ -222,13 +253,8 @@ export function useImportWizard() {
     refreshRecommend(true)
   }
 
-  // ── AI 升级推导（2026-12-03 用户提出：本地不准时接入模型能力）──
+  // ── AI 推导（2026-12-03 用户拍板：模板/片段选择以效果图为主、Excel 为辅；尽量用模型）──
   const refining = ref(false)
-
-  /** 本地置信度：模板 Top1 为 0 分低置信回填、或无模板候选、或片段空 → 值得升级 AI */
-  function localLow(res: RecommendResult): boolean {
-    return !res.templates.length || res.templates[0]!.score <= 0 || !res.fragments.length
-  }
 
   interface AiChoice { brand?: string; template?: string; fragments?: string[] }
 
@@ -256,7 +282,9 @@ export function useImportWizard() {
     return true
   }
 
-  /** AI 推导：候选资产（含 ai 语义段）+ 需求线索 → LLM 在候选内选品牌/模板/片段；失败静默保留本地结果 */
+  /** AI 推导（2026-12-03 用户拍板口径：模板/片段选择以效果图为主、Excel 为辅）：
+   * 效果图以 image_url 多模态直喂模型看版式区块；候选资产含 ai 语义段；
+   * 只接受候选内 id（防编造）；失败静默保留本地结果。 */
   async function aiRefine(): Promise<boolean> {
     if (!providerId.value || !model.value || !catalog.value) return false
     refining.value = true
@@ -269,22 +297,37 @@ export function useImportWizard() {
       const sheet = excelBook.value?.sheets.find((s) => s.name === activeSheet.value)
       const hints = {
         excel: [...(sheet?.headers ?? []), ...cells.value.slice(0, 20).map((c) => c.value)],
-        effectImages: effectImages.value.map((i) => i.name),
+        effectImageNames: effectImages.value.map((i) => i.name),
       }
-      const prompt = [
-        '你是 EDM 邮件组装助手。根据需求线索从候选资产中推导：品牌、模板版本、以及按组装顺序（页头→正文→页尾）排列的片段版本。',
-        '只能从候选 id（格式「族code/版本dir」）中选择，不得编造；片段数量按模板预期组成决定。',
+      const text = [
+        '你是 EDM 邮件组装助手。附图是目标邮件的效果图（可能多张）。请看图分析版式与区块，推导：品牌、模板版本、以及按组装顺序（页头→正文→页尾）排列的片段版本。',
+        '推导口径：模板与片段的选择以效果图版式为主信号，Excel 文本为辅。',
+        '片段必须完整覆盖模板的预期组成（ai.blocks）：页头（slot=header）、正文各内容块、页尾（slot=footer）一个都不能少。',
+        '只能从候选 id（格式「族code/版本dir」）中选择，不得编造。',
         `候选资产：${JSON.stringify(cand)}`,
-        `需求线索：${JSON.stringify(hints)}`,
+        `辅助线索（Excel/文件名）：${JSON.stringify(hints)}`,
         '只输出 JSON：{"brand":"...","template":"...","fragments":["...", ...]}',
       ].join('\n')
+      const images = effectImages.value.filter((i) => i.url).slice(0, 3)
+      const userContent: string | LlmContentPart[] = images.length
+        ? [
+            { type: 'text', text },
+            ...images.map((i) => ({ type: 'image_url' as const, image_url: { url: i.url } })),
+          ]
+        : text
       const res = await llmApi().chat(
         providers.value.find((p) => p._id === providerId.value),
-        [{ role: 'user', content: prompt }],
+        [{ role: 'user', content: userContent }],
         { model: model.value },
       )
       const raw = res.content.replace(/^```(?:json)?|```$/g, '').trim()
-      return applyAiChoice(JSON.parse(raw) as AiChoice)
+      const choice = JSON.parse(raw) as AiChoice
+      const ok = applyAiChoice(choice)
+      if (ok) {
+        // AI 漏选头尾时本地兜底补齐（与 autoSelect 同口径）
+        ensureHeaderFooter()
+      }
+      return ok
     } catch {
       return false
     } finally {
@@ -292,13 +335,26 @@ export function useImportWizard() {
     }
   }
 
-  /** 推导总入口（进第二步 / 「重新推导」按钮）：本地推导 + 自动选中；本地低置信且已配模型时升级 AI */
+  /** 所选片段缺页头/页尾时从所选品牌补齐（AI 或本地推导都可能漏） */
+  function ensureHeaderFooter(): void {
+    const brand = selectedTemplate.value?.brand
+    if (!brand) return
+    for (const slot of ['header', 'footer'] as const) {
+      if (selectedFragments.value.some((f) => aiOfVersion(f.version).slot === slot)) continue
+      const cand = brand.fragments
+        .flatMap((fam) => fam.versions.map((v) => ({ brand, family: fam, version: v })))
+        .filter((it) => aiOfVersion(it.version).slot === slot && !selectedFragments.value.some((s) => s.version.path === it.version.path))
+      if (cand[0]) selectedFragments.value.push(cand[0])
+    }
+  }
+
+  /** 推导总入口（进第二步 / 「重新推导」按钮）：本地推导即时选中；已配模型时 AI 以效果图为主重推覆盖 */
   async function derive(): Promise<void> {
     rederiveLocal()
     if (!catalog.value) return
-    if (localLow(recommend.value!) && providerId.value && model.value) {
+    if (providerId.value && model.value) {
       const ok = await aiRefine()
-      if (ok) ElMessage.success('AI 已推导品牌/模板/片段，请在下方核对与修正')
+      if (ok) ElMessage.success('AI 已按效果图推导品牌/模板/片段（含页头页尾），请在下方核对与修正')
       else ElMessage.info('AI 推导不可用，已保留本地推导结果')
     }
   }
@@ -338,50 +394,103 @@ export function useImportWizard() {
     }
   }
 
-  /** 生成字段映射：优先 LLM，失败回退「按 ai.textRoles + 表头同名匹配」 */
-  async function buildMapping(): Promise<void> {
+  /** 目标字段清单（2026-12-03 用户定版：模板一组 + 每个选中片段各一组，第三步数据映射要全） */
+  function collectTargets(): { key: string; label: string; fields: { key?: string; label?: string; type?: string }[] }[] {
     const tpl = selectedTemplate.value
-    if (!tpl) { ElMessage.warning('请先选择模板版本'); return }
-    const fields = (tpl.version.meta['fields'] as { key?: string; label?: string; type?: string }[] | undefined) ?? []
-    const headers = excelBook.value?.sheets.find((s) => s.name === activeSheet.value)?.headers ?? []
-    const cellList = cells.value
+    if (!tpl) return []
+    const targets: { key: string; label: string; fields: { key?: string; label?: string; type?: string }[] }[] = [
+      {
+        key: 'template',
+        label: '模板字段',
+        fields: (tpl.version.meta['fields'] as { key?: string; label?: string; type?: string }[] | undefined) ?? [],
+      },
+      ...selectedFragments.value.map((f) => ({
+        key: f.version.path,
+        label: `片段 ${f.family.code}/${f.version.dir}`,
+        fields: (f.version.meta['fields'] as { key?: string; label?: string; type?: string }[] | undefined) ?? [],
+      })),
+    ]
+    return targets.filter((t) => t.fields.some((f) => f.key))
+  }
 
-    // 回退：按 label/同名在 Excel 首行匹配，命中即带 A1 坐标
-    const fallback: MappingField[] = fields.filter((f) => f.key).map((f) => {
+  /** 字段值兜底：label/同名在 Excel 首行匹配，命中即带 A1 坐标（Excel 为主的第一层） */
+  function localMatch(fields: { key?: string; label?: string; type?: string }[], cellList: ExcelCell[]): MappingField[] {
+    return fields.filter((f) => f.key).map((f) => {
       const hit = cellList.find((c) => c.row === 0 && (c.value === f.label || c.value === f.key))
       return {
         key: f.key!, label: f.label ?? f.key!, type: f.type ?? 'input',
-        value: hit?.value ?? '', source: hit ? `Excel ${hit.ref}` : '手工',
+        value: hit?.value ?? '', source: hit ? `Excel ${hit.ref}` : '待填',
       }
     })
-    mapping.value = fallback
+  }
+
+  /**
+   * 生成字段映射（2026-12-03 用户拍板口径）：
+   * 数据推导/填写以 Excel 为主；Excel 缺失的字段用效果图 OCR 文字补齐（多模态）；
+   * 覆盖模板 + 每个选中片段的所有声明字段，第三步逐组人工确认。
+   */
+  async function buildMapping(): Promise<void> {
+    const targets = collectTargets()
+    if (!targets.length) { ElMessage.warning('请先选择模板版本'); return }
+    const headers = excelBook.value?.sheets.find((s) => s.name === activeSheet.value)?.headers ?? []
+    const cellList = cells.value
+
+    // 第一层（即时）：Excel 表头同名兜底，逐组建组
+    const groups: MappingGroup[] = targets.map((t) => ({
+      key: t.key, label: t.label,
+      fields: localMatch(t.fields, cellList),
+    }))
+    mappingGroups.value = groups
 
     if (!providerId.value || !model.value) return
+    // 第二层：LLM（多模态）——Excel 为主、效果图 OCR 为辅，覆盖全部 target×字段
     try {
+      const fieldSpec = JSON.stringify(
+        targets.map((t) => ({
+          target: t.key,
+          label: t.label,
+          fields: t.fields.map((f) => ({ key: f.key, label: f.label, type: f.type })),
+        })),
+      )
       const prompt = [
-        '你是邮件字段映射助手。把 Excel 单元格映射到模板字段，只输出 JSON 数组，元素形如 {"key":"...","value":"...","source":"Excel A1"}。',
-        `模板字段：${JSON.stringify(fields.map((f) => ({ key: f.key, label: f.label, type: f.type })))}`,
+        '你是 EDM 邮件内容填充助手。附图是目标邮件的效果图。任务：为「模板 + 每个片段」的全部字段填值。',
+        '取值口径：数据与文案尽量以 Excel 内容为准（含坐标）；Excel 缺失的字段，从效果图中识别对应文字/图片说明填充；两者都没有则留空字符串。',
+        '每个字段的 source 标注来源：Excel 坐标（如 "Excel B3"）/「效果图识别」/空。',
+        `字段清单（target=template 是模板字段，其余为对应片段的字段）：${fieldSpec}`,
         `Excel 首行表头：${JSON.stringify(headers)}`,
         `Excel 单元格（前 100 个）：${JSON.stringify(cellList.slice(0, 100).map((c) => ({ ref: c.ref, value: c.value })))}`,
+        '只输出 JSON 数组，元素形如 {"target":"template 或 片段path","key":"...","value":"...","source":"..."}，必须覆盖上面列出的全部 target×key。',
       ].join('\n')
+      const images = effectImages.value.filter((i) => i.url).slice(0, 3)
+      const userContent: string | LlmContentPart[] = images.length
+        ? [{ type: 'text', text: prompt }, ...images.map((i) => ({ type: 'image_url' as const, image_url: { url: i.url } }))]
+        : prompt
       const res = await llmApi().chat(
         providers.value.find((p) => p._id === providerId.value),
-        [{ role: 'user', content: prompt }],
+        [{ role: 'user', content: userContent }],
         { model: model.value },
       )
-      const arr = JSON.parse(res.content.replace(/^```(?:json)?|```$/g, '').trim()) as MappingField[]
+      const arr = JSON.parse(res.content.replace(/^```(?:json)?|```$/g, '').trim()) as { target?: string; key?: string; value?: unknown; source?: string }[]
       if (Array.isArray(arr) && arr.length) {
-        // 只接受模板声明的 key，防止 LLM 自造字段
-        const allowed = new Set(fields.map((f) => f.key))
-        mapping.value = arr.filter((m) => allowed.has(m.key)).map((m) => ({
-          key: m.key, label: fields.find((f) => f.key === m.key)?.label ?? m.key,
-          type: fields.find((f) => f.key === m.key)?.type ?? 'input',
-          value: String(m.value ?? ''), source: String(m.source ?? 'AI'),
-        }))
-        ElMessage.success('AI 字段映射完成，请逐字段确认')
+        // 只接受「已声明 target + 该 target 声明的 key」，防 LLM 自造
+        let filled = 0
+        for (const g of mappingGroups.value) {
+          const allowed = new Set(g.fields.map((f) => f.key))
+          for (const m of arr) {
+            if (m.target !== g.key || !m.key || !allowed.has(m.key)) continue
+            const f = g.fields.find((x) => x.key === m.key)!
+            const v = String(m.value ?? '')
+            if (v && (f.source === '待填' || m.source?.startsWith('Excel'))) {
+              f.value = v
+              f.source = String(m.source ?? 'AI')
+              filled++
+            }
+          }
+        }
+        ElMessage.success(`AI 已填充 ${filled} 个字段（Excel 为主、效果图识别为辅），请逐组确认`)
       }
     } catch {
-      ElMessage.warning('AI 映射失败，已回退为表头同名匹配，请人工校对')
+      ElMessage.warning('AI 映射失败，已保留 Excel 同名匹配结果，请人工校对')
     }
   }
 
@@ -391,7 +500,7 @@ export function useImportWizard() {
     providerId, model, providers, extraModels, sheetNames, activeSheet, cells,
     // 目录与推荐
     catalog, selectedBrand, recommend, brandTouched,
-    selectedTemplate, selectedFragments, mapping, skeletons,
+    selectedTemplate, selectedFragments, mappingGroups, skeletons,
     // 切图上传
     cutUpload, uploadingCuts, uploadCuts,
     // 推导（含 AI 升级）

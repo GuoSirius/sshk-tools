@@ -131,7 +131,8 @@ function recommendFamilies(brands: CatalogBrand[], input: RecommendInput, kind: 
       }
     }
   }
-  return hits.sort((a, b) => b.score - a.score).slice(0, 6)
+  // 片段候选放宽到 12（用户反馈「不知道怎么添加片段」：页头/页尾漏推时要在卡片列表里手动补选）
+  return hits.sort((a, b) => b.score - a.score).slice(0, kind === 'fragment' ? 12 : 6)
 }
 
 /** 所选品牌下是否有任何模板/片段版本（空自定义品牌只有 meta.yaml，没有任何族） */

@@ -30,11 +30,17 @@ interface SshkOsApi {
   /** 文本写盘（路径来自 pickSave）；template/fragment 预览导出用 */
   writeText(path: string, content: string): Promise<boolean>
 }
+/** LLM 消息内容块（多模态：效果图 OCR 直喂 vision 模型；gateway ChatContentPart 同构透传） */
+export interface LlmContentPart {
+  type: 'text' | 'image_url'
+  text?: string
+  image_url?: { url: string }
+}
 interface SshkLlmApi {
   providers(): Promise<LlmProviderLite[]>
   /** plans/15 §2.2：按厂商拉真实模型列表；向导内临时选择用，不写全局配置 */
   providerModels(providerId: string): Promise<string[]>
-  chat(provider: unknown, messages: { role: 'system' | 'user' | 'assistant'; content: string }[], options?: { onDelta?: boolean; model?: string }): Promise<{ content: string; model: string }>
+  chat(provider: unknown, messages: { role: 'system' | 'user' | 'assistant'; content: string | LlmContentPart[] }[], options?: { onDelta?: boolean; model?: string }): Promise<{ content: string; model: string }>
 }
 /** 应用级配置读写（工具级配置键 tools.<toolId>.* 与应用键 app.* 均经此通道）；onChanged=主进程广播订阅 */
 interface SshkConfigApi {

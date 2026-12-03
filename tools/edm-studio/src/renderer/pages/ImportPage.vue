@@ -66,7 +66,7 @@ async function doUploadCuts(): Promise<void> {
 const canNext = computed(() => {
   if (step.value === 1) return Boolean(w.excelBook.value && w.cutDir.value && w.providerId.value)
   if (step.value === 2) return Boolean(w.selectedTemplate.value)
-  if (step.value === 3) return w.mapping.value.length > 0
+  if (step.value === 3) return w.mappingGroups.value.length > 0
   return true
 })
 
@@ -158,23 +158,39 @@ async function generate(): Promise<void> {
   }
   generating.value = true
   try {
-    // 字段值：映射结果 + 切图 URL（按序分配给 image 字段，程序分配不让 LLM 编 URL）
+    // 字段值（2026-12-03 定版）：模板组 → mail.data；每个片段组 → bindings[].data；
+    // 切图 URL 按序分配给各组 image 字段（程序分配不让 LLM 编 URL）
+    const assignImages = (fields: { key: string; label: string; type: string }[], data: Record<string, unknown>, from: number): number => {
+      const imageKeys = fields.filter((m) => /image|img|图片|图/i.test(`${m.key} ${m.label} ${m.type}`)).map((m) => m.key)
+      const urls = w.cutUpload.value?.urls ?? []
+      let k = from
+      for (const key of imageKeys) {
+        if (k >= urls.length) break
+        data[key] = urls[k++]!
+      }
+      return k
+    }
+    const tplGroup = w.mappingGroups.value.find((g) => g.key === 'template')
     const data: Record<string, unknown> = {}
-    for (const m of w.mapping.value) data[m.key] = m.value
-    const imageKeys = w.mapping.value.filter((m) => /image|img|图片|图/i.test(`${m.key} ${m.label} ${m.type}`)).map((m) => m.key)
-    const urls = w.cutUpload.value?.urls ?? []
-    for (let i = 0; i < imageKeys.length && i < urls.length; i++) data[imageKeys[i]!] = urls[i]
+    for (const m of tplGroup?.fields ?? []) data[m.key] = m.value
+    let urlCursor = assignImages(tplGroup?.fields ?? [], data, 0)
 
     // plans/15 端到端修复：
     // - templateVersionId / fragmentVersionId 用 catalog 的确定性 DB id（不是文件路径）；
     // - 选中片段落成 bindings（原来为空 → 片段从未进产物）；
     // - mail:generate 参数名是 _id（原来写 id → 永远查不到邮件）。
-    const bindings = w.selectedFragments.value.map((f, i) => ({
-      slot: (f.version.meta['ai'] as { slot?: string } | undefined)?.slot || 'body',
-      fragmentVersionId: f.version.entityId,
-      order: (f.version.meta['ai'] as { orderHint?: number } | undefined)?.orderHint ?? i + 1,
-      data,
-    }))
+    const bindings = w.selectedFragments.value.map((f, i) => {
+      const g = w.mappingGroups.value.find((x) => x.key === f.version.path)
+      const fData: Record<string, unknown> = {}
+      for (const m of g?.fields ?? []) fData[m.key] = m.value
+      urlCursor = assignImages(g?.fields ?? [], fData, urlCursor)
+      return {
+        slot: (f.version.meta['ai'] as { slot?: string } | undefined)?.slot || 'body',
+        fragmentVersionId: f.version.entityId,
+        order: (f.version.meta['ai'] as { orderHint?: number } | undefined)?.orderHint ?? i + 1,
+        data: fData,
+      }
+    })
     const mail = await api<{ _id: string }>('mail:save', {
       name: `${w.excelBook.value?.name ?? '导入邮件'}-${Date.now()}`,
       brandId: tpl.brand.id,
@@ -288,15 +304,17 @@ async function generate(): Promise<void> {
         <el-form label-width="auto">
           <el-form-item>
             <template #label>品牌<LabelHint detail="模板/片段推荐只在所选品牌（含跨品牌回退）的资产内进行" /></template>
-            <el-select v-model="w.selectedBrand.value" @change="onBrandChange">
-              <el-option
-                v-for="b in w.catalog.value?.brands ?? []"
-                :key="b.code"
-                :label="brandOptionLabel(b)"
-                :value="b.code"
-              />
-            </el-select>
-            <el-button plain type="primary" :loading="w.refining.value" @click="w.derive()">重新推导</el-button>
+            <div class="brand-row">
+              <el-select v-model="w.selectedBrand.value" @change="onBrandChange">
+                <el-option
+                  v-for="b in w.catalog.value?.brands ?? []"
+                  :key="b.code"
+                  :label="brandOptionLabel(b)"
+                  :value="b.code"
+                />
+              </el-select>
+              <el-button plain type="primary" :loading="w.refining.value" @click="w.derive()">重新推导</el-button>
+            </div>
             <div v-if="brandReason" class="muted brand-reason">{{ brandReason }}</div>
           </el-form-item>
         </el-form>
@@ -318,7 +336,7 @@ async function generate(): Promise<void> {
           </el-card>
           <el-empty v-if="!w.recommend.value?.templates.length" description="无匹配模板（可点下方创建建议）" />
         </div>
-        <div class="section-title">推荐片段（可多选）</div>
+        <div class="section-title">片段候选（可多选 · 已按推荐排序，页头/页尾漏了在这里手动补选）</div>
         <div class="card-grid">
           <el-card v-for="hit in w.recommend.value?.fragments ?? []" :key="hit.item.version.path" shadow="hover"
                    class="pick-card" :class="{ picked: w.selectedFragments.value.some((f) => f.version.path === hit.item.version.path) }"
@@ -336,17 +354,24 @@ async function generate(): Promise<void> {
         </div>
       </section>
 
-      <!-- 第三步：字段确认 -->
+      <!-- 第三步：字段确认（2026-12-03 定版：模板 + 每个片段分组映射，数据以 Excel 为主、效果图识别为辅） -->
       <section v-show="step === 3" class="wizard-section">
-        <el-alert type="info" show-icon :closable="false" title="以下字段由 AI 或表头匹配生成，请逐字段确认；带 Excel 坐标的值可直接核对原件" />
-        <el-table :data="w.mapping.value" size="small" class="mapping-table">
-          <el-table-column prop="label" label="字段" width="160" />
-          <el-table-column prop="key" label="Key" width="140" />
-          <el-table-column prop="source" label="来源" width="120" />
-          <el-table-column label="值" min-width="240">
-            <template #default="{ row }"><el-input v-model="row.value" size="small" /></template>
-          </el-table-column>
-        </el-table>
+        <el-alert
+          type="info" show-icon :closable="false"
+          title="取值口径：数据与文案以 Excel 为主；Excel 缺失的字段由 AI 识别效果图文字补齐（来源列可追溯）。请逐组确认。"
+        />
+        <template v-for="g in w.mappingGroups.value" :key="g.key">
+          <div class="section-title">{{ g.label }}</div>
+          <el-table :data="g.fields" size="small" class="mapping-table">
+            <el-table-column prop="label" label="字段" width="160" />
+            <el-table-column prop="key" label="Key" width="140" />
+            <el-table-column prop="source" label="来源" width="130" />
+            <el-table-column label="值" min-width="240">
+              <template #default="{ row }"><el-input v-model="row.value" size="small" /></template>
+            </el-table-column>
+          </el-table>
+        </template>
+        <el-empty v-if="!w.mappingGroups.value.length" description="请先在第二步选择模板与片段" />
         <el-button type="primary" plain @click="w.buildMapping()">重新映射</el-button>
       </section>
 
@@ -385,6 +410,10 @@ async function generate(): Promise<void> {
 .muted { opacity: 0.65; font-size: 12px; }
 .brand-reason { width: 100%; margin-top: 2px; }
 .scope-alert { margin-bottom: var(--sshk-gap-md); }
+/* 品牌行：select 占满剩余宽、按钮同行不换行（用户反馈按钮曾换行） */
+.brand-row { display: flex; align-items: center; gap: 8px; width: 100%; }
+.brand-row .el-select { flex: 1; min-width: 0; }
+.brand-row .el-button { flex: none; }
 .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sshk-gap-md); }
 .pick-card { cursor: pointer; }
 .pick-card.picked { border-color: var(--el-color-primary); }
