@@ -23,14 +23,22 @@ import { resolveCssBundle } from '../core/css-resolve.js'
 import { mergeFragmentPolicy } from '../core/fragment-policy.js'
 import { extractSlotKeysFromTemplate } from '../core/template-loader.js'
 import { unifiedBrandId } from './edm-brand-identity.js'
+// plans/15 端到端修复：ID 拼装收口到 core/entity-ids 单一真相源，
+// 与 catalog-union 给向导版本附着的 DB id 完全一致（原来这里是本地副本，易漂移）。
+import {
+  fragmentEntityId,
+  fragmentVersionEntityId,
+  templateEntityId,
+  templateVersionEntityId,
+} from '../core/entity-ids.js'
 
 const sysBrandId = unifiedBrandId
-const sysFragmentId = (brand: string, fam: string): string => `frg_sys_${brand}_${fam}`
+const sysFragmentId = (brand: string, fam: string): string => fragmentEntityId(brand, fam, 'system')
 const sysFragmentVersionId = (brand: string, fam: string, dir: string): string =>
-  `frgv_sys_${brand}_${fam}_${dir || 'default'}`
-const sysTemplateId = (brand: string, fam: string): string => `tpl_sys_${brand}_${fam}`
+  fragmentVersionEntityId(brand, fam, dir, 'system')
+const sysTemplateId = (brand: string, fam: string): string => templateEntityId(brand, fam, 'system')
 const sysTemplateVersionId = (brand: string, fam: string, dir: string): string =>
-  `tplv_sys_${brand}_${fam}_${dir || 'default'}`
+  templateVersionEntityId(brand, fam, dir, 'system')
 
 export interface SeedCounts {
   brands: number
@@ -248,12 +256,12 @@ export async function seedSystemContent(repo: Repository, root: string): Promise
  * - 行为与系统播种一致（css 就近链内联进 source.css）；
  * - 幂等 + 刷新：已存在实体按文件更新；文件已删的实体从 NeDB 清理；
  * - 邮件编辑器 / 生成逻辑零改动（沿用 origin 字段区分）。 */
-const cusFragmentId = (brand: string, fam: string): string => `cus_frg_${brand}_${fam}`
+const cusFragmentId = (brand: string, fam: string): string => fragmentEntityId(brand, fam, 'custom')
 const cusFragmentVersionId = (brand: string, fam: string, dir: string): string =>
-  `cus_frgv_${brand}_${fam}_${dir || 'default'}`
-const cusTemplateId = (brand: string, fam: string): string => `cus_tpl_${brand}_${fam}`
+  fragmentVersionEntityId(brand, fam, dir, 'custom')
+const cusTemplateId = (brand: string, fam: string): string => templateEntityId(brand, fam, 'custom')
 const cusTemplateVersionId = (brand: string, fam: string, dir: string): string =>
-  `cus_tplv_${brand}_${fam}_${dir || 'default'}`
+  templateVersionEntityId(brand, fam, dir, 'custom')
 
 /** 播种 / 同步自定义内容进 NeDB（返回本次新增 / 更新 / 清理条数） */
 export async function seedCustomContent(repo: Repository, root: string, systemRoot = root): Promise<SeedCounts & { removed: number }> {

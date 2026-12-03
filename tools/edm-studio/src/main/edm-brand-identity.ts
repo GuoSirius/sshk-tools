@@ -6,4 +6,5 @@
  * 旧 `cus_brd_<code>` / `brd_sys_<code>` 不再生成、不再兼容：播种、另存为、
  * 黑白名单候选、邮件引用全部走本函数；历史数据已一次性彻底改指，不保留迁移代码。
  */
-export const unifiedBrandId = (code: string): string => `brd_${code}`
+// plans/15 端到端修复：单一真相源收口到 core/entity-ids（规则不变，仅去本地副本）。
+export { unifiedBrandId } from '../core/entity-ids.js'

@@ -22,6 +22,28 @@ export interface MappingField {
   source: string
 }
 
+/** 切图上传结果（plans/15 §1.4 #6：成功/跳过/失败汇总，不中断整体导入） */
+export interface CutUploadSummary {
+  ok: number
+  skipped: number
+  failed: number
+  /** 上传成功的 URL（按内存 hash 名去重，供后续图片字段分配） */
+  urls: string[]
+}
+
+/** 注入的上传函数：本地绝对路径 + 展示名 → 远端 URL（页面用 targetLibrary 适配） */
+export type CutUploader = (absPath: string, name: string) => Promise<string>
+
+/**
+ * 切图绝对路径拼接（平台中立）：cutDir 来自主进程 pickUpload 的本地路径（Windows 反斜杠 /
+ * POSIX 正斜杠都可能），rel 为 scanCutDir 返回的 POSIX 相对路径。用原路径分隔符拼接，
+ * 不强行归一化成 Windows，兼容 Linux / macOS / 鸿蒙。
+ */
+function joinCutPath(dir: string, rel: string): string {
+  const sep = dir.includes('\\') && !dir.includes('/') ? '\\' : '/'
+  return `${dir.replace(/[\\/]+$/, '')}${sep}${rel.split('/').join(sep)}`
+}
+
 export function useImportWizard() {
   // ── 第一步：五项独立输入 ──
   const excelPath = ref('')
@@ -33,6 +55,9 @@ export function useImportWizard() {
   const providerId = ref('')
   const model = ref('')
   const providers = ref<LlmProviderLite[]>([])
+  /** 按厂商拉取的真实模型清单（plans/15 §2.2）；失败回退到 provider 默认 model（allow-create 手输兜底） */
+  const models = ref<string[]>([])
+  const modelsLoading = ref(false)
 
   // ── 第二步：并集目录 + 推荐 ──
   const catalog = ref<EdmCatalog | null>(null)
@@ -47,6 +72,10 @@ export function useImportWizard() {
   // ── 缺失项建议 ──
   const skeletons = ref<SkeletonSuggestion[]>([])
 
+  // ── 切图上传结果（plans/15 §1.4 #6：成功/跳过/失败汇总，不中断整体导入） ──
+  const cutUpload = ref<CutUploadSummary | null>(null)
+  const uploadingCuts = ref(false)
+
   const sheetNames = computed(() => excelBook.value?.sheets.map((s) => s.name) ?? [])
   const activeSheet = ref('')
   const cells = computed(() => excelBook.value?.sheets.find((s) => s.name === activeSheet.value)?.cells ?? [])
@@ -55,8 +84,26 @@ export function useImportWizard() {
     try {
       providers.value = (await llmApi().providers()).filter((p) => p.enabled !== false)
       if (!providerId.value) providerId.value = providers.value[0]?._id ?? ''
+      await loadModels()
     } catch {
       providers.value = []
+    }
+  }
+
+  /** 按当前厂商拉真实模型列表（plans/15 §2.2）。失败回退到该厂商的默认 model，allow-create 允许手输。 */
+  async function loadModels(): Promise<void> {
+    const p = providers.value.find((x) => x._id === providerId.value)
+    const fallback = p?.model ? [p.model] : []
+    if (!providerId.value) { models.value = []; return }
+    modelsLoading.value = true
+    try {
+      const list = (await llmApi().providerModels(providerId.value)).filter((m) => typeof m === 'string' && m.trim())
+      models.value = list.length ? list : fallback
+    } catch {
+      models.value = fallback // 拉取失败不阻断，下拉 allow-create 可手输
+    } finally {
+      modelsLoading.value = false
+      if (!models.value.includes(model.value)) model.value = models.value[0] ?? ''
     }
   }
 
@@ -97,6 +144,41 @@ export function useImportWizard() {
       blocks: effectImages.value.map((i) => i.name).filter((n) => /cover|banner|literature|product/i.test(n)),
       keywords: cells.value.slice(0, 20).map((c) => c.value),
     })
+  }
+
+  /**
+   * 批量上传切图到目标源（plans/15 §2.3）：只上传切图，Excel/效果图留本地。
+   * 单张失败 catch 后继续；重复跳过由 B 类 host-library 指纹去重拦截（uploader 抛特定标记时计 skipped）。
+   * 汇总成功/跳过/失败，不中断整体导入。
+   */
+  async function uploadCuts(uploader: CutUploader): Promise<CutUploadSummary> {
+    const tgt = uploadTarget.value
+    if (!tgt) throw new Error('请先选择切图上传目标')
+    const summary: CutUploadSummary = { ok: 0, skipped: 0, failed: 0, urls: [] }
+    uploadingCuts.value = true
+    try {
+      for (const rel of cutFiles.value) {
+        const abs = joinCutPath(cutDir.value, rel)
+        const name = rel.split(/[\\/]/).pop() ?? rel
+        try {
+          const url = await uploader(abs, name)
+          summary.urls.push(url)
+          summary.ok++
+        } catch (err) {
+          // B 类去重抛 __skipped__ 视为幂等跳过（host-library 透传标记）；其余计失败并落日志
+          if ((err as { code?: string })?.code === 'duplicate' || String((err as Error)?.message).includes('重复')) {
+            summary.skipped++
+          } else {
+            summary.failed++
+            console.warn('[edm-import] 切图上传失败', abs, err)
+          }
+        }
+      }
+      cutUpload.value = summary
+      return summary
+    } finally {
+      uploadingCuts.value = false
+    }
   }
 
   /** 生成字段映射：优先 LLM，失败回退「按 ai.textRoles + 表头同名匹配」 */
@@ -149,11 +231,13 @@ export function useImportWizard() {
   return {
     // 输入
     excelPath, excelBook, effectImages, cutDir, cutFiles, uploadTarget,
-    providerId, model, providers, sheetNames, activeSheet, cells,
+    providerId, model, providers, models, modelsLoading, sheetNames, activeSheet, cells,
     // 目录与推荐
     catalog, selectedBrand, recommend,
     selectedTemplate, selectedFragments, mapping, skeletons,
+    // 切图上传
+    cutUpload, uploadingCuts, uploadCuts,
     // 动作
-    loadProviders, pickExcel, pickEffects, pickCutDir, loadCatalog, refreshRecommend, buildMapping,
+    loadProviders, loadModels, pickExcel, pickEffects, pickCutDir, loadCatalog, refreshRecommend, buildMapping,
   }
 }

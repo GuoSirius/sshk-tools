@@ -83,4 +83,25 @@ describe('unionEdmCatalog（plans/15 §三 system+custom 并集）', () => {
     expect(b.templates.map((f) => f.code)).toEqual(['standard'])
     expect(b.fragments.map((f) => f.code)).toEqual(['banner'])
   })
+
+  it('版本带确定性 DB id 与 kind：system 用前缀、custom 用 cus_，与 seed 一致（plans/15 端到端）', () => {
+    const sysTpl: TemplateFamilyNode = {
+      code: 'standard', path: '/root/elabscience/template/standard',
+      meta: { code: 'standard', name: '标准' }, css: [], versions: [version('default'), version('v2')],
+    }
+    const cat = unionEdmCatalog(
+      model([brand('elabscience', [family('banner', ['default'])], [sysTpl])]),
+      model([brand('elabscience', [family('banner', ['default'])])]),
+    )
+    const b = cat.brands[0]!
+    // 系统模板版本：tplv_sys_<brand>_<fam>_<dir>，空 dir 折叠为 default
+    const tplDefault = b.templates[0]!.versions.find((v) => v.dir === 'default')!
+    expect(tplDefault.kind).toBe('template')
+    expect(tplDefault.entityId).toBe('tplv_sys_elabscience_standard_default')
+    expect(b.templates[0]!.versions.find((v) => v.dir === 'v2')?.entityId).toBe('tplv_sys_elabscience_standard_v2')
+    // custom 覆盖的片段版本：cus_frgv_<brand>_<fam>_<dir>
+    const frag = b.fragments[0]!.versions.find((v) => v.dir === 'default')!
+    expect(frag.kind).toBe('fragment')
+    expect(frag.entityId).toBe('cus_frgv_elabscience_banner_default')
+  })
 })

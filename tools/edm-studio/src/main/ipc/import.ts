@@ -11,6 +11,7 @@ import { AppError, isKindFileName } from '@sshk/shared'
 import * as XLSX from 'xlsx'
 import { parseExcelBook, type RawWorkbook } from '../../core/import-excel.js'
 import type { SkeletonFile } from '../../core/import-skeleton.js'
+import { seedCustomContent } from '../edm-seed.js'
 import type { ActionHandler, EdmIpcContext, Payload } from './context.js'
 
 export function registerImportActions(ctx: EdmIpcContext, handlers: Map<string, ActionHandler>): void {
@@ -80,7 +81,9 @@ export function registerImportActions(ctx: EdmIpcContext, handlers: Map<string, 
       await fs.mkdir(path.dirname(abs), { recursive: true })
       await fs.writeFile(abs, String(f?.content ?? ''), 'utf8')
     }
-    // 新建骨架后重新播种，邮件组装下拉即时可见（免重启）
+    // 新建骨架后立即增量播种 custom 根，邮件组装下拉/推荐候选即时可见（免重启）。
+    // seed 幂等：只新增/更新本次写入的族版本，不触碰既有内容。
+    await seedCustomContent(ctx.repo, ctx.resolveContentRoot('custom'), ctx.resolveEdmRoot())
     return { written: files.length }
   })
 }

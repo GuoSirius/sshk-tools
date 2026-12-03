@@ -8,8 +8,13 @@
  * - 模板族/片段族按 code 合并，版本按 dir 合并；每个节点带 origin 供 UI 区分「系统 / 自定义」。
  */
 import type { BrandNode, EdmModel, FragmentFamilyNode, TemplateFamilyNode, VersionNode } from './edm-types.js'
+import {
+  fragmentVersionEntityId,
+  templateVersionEntityId,
+  type EdmOrigin,
+} from './entity-ids.js'
 
-export type CatalogOrigin = 'system' | 'custom'
+export type CatalogOrigin = EdmOrigin
 
 export interface CatalogBrand {
   code: string
@@ -32,6 +37,10 @@ export interface CatalogVersion {
   origin: CatalogOrigin
   /** 该版本在哪个文件根（用于渲染/写入的 source 参数） */
   sourceRoot: CatalogOrigin
+  /** plans/15：播种时写入 DB 的确定性实体 id（mail:save 的 templateVersionId/fragmentVersionId 用它） */
+  entityId: string
+  /** plans/15：实体类别，供向导构造 bindings 时区分模板/片段 */
+  kind: 'template' | 'fragment'
 }
 
 export interface CatalogFamily {
@@ -60,7 +69,14 @@ function uniqueOrigins(a: CatalogOrigin[], b: CatalogOrigin[]): CatalogOrigin[] 
   return [...new Set([...a, ...b])]
 }
 
-function versionOf<T>(v: VersionNode<T>, origin: CatalogOrigin): CatalogVersion {
+/** kind 决定 DB id 前缀（tplv_ / frgv_），brandCode/famCode 来自直接父节点 */
+function versionOf<T>(
+  v: VersionNode<T>,
+  origin: CatalogOrigin,
+  kind: CatalogVersion['kind'],
+  brandCode: string,
+  famCode: string,
+): CatalogVersion {
   return {
     dir: v.dir,
     path: v.path,
@@ -69,6 +85,10 @@ function versionOf<T>(v: VersionNode<T>, origin: CatalogOrigin): CatalogVersion 
     sample: v.sample,
     origin,
     sourceRoot: origin,
+    entityId: kind === 'template'
+      ? templateVersionEntityId(brandCode, famCode, v.dir, origin)
+      : fragmentVersionEntityId(brandCode, famCode, v.dir, origin),
+    kind,
   }
 }
 
@@ -79,10 +99,12 @@ function mergeInto(
   target: Map<string, CatalogFamily>,
   families: Family[],
   origin: CatalogOrigin,
+  kind: CatalogVersion['kind'],
+  brandCode: string,
 ): void {
   for (const fam of families) {
     const cur = target.get(fam.code)
-    const versions = fam.versions.map((v) => versionOf(v, origin))
+    const versions = fam.versions.map((v) => versionOf(v, origin, kind, brandCode, fam.code))
     if (!cur) {
       target.set(fam.code, {
         code: fam.code,
@@ -110,10 +132,15 @@ function mergeInto(
   }
 }
 
-function mergedFamilies(sys: Family[], cus: Family[]): CatalogFamily[] {
+function mergedFamilies(
+  sys: Family[],
+  cus: Family[],
+  kind: CatalogVersion['kind'],
+  brandCode: string,
+): CatalogFamily[] {
   const map = new Map<string, CatalogFamily>()
-  mergeInto(map, sys, 'system')
-  mergeInto(map, cus, 'custom')
+  mergeInto(map, sys, 'system', kind, brandCode)
+  mergeInto(map, cus, 'custom', kind, brandCode)
   return [...map.values()].sort((a, b) => a.code.localeCompare(b.code))
 }
 
@@ -134,8 +161,8 @@ export function unionEdmCatalog(system: EdmModel, custom: EdmModel): EdmCatalog 
           meta: b.meta,
           origins: [origin],
           editable: origin === 'custom',
-          templates: mergedFamilies(b.templates, [],),
-          fragments: mergedFamilies(b.fragments, []),
+          templates: mergedFamilies(b.templates, [], 'template', b.code),
+          fragments: mergedFamilies(b.fragments, [], 'fragment', b.code),
         })
         continue
       }
@@ -144,9 +171,12 @@ export function unionEdmCatalog(system: EdmModel, custom: EdmModel): EdmCatalog 
       if (origin === 'custom') { cur.meta = b.meta; cur.name = b.meta.name || b.code }
       // 同名族的版本继续合并（自定义优先）
       for (const [key, list] of [['templates', b.templates], ['fragments', b.fragments]] as const) {
+        const kind: CatalogVersion['kind'] = key === 'templates' ? 'template' : 'fragment'
         cur[key] = mergedFamilies(
           cur[key] as unknown as Family[],
           list as unknown as Family[],
+          kind,
+          b.code,
         )
       }
     }

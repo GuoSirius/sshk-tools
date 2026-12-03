@@ -10,7 +10,8 @@ import { UploadTargetDialog, createHostImageLibrary } from '@sshk/file-picker'
 import { api } from '../tool-api'
 import { host } from '../host'
 import { useToolId } from '@sshk/ui-kit'
-import { useImportWizard } from '../composables/useImportWizard'
+import { useImportWizard, type CutUploader } from '../composables/useImportWizard'
+import { dataUrlToFile } from '../../core/inline-images'
 import { brandSkeleton, fragmentFamilySkeleton, templateFamilySkeleton, type SkeletonSuggestion } from '../../core/import-skeleton'
 
 const w = useImportWizard()
@@ -19,6 +20,33 @@ const targetLibrary = createHostImageLibrary(toolId.value, host.upload)
 const step = ref(1)
 const generating = ref(false)
 const targetOpen = ref(false)
+
+/**
+ * 切图上传器（plans/15 §2.3）：本地绝对路径 → os.readDataUri → File → B 类统一 library.upload。
+ * 上传目标来自 UploadTargetDialog 的 {source,target}；改名/判重/失败由 host-library 统一兜底。
+ */
+const uploadCut: CutUploader = async (absPath, name) => {
+  const dataUrl = await host.os.readDataUri(absPath) as string
+  if (!dataUrl) throw new Error('读取切图失败')
+  const mime = dataUrl.slice(dataUrl.indexOf(':') + 1, dataUrl.indexOf(';')) || 'application/octet-stream'
+  const file = dataUrlToFile(dataUrl, name, mime)
+  const tgt = w.uploadTarget.value!
+  return targetLibrary.upload(file, tgt.source as never, tgt.target as never)
+}
+
+async function doUploadCuts(): Promise<void> {
+  if (!w.uploadTarget.value) { ElMessage.warning('请先选择切图上传目标'); return }
+  if (!w.cutFiles.value.length) { ElMessage.warning('请先选择切图目录'); return }
+  try {
+    const r = await w.uploadCuts(uploadCut)
+    const parts = [`成功 ${r.ok} 张`]
+    if (r.skipped) parts.push(`跳过重复 ${r.skipped} 张`)
+    if (r.failed) parts.push(`失败 ${r.failed} 张（见日志）`)
+    ElMessage.success(`切图上传完成：${parts.join('、')}`)
+  } catch (err) {
+    ElMessage.error(`切图上传失败：${(err as Error).message}`)
+  }
+}
 
 const canNext = computed(() => {
   if (step.value === 1) return Boolean(w.excelBook.value && w.cutDir.value && w.providerId.value)
@@ -88,16 +116,31 @@ async function generate(): Promise<void> {
   }
   generating.value = true
   try {
+    // 字段值：映射结果 + 切图 URL（按序分配给 image 字段，程序分配不让 LLM 编 URL）
     const data: Record<string, unknown> = {}
     for (const m of w.mapping.value) data[m.key] = m.value
+    const imageKeys = w.mapping.value.filter((m) => /image|img|图片|图/i.test(`${m.key} ${m.label} ${m.type}`)).map((m) => m.key)
+    const urls = w.cutUpload.value?.urls ?? []
+    for (let i = 0; i < imageKeys.length && i < urls.length; i++) data[imageKeys[i]!] = urls[i]
+
+    // plans/15 端到端修复：
+    // - templateVersionId / fragmentVersionId 用 catalog 的确定性 DB id（不是文件路径）；
+    // - 选中片段落成 bindings（原来为空 → 片段从未进产物）；
+    // - mail:generate 参数名是 _id（原来写 id → 永远查不到邮件）。
+    const bindings = w.selectedFragments.value.map((f, i) => ({
+      slot: (f.version.meta['ai'] as { slot?: string } | undefined)?.slot || 'body',
+      fragmentVersionId: f.version.entityId,
+      order: (f.version.meta['ai'] as { orderHint?: number } | undefined)?.orderHint ?? i + 1,
+      data,
+    }))
     const mail = await api<{ _id: string }>('mail:save', {
       name: `${w.excelBook.value?.name ?? '导入邮件'}-${Date.now()}`,
-      brandId: `brd_${tpl.brand.code}`,
-      templateVersionId: tpl.version.path,
-      bindings: [],
+      brandId: tpl.brand.id,
+      templateVersionId: tpl.version.entityId,
+      bindings,
       data,
     })
-    await api('mail:generate', { id: mail._id })
+    await api('mail:generate', { _id: mail._id })
     ElMessage.success('邮件已生成，请到邮件管理查看')
   } catch (err) {
     ElMessage.error(`生成失败：${(err as Error).message}`)
@@ -145,19 +188,26 @@ async function generate(): Promise<void> {
         <el-form-item label="切图上传目标">
           <div class="f-item">
             <el-button type="success" plain @click="targetOpen = true">选择目标</el-button>
+            <el-button type="warning" plain :loading="w.uploadingCuts.value" :disabled="!w.uploadTarget.value || !w.cutFiles.value.length" @click="doUploadCuts">上传切图</el-button>
             <span class="file-path">{{ w.uploadTarget.value ? '已选择' : '未选择（仅预览）' }}</span>
           </div>
           <FormHint detail="重复文件跳过、失败提示，均不中断；本地源仅可预览，不能生成邮件" />
+          <div v-if="w.cutUpload.value" class="file-path muted">
+            上次上传：成功 {{ w.cutUpload.value.ok }}、跳过 {{ w.cutUpload.value.skipped }}、失败 {{ w.cutUpload.value.failed }}
+          </div>
         </el-form-item>
         <el-form-item label="模型厂商">
-          <el-select v-model="w.providerId.value" placeholder="选择厂商" @change="w.model.value = ''">
+          <el-select v-model="w.providerId.value" placeholder="选择厂商" @change="w.loadModels()">
             <el-option v-for="p in w.providers.value" :key="p._id" :label="`${p.name}${p.hasApiKey ? '' : '（未配置密钥）'}`" :value="p._id" />
           </el-select>
         </el-form-item>
         <el-form-item label="模型">
-          <el-select v-model="w.model.value" placeholder="选择模型" filterable allow-create>
-            <el-option v-for="p in w.providers.value.filter((p) => p._id === w.providerId.value)" :key="p.model" :label="p.model" :value="p.model" />
-          </el-select>
+          <div class="f-item">
+            <el-select v-model="w.model.value" placeholder="选择或输入模型" filterable allow-create :loading="w.modelsLoading.value">
+              <el-option v-for="m in w.models.value" :key="m" :label="m" :value="m" />
+            </el-select>
+            <el-button text type="primary" :loading="w.modelsLoading.value" @click="w.loadModels()">刷新模型</el-button>
+          </div>
         </el-form-item>
       </el-form>
       <div v-if="w.excelBook.value" class="sheet-preview">
