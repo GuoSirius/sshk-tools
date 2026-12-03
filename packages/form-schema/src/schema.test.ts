@@ -276,3 +276,35 @@ describe('parseYamlObject：空示例数据不再误报 YAML 错误（复核项 
     expect(() => parseYamlObject('just-a-string')).toThrow('键值映射')
   })
 })
+
+describe('section 分组标题（纯展示，不进数据模型）', () => {
+  it('normalizeFields 保留 section 并清洗掉数据属性', () => {
+    const fields = normalizeFields([
+      { key: 'sec_1', label: '基础信息', type: 'section', required: true, group: '旧组', default: 'x', minLength: 2 },
+    ])
+    expect(fields).toEqual([{ key: 'sec_1', label: '基础信息', type: 'section' }])
+  })
+
+  it('切类型到 section 只留 key/label/type', () => {
+    const f = normalizeFields([{ key: 'x', label: '标题', type: 'input', required: true, placeholder: 'p' }])[0]!
+    expect(retypeField(f, 'section')).toEqual({ key: 'x', label: '标题', type: 'section' })
+  })
+
+  it('validateModel 与 applyDefaults 完全跳过 section', () => {
+    const fields = normalizeFields([
+      { key: 'sec_1', label: '基础信息', type: 'section', required: true },
+      { key: 'title', label: '标题', type: 'input' },
+    ])
+    expect(validateModel(fields, {})).toEqual({})
+    expect(applyDefaults(fields, {})).toEqual({})
+  })
+
+  it('validateSchema 仍校验 section 的 key/label（key 作折叠状态标识）', () => {
+    const errors = validateSchema([
+      { key: 'sec_1', label: '基础', type: 'section' },
+      { key: 'sec_1', label: '', type: 'section' },
+    ])
+    expect(errors['1.key']).toBe('key 重复')
+    expect(errors['1.label']).toBe('标签不能为空')
+  })
+})

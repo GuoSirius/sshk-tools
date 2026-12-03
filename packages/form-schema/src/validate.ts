@@ -58,6 +58,7 @@ function asArray(v: unknown): unknown[] {
 export function validateModel(fields: FieldDef[], model: Record<string, unknown>): Record<string, string> {
   const errors: Record<string, string> = {}
   for (const f of fields) {
+    if (f.type === 'section') continue
     const v = model[f.key]
     if (f.required && isEmpty(v)) {
       errors[f.key] = `${f.label}必填`

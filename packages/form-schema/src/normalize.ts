@@ -88,6 +88,7 @@ const ARRAY_TYPES: ReadonlySet<FieldType> = new Set<FieldType>(['repeater', 'tab
 export function applyDefaults(fields: FieldDef[], model: Record<string, unknown>): Record<string, unknown> {
   const out = { ...model }
   for (const f of fields) {
+    if (f.type === 'section') continue
     if (out[f.key] !== undefined) continue
     if (f.default !== undefined) out[f.key] = f.default
     else if (ARRAY_TYPES.has(f.type)) out[f.key] = []

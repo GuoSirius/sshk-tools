@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, type Component } from 'vue'
+import { computed, ref, type Component } from 'vue'
+import { ArrowDown, ArrowRight } from '@element-plus/icons-vue'
 import { CONTAINER_TYPES, validateModel, type FieldDef } from '../index'
 import { RichTextEditor, type RichTextImageLibrary } from '@sshk/rich-text'
 import { FormHint } from '@sshk/ui-kit'
@@ -41,14 +42,46 @@ const emit = defineEmits<{
 
 const errors = computed(() => validateModel(props.fields, props.modelValue))
 
-/** 分组分隔：group 与上一字段不同时插分隔条 */
-const rows = computed(() => {
+/** 渲染行：section 自身为标题行，其下字段打 sectionKey（折叠时隐藏）；老 group 仍按相邻同名插分隔条 */
+interface RenderRow {
+  f: FieldDef
+  showGroup: boolean
+  /** 非空 = 受某个分组标题管辖 */
+  sectionKey?: string
+  /** 仅分组标题行有值 */
+  head?: { key: string; label: string; count: number }
+}
+/** 折叠态是运行时 UI 状态（按 section key 存），不写进数据模型、不影响导出 */
+const collapsedSections = ref<Set<string>>(new Set())
+function isCollapsed(key: string): boolean {
+  return collapsedSections.value.has(key)
+}
+function toggleSection(key: string): void {
+  const next = new Set(collapsedSections.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  collapsedSections.value = next
+}
+
+const rows = computed<RenderRow[]>(() => {
+  const out: RenderRow[] = []
   let lastGroup = ''
-  return props.fields.map((f) => {
+  let sectionKey = ''
+  let head: { key: string; label: string; count: number } | undefined
+  for (const f of props.fields ?? []) {
+    if (f.type === 'section') {
+      sectionKey = f.key
+      head = { key: f.key, label: f.label, count: 0 }
+      out.push({ f, showGroup: false, head })
+      lastGroup = '' // section 内的 group 独立计数
+      continue
+    }
     const showGroup = !!f.group && f.group !== lastGroup
     if (f.group) lastGroup = f.group
-    return { f, showGroup }
-  })
+    out.push({ f, showGroup, sectionKey: sectionKey || undefined })
+    if (head) head.count++
+  }
+  return out
 })
 
 function set(key: string, val: unknown): void {
@@ -128,9 +161,15 @@ function onPolish(f: FieldDef): void {
   <div class="form-renderer">
     <!-- 顶层工具行插槽（EDM：AI 填充按钮；嵌套递归实例自然为空） -->
     <slot name="toolbar" />
-    <template v-for="{ f, showGroup } in rows" :key="f.key">
-      <div v-if="showGroup" class="group-divider"><span>{{ f.group }}</span></div>
-      <div class="field-row" :class="{ 'has-error': rowErr(f) }">
+    <template v-for="{ f, showGroup, sectionKey, head } in rows" :key="f.key">
+      <div v-if="head" class="section-divider" :class="{ collapsed: isCollapsed(head.key) }" @click="toggleSection(head.key)">
+        <el-icon class="sec-arrow"><ArrowDown v-if="!isCollapsed(head.key)" /><ArrowRight v-else /></el-icon>
+        <span class="sec-title">{{ head.label }}</span>
+        <span class="sec-line"></span>
+        <span class="sec-count">{{ head.count }} 项</span>
+      </div>
+      <div v-if="showGroup && (!sectionKey || !isCollapsed(sectionKey))" class="group-divider"><span>{{ f.group }}</span><span class="sec-line"></span></div>
+      <div v-if="!head && (!sectionKey || !isCollapsed(sectionKey))" class="field-row" :class="{ 'has-error': rowErr(f) }">
         <div class="field-label">{{ f.label }}<span v-if="f.required" class="req">*</span></div>
         <div class="field-control">
           <!-- 文本类 -->
@@ -375,8 +414,14 @@ function onPolish(f: FieldDef): void {
 
 <style scoped>
 .form-renderer { display: flex; flex-direction: column; gap: 10px; }
-.group-divider { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; opacity: .75; margin-top: 4px; }
-.group-divider::before, .group-divider::after { content: ''; flex: 1; height: 1px; background: rgba(128, 128, 128, 0.25); }
+/* 分组分隔条：老 group 与新 section 共用同一视觉（色块 + 文字 + 右延伸线），section 额外带箭头/项数/折叠 */
+.group-divider, .section-divider { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin-top: 4px; border-radius: 6px; background: color-mix(in srgb, var(--el-color-primary) 10%, transparent); color: var(--el-color-primary); font-size: 13px; font-weight: 600; }
+.group-divider .sec-line, .section-divider .sec-line { flex: 1; height: 1px; background: color-mix(in srgb, var(--el-color-primary) 35%, transparent); }
+.section-divider { cursor: pointer; user-select: none; }
+.section-divider:hover { background: color-mix(in srgb, var(--el-color-primary) 16%, transparent); }
+.sec-arrow { flex: none; transition: transform .15s; }
+.sec-title { white-space: nowrap; }
+.sec-count { font-size: 11px; opacity: .75; white-space: nowrap; }
 .field-row { display: flex; gap: 12px; align-items: flex-start; }
 .field-row.has-error .field-label { color: var(--el-color-danger); }
 .field-label { flex: none; width: 88px; text-align: right; font-size: 13px; line-height: 28px; }

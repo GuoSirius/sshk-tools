@@ -1,16 +1,30 @@
-<link rel="stylesheet" href="@system/css/reset.css">
-<link rel="stylesheet" href="@root/elabscience/css/standard-default.css">
-<link rel="stylesheet" href="./css/banner.css">
-
-<tr>
-  <td colspan="4" class="image-box edm-banner">
-    {% if link %}<a href="{{ link }}"><img src="{{ image }}" /></a>{% else %}<img src="{{ image }}" />{% endif %}
-  </td>
-</tr>
-<tr><td colspan="4" class="h-[16px]"></td></tr>
-<tr>
-  <td></td>
-  <td colspan="2" class="edm-banner-keywords">{{ keywords | safe }}</td>
-  <td></td>
-</tr>
-<tr><td colspan="4" class="h-[24px]"></td></tr>
+<link rel="stylesheet" href="@system/css/reset.css" />
+<link rel="stylesheet" href="@root/elabscience/css/standard-default.css" />
+<link rel="stylesheet" href="./css/banner.css" />
+<table cellspacing="0" cellpadding="0" border="0">
+  <colgroup>
+    <col width="{{ template.leftGap | default('10px', true) }}" />
+    <col />
+    <col />
+    <col width="{{ template.rightGap | default('10px', true) }}" />
+  </colgroup>
+  <tbody>
+    {% if topGap %}
+    <tr>
+      <td colspan="4" style="height: {{ topGap }}"></td>
+    </tr>
+    {% endif %}
+    <tr>
+      <td colspan="4" class="image-box">
+        {% if link %}<a href="{{ link }}" class="w-full"
+          ><img src="{{ image }}" class="w-full" /></a
+        >{% else %}<img src="{{ image }}" class="w-full" />{% endif %}
+      </td>
+    </tr>
+    {% if bottomGap %}
+    <tr>
+      <td colspan="4" style="height: {{ bottomGap }}"></td>
+    </tr>
+    {% endif %}
+  </tbody>
+</table>

@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { VueDraggable } from 'vue-draggable-plus'
-import { Delete, Plus, Rank } from '@element-plus/icons-vue'
+import { ArrowDown, Delete, Rank } from '@element-plus/icons-vue'
 import {
   FIELD_TYPE_LABEL, retypeField, validateSchema,
   type FieldDef, type FieldType,
@@ -84,6 +84,20 @@ function addField(): void {
   selectedUid.value = rowUid.value[rowUid.value.length - 1]!
   emitChange()
   scrollToSelected()
+}
+
+/** 新增分组标题：只填标题，key 自动生成；纯展示不进数据模型 */
+function addSection(): void {
+  if (props.readonly) return
+  const n = ++keySeq
+  fields.value.push({ key: `section_${n}`, label: `分组标题 ${n}`, type: 'section' })
+  rowUid.value.push(uid())
+  selectedUid.value = rowUid.value[rowUid.value.length - 1]!
+  emitChange()
+  scrollToSelected()
+}
+function onAddCommand(cmd: string): void {
+  if (cmd === 'section') addSection()
 }
 
 /** 插入复合控件引用占位节点：type 固定 repeater，渲染/校验前经 expandFields 展开 */
@@ -196,7 +210,14 @@ refreshErrors()
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <el-button v-if="!readonly" size="small" type="primary" plain :icon="Plus" @click="addField">新增字段</el-button>
+          <el-dropdown v-if="!readonly" split-button size="small" type="primary" plain @click="addField" @command="onAddCommand">
+            新增字段
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="section">分组标题</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
       </div>
       <VueDraggable
@@ -214,12 +235,13 @@ refreshErrors()
           :key="rowUid[index]"
           class="field-item"
           :data-fuid="rowUid[index]"
-          :class="{ active: selectedUid === rowUid[index], danger: errAt(index, 'key') }"
+          :class="{ active: selectedUid === rowUid[index], danger: errAt(index, 'key'), 'is-section': f.type === 'section' }"
           @click="selectedUid = rowUid[index] ?? null"
         >
           <span class="handle" title="拖拽排序"><el-icon><Rank /></el-icon></span>
           <div class="meta">
             <div class="row1">
+              <el-icon v-if="f.type === 'section'" class="sec-icon"><ArrowDown /></el-icon>
               <span class="type-badge" :data-t="f.type">{{ f.controlKey ? '复合' : LABEL[f.type] }}</span>
               <span class="lbl">{{ f.label || '(未命名)' }}</span>
               <span v-if="f.required" class="req">必填</span>
@@ -274,6 +296,9 @@ refreshErrors()
 .field-item.active { border-color: var(--el-color-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--el-color-primary) 14%, transparent); }
 .drag-ghost { opacity: .5; background: var(--el-color-primary-light-9, rgba(64, 158, 255, 0.08)); }
 .field-item.danger { border-color: var(--el-color-danger); }
+.field-item.is-section { background: color-mix(in srgb, var(--el-color-primary) 10%, transparent); border-left: 3px solid var(--el-color-primary); }
+.field-item.is-section .row2 { display: none; }
+.sec-icon { color: var(--el-color-primary); flex: none; font-size: 12px; }
 .handle { cursor: grab; color: var(--el-text-color-secondary); flex: none; display: inline-flex; padding: 2px; border-radius: 4px; transition: background-color .15s, color .15s; }
 .handle:hover { color: var(--el-color-primary); background: var(--el-fill-color-light); }
 .handle:active { cursor: grabbing; }

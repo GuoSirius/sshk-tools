@@ -14,7 +14,7 @@ export { extractHtml, polishRichText, type ChatMessage } from '@sshk/form-schema
 
 /** 示例数据生成 Prompt：schema 序列化 + 明确输出契约（纯 JSON、选项白名单、数量约束） */
 export function buildSamplePrompt(fields: FieldDef[], context?: string): string {
-  const spec = fields.map((f) => {
+  const spec = fields.filter((f) => f.type !== 'section').map((f) => {
     const item: Record<string, unknown> = { key: f.key, label: f.label, type: f.type, required: Boolean(f.required) }
     if (f.options?.length) item.allowedValues = f.options.map((o) => o.value)
     if (f.max) item.maxCount = f.max
@@ -53,6 +53,7 @@ export function extractJson(text: string): string | null {
 export function coerceSample(fields: FieldDef[], data: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const f of fields) {
+    if (f.type === 'section') continue
     const raw = data[f.key]
     switch (f.type) {
       case 'input':

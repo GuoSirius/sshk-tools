@@ -1,7 +1,6 @@
 version: 1
 code: default
-name: 顶部横幅·迁移版
-changelog: juice-cli/edm 旧资产迁移（plans/14）
+name: 横幅
 fields:
   - type: image
     key: image
@@ -9,7 +8,24 @@ fields:
     required: true
   - type: url
     key: link
-    label: 点击链接（选填，填了才渲染）
-  - type: richtext
-    key: keywords
-    label: 关键词导语（支持局部加粗/标红）
+    label: 点击链接
+    required: false
+  - type: input
+    key: topGap
+    label: 上边间距
+    group: gap
+    required: false
+  - type: input
+    key: bottomGap
+    label: 下边间距
+    group: gap
+    required: false
+policy:
+  blacklist: []
+  whitelist: []
+description: 通栏大图
+
+
+
+
+

@@ -16,13 +16,18 @@ fields:
     maxLength: 120
   - type: input
     key: leftGap
-    label: 左边距
+    label: 左侧间距
+    group: gap
     required: false
     default: 10px
     placeholder: 页面左边留白空间
   - type: input
     key: rightGap
-    label: 右边距
+    label: 右侧间距
+    group: gap
     required: false
     default: 10px
     placeholder: 页面右边留白空间
+
+
+

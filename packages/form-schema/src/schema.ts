@@ -10,11 +10,13 @@ export type FieldType =
   | 'radio' | 'checkbox' | 'select' | 'select-multi'
   | 'image' | 'image-list'
   | 'repeater' | 'table'
+  /** 纯展示分隔条：label 即标题，其后字段归为本组直到下一个分组标题；不进数据模型 */
+  | 'section'
 
 export const FIELD_TYPES: ReadonlySet<string> = new Set<FieldType>([
   'input', 'textarea', 'richtext', 'url', 'number', 'date', 'color', 'switch',
   'radio', 'checkbox', 'select', 'select-multi', 'image', 'image-list',
-  'repeater', 'table',
+  'repeater', 'table', 'section',
 ])
 
 /** 容器控件：内部含子字段 itemFields，可递归组合原子控件（产品卡/图文卡/表格行）；

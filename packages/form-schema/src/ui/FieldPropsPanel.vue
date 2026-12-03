@@ -147,15 +147,15 @@ const type = (): FieldType => cf.value.type
 <template>
   <template v-if="field">
     <div class="prop-title">
-      字段属性
+      {{ type() === 'section' ? '分组标题属性' : '字段属性' }}
       <span v-if="cf.controlKey" class="ctl-badge">复合控件 · {{ controlLabel || cf.controlKey }}</span>
     </div>
     <el-form label-width="auto" size="small" class="prop-form">
-      <el-form-item label="key">
+      <el-form-item v-if="type() !== 'section'" label="key">
         <el-input clearable :model-value="cf.key" :disabled="readonly" @update:model-value="(v: string) => patch({ key: v })" />
         <div v-if="errAt('key')" class="field-err">{{ errAt('key') }}</div>
       </el-form-item>
-      <el-form-item label="标签">
+      <el-form-item :label="type() === 'section' ? '标题' : '标签'">
         <el-input clearable :model-value="cf.label" :disabled="readonly" @update:model-value="(v: string) => patch({ label: v })" />
         <div v-if="errAt('label')" class="field-err">{{ errAt('label') }}</div>
       </el-form-item>
@@ -168,6 +168,7 @@ const type = (): FieldType => cf.value.type
       <el-form-item v-else label="引用">
         <el-button size="small" type="warning" plain @click="detachControl">解除引用</el-button>
       </el-form-item>
+      <template v-if="type() !== 'section'">
       <el-form-item label="分组名">
         <el-input clearable :model-value="cf.group ?? ''" :disabled="readonly" placeholder="相邻同名分组折叠为分隔" @update:model-value="(v: string) => patch({ group: v || undefined })" />
       </el-form-item>
@@ -294,6 +295,7 @@ const type = (): FieldType => cf.value.type
           <el-button v-if="!readonly" size="small" plain :icon="Plus" @click="addColumn">添加列</el-button>
         </div>
       </el-form-item>
+      </template>
     </el-form>
   </template>
   <div v-else class="prop-empty">从左侧选择字段以编辑属性</div>
