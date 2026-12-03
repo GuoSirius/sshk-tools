@@ -1,0 +1,6 @@
+code: image-card
+name: 图文卡
+policy:
+  blacklist: []
+  whitelist: []
+tags: []

@@ -1,5 +1,5 @@
 summaryLists:
-  - value: A study published in <i>Nature</i> reveals an unexpected link between sleep, peripheral immune cells, and brain lipid metabolism. The findings show how peripheral blood cells help clear lipids from the brain during sleep, offering new insights into neuroimmune interactions and brain metabolic homeostasis.
+  - value: A study published in <strong><i>Nature</i></strong> reveals an unexpected link between sleep, peripheral immune cells, and brain lipid metabolism. The findings show how peripheral blood cells help clear lipids from the brain during sleep, offering new insights into neuroimmune interactions and brain metabolic homeostasis.
   - value: 'In this research highlight, learn about:'
     children:
       - value: |+

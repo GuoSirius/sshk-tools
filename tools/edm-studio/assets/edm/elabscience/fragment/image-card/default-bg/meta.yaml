@@ -1,0 +1,59 @@
+version: 1
+code: default-bg
+name: 图文卡(列表带背景)
+fields:
+  - type: input
+    key: title
+    label: 标题
+    required: false
+  - type: color
+    key: backgroundColor
+    label: 背景色
+    required: false
+  - type: input
+    key: imageColumnWidth
+    label: 图片列宽
+    required: false
+    default: 32%
+  - type: input
+    key: listGap
+    label: 列表间距
+    required: false
+    default: 24px
+  - type: repeater
+    key: lists
+    label: 列表
+    required: false
+    itemFields:
+      - type: image
+        key: image
+        label: 图片
+        required: false
+      - type: input
+        key: title
+        label: 标题
+        required: false
+      - type: textarea
+        key: description
+        label: 描述
+        required: false
+      - type: url
+        key: link
+        label: 链接
+        required: false
+      - type: input
+        key: buttonText
+        label: 按钮文本
+        required: false
+  - type: input
+    key: topGap
+    label: 上边间距
+    required: false
+  - type: input
+    key: bottomGap
+    label: 下边间距
+    required: false
+policy:
+  blacklist: []
+  whitelist: []
+description: 标题+描述+列表(带背景)

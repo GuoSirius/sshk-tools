@@ -1,0 +1,19 @@
+lists:
+  - image: https://file.elabscience.com/edm/tools-01-200f9f78.webp
+    title: Free Energy Metabolism Guide
+    description: Complete workflows for biomarker assays and immune cell metabolic profiling, designed for researchers in immunometabolism, cancer metabolism, mitochondrial biology, metabolic diseases, preclinical pharmacology, and cell therapy.
+    link: https://www.elabscience.com/resources/handbooks-guides/energy-metabolism-guide
+    buttonText: Download
+  - image: https://file.elabscience.com/edm/tools-02-a4a2a2f7.webp
+    title: Save 15% on Cellular Metabolism  Assays
+    description: Reliable metabolism assays with excellent batch consistency for cell samples, tissue lysates, serum, and plasma. Support your research with Elabscience® metabolism assay kits.
+    buttonText: Learn More
+    link: https://www.elabscience.com/events/promotions/40
+  - image: https://file.elabscience.com/edm/tools-03-05b7b201.webp
+    title: Cell Metabolism Technical Topics
+    description: Technical insights, research advances, and practical approaches in cell metabolism to support your experimental design and research.
+    buttonText: Read More
+    link: https://www.elabscience.com/resources/cell-metabolism-technical-topics
+title: Related Reading & Research Tools
+imageColumnWidth: 42%
+listGap: 36px

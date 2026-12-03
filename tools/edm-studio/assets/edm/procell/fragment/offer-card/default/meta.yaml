@@ -1,6 +1,6 @@
 version: 1
 code: default
-name: 促销卡·迁移版
+name: 促销卡
 changelog: juice-cli/edm 母版 L1375-L1475 提取
 fields:
   - type: image
@@ -55,3 +55,6 @@ fields:
     key: text13
     label: 文案 13
     required: false
+policy:
+  blacklist: []
+  whitelist: []

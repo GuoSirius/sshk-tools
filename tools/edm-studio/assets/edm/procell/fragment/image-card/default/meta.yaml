@@ -1,7 +1,6 @@
 version: 1
 code: default
-name: 图文卡·迁移版
-changelog: juice-cli/edm 母版 L882-L967 提取
+name: 图文卡
 fields:
   - type: image
     key: image1
@@ -103,3 +102,6 @@ fields:
     key: text25
     label: 文案 25
     required: false
+policy:
+  blacklist: []
+  whitelist: []

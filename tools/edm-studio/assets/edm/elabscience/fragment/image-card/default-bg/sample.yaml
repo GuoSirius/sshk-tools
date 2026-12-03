@@ -1,0 +1,20 @@
+lists:
+  - image: https://file.elabscience.com/edm/202611021347/guide-01.webp
+    title: CAR-T Engineering for Solid Tumors | Webinar Replay
+    description: Dr. Faheem Ahmed Khan discusses tumor microenvironment barriers and strategies to improve CAR-T targeting and persistence.
+    link: https://www.elabscience.com/events/webinars/2109
+    buttonText: Watch the Replay
+  - image: https://file.elabscience.com/edm/202611021347/guide-02.webp
+    title: Preparing T Cells for Your Study?
+    description: Find EasySort<sup>&trade;</sup> isolation kits for human and mouse T cells, including naïve and memory subsets. Negative selection options leave target cells unlabeled for downstream experiments.
+    buttonText: Explore T Cell Isolation Kits
+    link: https://www.elabscience.com/products/cell-isolation-products
+  - image: https://file.elabscience.com/edm/202611021347/guide-03.webp
+    title: Flow Cytometry Antibodies for CAR-T Cell Analysis
+    description: Assess T-cell subsets, activation, and exhaustion markers in CAR-T studies using Elabscience<sup>&reg;</sup> Flow Cytometry Antibodies. Multiple target specificities and fluorochrome conjugates are available for immunophenotyping and multicolor flow cytometry.
+    buttonText: Explore Flow Cytometry Antibodies
+    link: https://www.elabscience.com/products/flow-cytometry-antibodies
+title: Related Reading & Research Tools
+imageColumnWidth: 32%
+backgroundColor: ''
+listGap: 24px

@@ -1,0 +1,75 @@
+<link rel="stylesheet" href="@system/css/reset.css" />
+<link rel="stylesheet" href="@root/elabscience/css/standard-default.css" />
+<table cellspacing="0" cellpadding="0" border="0">
+  <colgroup>
+    <col width="{{ template.leftGap | default('10px', true) }}" />
+    <col />
+    <col width="{{ template.rightGap | default('10px', true) }}" />
+  </colgroup>
+  <tbody>
+    {% if topGap %}
+    <tr>
+      <td colspan="3" style="height: {{ topGap }}"></td>
+    </tr>
+    {% endif %} {% if title %}
+    <tr>
+      <td></td>
+      <td><span class="title">{{ title | safe }}</span></td>
+      <td></td>
+    </tr>
+
+    <tr>
+      <td colspan="3" class="h-[12px]"></td>
+    </tr>
+    {% endif %} {% for item in lists %}
+    <tr>
+      <td></td>
+      <td>
+        <table cellspacing="0" cellpadding="0" border="0">
+          <colgroup>
+            <col {% if imageColumnWidth %}width="{{ imageColumnWidth }}" {% endif %} />
+            <col />
+          </colgroup>
+
+          <tbody class="align-top">
+            <tr>
+              <td rowspan="2" class="image-box pr-[12px]">
+                <a href="{{ item.link }}" class="rounded-[5px] overflow-hidden">
+                  <img src="{{ item.image }}" />
+                </a>
+              </td>
+              <td>
+                <p class="pb-[6px] text-size-[20px]"><strong>{{ item.title | safe }}</strong></p>
+                <p>{{ item.description | safe }}</p>
+              </td>
+            </tr>
+
+            <tr>
+              {% if item.buttonText %}
+              <td class="text-right pt-[16px]">
+                <a
+                  href="{{ item.link }}"
+                  class="button font-bold decoration-none !bg-transparent border border-blue color-blue text-size-[16px]"
+                  >{{ item.buttonText }}</a
+                >
+              </td>
+              {% else %}
+              <td></td>
+              {% endif %}
+            </tr>
+          </tbody>
+        </table>
+      </td>
+      <td></td>
+    </tr>
+    {% if not loop.last %}
+    <tr>
+      <td colspan="3" style="height: {{ listGap}};"></td>
+    </tr>
+    {% endif %} {% endfor %} {% if bottomGap %}
+    <tr>
+      <td colspan="3" style="height: {{ bottomGap }}"></td>
+    </tr>
+    {% endif %}
+  </tbody>
+</table>
