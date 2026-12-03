@@ -1,0 +1,85 @@
+<link rel="stylesheet" href="@system/css/reset.css" />
+<link rel="stylesheet" href="@root/elabscience/css/standard-default.css" />
+
+<table cellspacing="0" cellpadding="0" border="0">
+  <colgroup>
+    <col />
+  </colgroup>
+  <tbody>
+    {% if topGap %}
+    <tr>
+      <td style="height: {{ topGap }}"></td>
+    </tr>
+    {% endif %}
+
+    <tr>
+      <td>
+        <table
+          cellspacing="0"
+          cellpadding="0"
+          border="0"
+          class="bg-light-primary"
+          style="{% if backgroundColor %}background: {{ backgroundColor }};{% endif %}"
+        >
+          <colgroup>
+            <col width="{{ template.leftGap | default('10px', true) }}" />
+            <col />
+            <col width="{{ template.rightGap | default('10px', true) }}" />
+          </colgroup>
+
+          <tbody>
+            <tr>
+              <td colspan="3" class="h-[16px]"></td>
+            </tr>
+
+            {% for item in summaryLists %}
+            <tr>
+              <td></td>
+              <td>
+                <p class="{% if item.children %}pb-[5px]{% endif %}">{{ item.value | safe }}</p>
+                {% for cItem in item.children %}
+                <p class="{% if not loop.last %}pb-[3px]{% endif %}">
+                  <span class="text-size-[12px] color-yellow mr-[5px]">●</span>{{ cItem.value | safe }}
+                </p>
+                {% endfor %}
+              </td>
+              <td></td>
+            </tr>
+            {% if not loop.last %}
+            <tr>
+              <td colspan="3" class="h-[16px]"></td>
+            </tr>
+            {% endif %} {% endfor %} {% if buttonText %}
+            <tr>
+              <td colspan="3" class="h-[16px]"></td>
+            </tr>
+
+            <tr>
+              <td></td>
+              <td class="text-center">
+                <a
+                  {% if buttonLink %}href="{{ buttonLink }}"
+                  {% endif %}
+                  class="button-orange decoration-none text-center text-size-[16px] font-bold min-w-[240px]"
+                  >{{ buttonText }}</a
+                >
+              </td>
+              <td></td>
+            </tr>
+            {% endif %}
+
+            <tr>
+              <td colspan="3" class="h-[16px]"></td>
+            </tr>
+          </tbody>
+        </table>
+      </td>
+    </tr>
+
+    {% if bottomGap %}
+    <tr>
+      <td style="height: {{ bottomGap }}"></td>
+    </tr>
+    {% endif %}
+  </tbody>
+</table>

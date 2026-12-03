@@ -1,0 +1,54 @@
+version: 1
+code: default
+name: 摘要信息
+fields:
+  - type: color
+    key: backgroundColor
+    label: 背景色
+    required: false
+  - type: repeater
+    key: summaryLists
+    label: 摘要列表
+    required: false
+    itemFields:
+      - type: textarea
+        key: value
+        label: 摘要项
+        required: false
+      - type: repeater
+        key: children
+        label: 子项
+        required: false
+        itemFields:
+          - type: textarea
+            key: value
+            label: 值
+            required: false
+  - type: input
+    key: buttonText
+    label: 按钮文本
+    required: false
+  - type: url
+    key: buttonLink
+    label: 按钮链接
+    required: false
+  - type: input
+    key: topGap
+    label: 上边间距
+    required: false
+  - type: input
+    key: bottomGap
+    label: 下边间距
+    required: false
+policy:
+  blacklist: []
+  whitelist: []
+
+
+
+
+
+
+
+
+

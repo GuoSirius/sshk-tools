@@ -1,0 +1,6 @@
+code: summary
+name: 摘要信息
+policy:
+  blacklist: []
+  whitelist: []
+tags: []

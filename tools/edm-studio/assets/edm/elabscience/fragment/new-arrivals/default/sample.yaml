@@ -1,6 +1,6 @@
 wordCloudLists:
   - text: CD14
-    color: '#D100DE'
+    color: '#D100E0'
     link: null
   - text: TNFα
     color: '#FF0207'

@@ -34,6 +34,9 @@ fields:
     key: literatureKeywords
     label: 文献关键词
     required: false
+  - type: section
+    key: field_1
+    label: 详情
   - type: input
     key: imageColumnWidth
     label: 图片列宽
@@ -84,3 +87,4 @@ policy:
   blacklist: []
   whitelist: []
 description: 最新研究文献推广，含产品引用表格
+

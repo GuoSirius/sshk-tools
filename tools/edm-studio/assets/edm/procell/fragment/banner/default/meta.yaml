@@ -13,14 +13,13 @@ fields:
   - type: input
     key: topGap
     label: 上边间距
-    group: gap
     required: false
   - type: input
     key: bottomGap
     label: 下边间距
-    group: gap
     required: false
 policy:
   blacklist: []
   whitelist: []
 description: 通栏大图
+
