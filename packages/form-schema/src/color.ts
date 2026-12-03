@@ -172,19 +172,46 @@ export function isValidCssColor(input: unknown): boolean {
   return parseCssColor(input) !== null
 }
 
-/** 常用色快捷色板（#46）：点击后按当前字段格式写入；透明用 CSS 关键字，全部通过合法性校验 */
+/** 常用色快捷色板（#46）：点击后按当前字段格式写入；透明用 CSS 关键字，全部通过合法性校验。
+ * 23 色来自通用 8 + EDM 品牌 8 + 备选 7（后者由 assets/edm 全量用色统计、按 ΔE<5 去相近色后挑出），
+ * 按色系规整为 5 组，组内由浅到深；`group` 供 UI 分组标题使用。 */
 export interface QuickColor {
   label: string
   value: string
+  /** 色系分组名，连续同值在色板中合并为一个标题 */
+  group: string
 }
 
+/** 色系分组顺序（真相源，避免 UI 各自硬编码） */
+export const QUICK_COLOR_GROUPS: readonly string[] = ['中性色', '蓝色系', '青绿色系', '橙黄色系', '红色系']
+
 export const QUICK_COLORS: readonly QuickColor[] = [
-  { label: '透明', value: 'transparent' },
-  { label: '白色', value: '#FFFFFF' },
-  { label: '黑色', value: '#000000' },
-  { label: '主蓝', value: '#409EFF' },
-  { label: '成功绿', value: '#67C23A' },
-  { label: '警告橙', value: '#E6A23C' },
-  { label: '危险红', value: '#F56C6C' },
-  { label: '浅灰', value: '#F5F7FA' },
+  // 中性色
+  { label: '透明', value: 'transparent', group: '中性色' },
+  { label: '白色', value: '#FFFFFF', group: '中性色' },
+  { label: '浅灰', value: '#F5F7FA', group: '中性色' },
+  { label: '边框灰', value: '#DEDEDE', group: '中性色' },
+  { label: '正文深灰', value: '#2C2C2C', group: '中性色' },
+  { label: '黑色', value: '#000000', group: '中性色' },
+  // 蓝色系（浅 → 深）
+  { label: '浅蓝底', value: '#EFF7FF', group: '蓝色系' },
+  { label: '冰蓝', value: '#8AD2FF', group: '蓝色系' },
+  { label: '主蓝', value: '#409EFF', group: '蓝色系' },
+  { label: '亮蓝', value: '#3A82DB', group: '蓝色系' },
+  { label: '品牌蓝', value: '#006DB8', group: '蓝色系' },
+  // 青绿色系（浅 → 深）
+  { label: '成功绿', value: '#67C23A', group: '青绿色系' },
+  { label: '青绿', value: '#18C0B0', group: '青绿色系' },
+  { label: 'Procell 青', value: '#32AFB4', group: '青绿色系' },
+  { label: '边框青', value: '#5AAFA9', group: '青绿色系' },
+  { label: '翠绿', value: '#00BF54', group: '青绿色系' },
+  // 橙黄色系（浅 → 深）
+  { label: '金黄', value: '#FAC228', group: '橙黄色系' },
+  { label: '警告橙', value: '#E6A23C', group: '橙黄色系' },
+  { label: '活力橙', value: '#F7750B', group: '橙黄色系' },
+  { label: 'Procell 橙', value: '#FD8B37', group: '橙黄色系' },
+  // 红色系（浅 → 深）
+  { label: '危险红', value: '#F56C6C', group: '红色系' },
+  { label: '正红', value: '#FF0207', group: '红色系' },
+  { label: '深红', value: '#B10202', group: '红色系' },
 ]

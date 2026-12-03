@@ -2,7 +2,7 @@
 import { computed, ref, type Component } from 'vue'
 import { ArrowDown, ArrowRight } from '@element-plus/icons-vue'
 import { CONTAINER_TYPES, validateModel, type FieldDef } from '../index'
-import { formatCssColor, inferColorFormat, parseCssColor, QUICK_COLORS, type ColorFormat } from '../color'
+import { formatCssColor, inferColorFormat, parseCssColor, QUICK_COLORS, QUICK_COLOR_GROUPS, type ColorFormat } from '../color'
 import { RichTextEditor, type RichTextImageLibrary } from '@sshk/rich-text'
 import { FormHint } from '@sshk/ui-kit'
 
@@ -154,6 +154,11 @@ function setColorOpacity(f: FieldDef, v: number | undefined): void {
   const c = parseCssColor(strVal(f.key)) ?? { r: 0, g: 0, b: 0, a: 1 }
   set(f.key, formatCssColor({ ...c, a: Math.min(100, Math.max(0, v ?? 100)) / 100 }, colorFormat(f)))
 }
+/** #46 快捷色板：按色系分组（组顺序取真相源 QUICK_COLOR_GROUPS），组内由浅到深 */
+const quickGroups = QUICK_COLOR_GROUPS
+  .map((g) => ({ name: g, colors: QUICK_COLORS.filter((c) => c.group === g) }))
+  .filter((g) => g.colors.length > 0)
+
 /** #46 快捷色块：按当前字段格式输出；透明色直接用 CSS 关键字 */
 function applyQuickColor(f: FieldDef, value: string): void {
   if (value === 'transparent') { set(f.key, 'transparent'); return }
@@ -269,16 +274,19 @@ function onPolish(f: FieldDef): void {
               :parser="(v: string) => Number(v.replace('%', '')) || 0"
               @update:model-value="(v: number | undefined) => setColorOpacity(f, v)"
             />
-            <!-- #46 常用色快捷块：透明用棋盘格 + 斜线，点击按当前格式写入 -->
+            <!-- #46 常用色快捷块：按色系分组，透明用棋盘格 + 斜线，点击按当前格式写入 -->
             <div v-if="!readonly" class="color-quick">
-              <el-tooltip v-for="qc in QUICK_COLORS" :key="qc.value" :content="`${qc.label} ${qc.value}`" placement="top">
-                <button type="button" class="color-swatch"
-                  :class="{ 'is-transparent': qc.value === 'transparent' }"
-                  :style="qc.value === 'transparent' ? undefined : { backgroundColor: qc.value }"
-                  :aria-label="`设为${qc.label}`"
-                  @click="applyQuickColor(f, qc.value)"
-                />
-              </el-tooltip>
+              <div v-for="g in quickGroups" :key="g.name" class="color-quick-set">
+                <span class="color-quick-group">{{ g.name }}</span>
+                <el-tooltip v-for="qc in g.colors" :key="qc.value" :content="`${qc.label} ${qc.value}`" placement="top">
+                  <button type="button" class="color-swatch"
+                    :class="{ 'is-transparent': qc.value === 'transparent' }"
+                    :style="qc.value === 'transparent' ? undefined : { backgroundColor: qc.value }"
+                    :aria-label="`设为${qc.label}`"
+                    @click="applyQuickColor(f, qc.value)"
+                  />
+                </el-tooltip>
+              </div>
             </div>
           </div>
           <!-- 开关 -->
@@ -489,7 +497,10 @@ function onPolish(f: FieldDef): void {
 .color-control .color-text { flex: 1 1 140px; min-width: 110px; }
 .color-control .color-format { flex: 0 0 76px; width: 76px; }
 .color-control .color-alpha { flex: 0 0 86px; width: 86px; }
-.color-quick { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; flex: 1 1 100%; padding-top: 2px; }
+.color-quick { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; flex: 1 1 100%; padding-top: 2px; }
+.color-quick-set { display: inline-flex; align-items: center; gap: 4px; }
+.color-quick-set + .color-quick-set { padding-left: 10px; border-left: 1px solid var(--el-border-color-lighter); }
+.color-quick-group { font-size: 11px; color: var(--el-text-color-secondary); white-space: nowrap; }
 .color-swatch { width: 16px; height: 16px; padding: 0; border: 1px solid var(--el-border-color); border-radius: 3px; cursor: pointer; transition: transform .12s; }
 .color-swatch:hover { transform: scale(1.15); }
 .color-swatch.is-transparent { position: relative; background: repeating-conic-gradient(#d0d0d0 0% 25%, #fff 0% 50%) 50% / 8px 8px; }
