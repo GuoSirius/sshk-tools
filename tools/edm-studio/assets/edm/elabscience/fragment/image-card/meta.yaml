@@ -4,3 +4,17 @@ policy:
   blacklist: []
   whitelist: []
 tags: []
+ai:
+  intent: content
+  blocks:
+    - image
+    - title
+    - desc
+  scenes:
+    - all
+  slot: body
+  orderHint: 30
+  keywords:
+    - image-card
+    - content
+    - all

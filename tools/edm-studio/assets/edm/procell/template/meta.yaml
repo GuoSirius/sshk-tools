@@ -1,2 +1,14 @@
 name: 模板
 code: template
+ai:
+  intent: layout
+  blocks:
+    - meta.yaml
+  scenes:
+    - all
+  slot: body
+  orderHint: 50
+  keywords:
+    - meta.yaml
+    - layout
+    - all

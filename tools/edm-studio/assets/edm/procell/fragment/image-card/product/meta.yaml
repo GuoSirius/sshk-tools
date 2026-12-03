@@ -61,3 +61,23 @@ policy:
   blacklist: []
   whitelist: []
 description: 产品名称+货号+描述+应用
+ai:
+  intent: content
+  blocks:
+    - image
+    - title
+    - desc
+  scenes:
+    - all
+  slot: body
+  orderHint: 30
+  imageRoles: []
+  textRoles:
+    title: title
+    listGap: style
+    topGap: style
+    bottomGap: style
+  keywords:
+    - image-card
+    - content
+    - all

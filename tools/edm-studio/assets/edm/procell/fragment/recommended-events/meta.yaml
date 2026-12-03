@@ -52,5 +52,21 @@ policy:
   blacklist: []
   whitelist: []
 version: 1
-
-
+ai:
+  intent: event
+  blocks:
+    - title
+    - event-list
+  scenes:
+    - event
+  slot: body
+  orderHint: 45
+  imageRoles: []
+  textRoles:
+    title: title
+    listGap: style
+    topGap: style
+    bottomGap: style
+  keywords:
+    - recommended-events
+    - event

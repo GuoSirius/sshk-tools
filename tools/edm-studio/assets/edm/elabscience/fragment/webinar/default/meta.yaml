@@ -119,22 +119,40 @@ fields:
 policy:
   blacklist: []
   whitelist: []
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ai:
+  intent: event
+  blocks:
+    - title
+    - schedule
+    - cta
+  scenes:
+    - event
+  slot: body
+  orderHint: 40
+  imageRoles:
+    - key: bannerImage
+      role: image
+      expectedCount: 1
+    - key: speakerAvatar
+      role: image
+      expectedCount: 1
+  textRoles:
+    bannerLink: link
+    introductionTitle: title
+    introductionTitleClassName: title
+    introductionItemClassName: name
+    introductionButtonText: cta
+    introductionButtonLink: link
+    reserveTitle: title
+    reserveTitleClassName: title
+    reserveItemClassName: name
+    reserveDate: date
+    reserveTime: date
+    reserveButtonText: cta
+    reserveButtonLink: link
+    speakerUsername: name
+    speakerJobTitle: title
+    registerLink: link
+  keywords:
+    - webinar
+    - event

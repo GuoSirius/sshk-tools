@@ -1,7 +1,20 @@
 code: new-arrivals
 name: 上新推广
-description: 上新推广，含产词云、品引用表格
+description: 上新推广，含产品图册与引用表格
 policy:
   blacklist: []
   whitelist: []
 tags: []
+ai:
+  intent: product
+  blocks:
+    - title
+    - product-gallery
+  scenes:
+    - promotion
+  slot: body
+  orderHint: 25
+  keywords:
+    - new-arrivals
+    - product
+    - promotion

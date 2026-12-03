@@ -84,6 +84,24 @@ fields:
     required: false
 name: 新版v1
 code: v1
-
-
-
+ai:
+  intent: layout
+  blocks:
+    - standard
+  scenes:
+    - all
+  slot: body
+  orderHint: 50
+  imageRoles:
+    - key: hero
+      role: image
+      expectedCount: 1
+    - key: gallery
+      role: gallery
+      expectedCount: 3
+  textRoles:
+    title: title
+  keywords:
+    - standard
+    - layout
+    - all

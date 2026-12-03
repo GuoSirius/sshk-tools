@@ -5,3 +5,15 @@ policy:
   blacklist: []
   whitelist: []
 tags: []
+ai:
+  intent: promotion
+  blocks:
+    - banner
+  scenes:
+    - all
+  slot: header
+  orderHint: 10
+  keywords:
+    - banner
+    - promotion
+    - all

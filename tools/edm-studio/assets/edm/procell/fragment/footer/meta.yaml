@@ -4,3 +4,15 @@ policy:
   blacklist: []
   whitelist: []
 tags: []
+ai:
+  intent: layout
+  blocks:
+    - footer
+  scenes:
+    - all
+  slot: footer
+  orderHint: 100
+  keywords:
+    - footer
+    - layout
+    - all

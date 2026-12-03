@@ -87,4 +87,41 @@ policy:
   blacklist: []
   whitelist: []
 description: 最新研究文献推广，含产品引用表格
-
+ai:
+  intent: literature
+  blocks:
+    - cover
+    - title
+    - meta
+    - abstract
+    - detail-gallery
+    - cited-products
+  scenes:
+    - literature
+  slot: body
+  orderHint: 20
+  imageRoles:
+    - key: coverImage
+      role: cover
+      expectedCount: 1
+    - key: detailImageLists
+      role: gallery
+      expectedCount: 3
+  textRoles:
+    literatureTitle: title
+    literatureLink: link
+    publicationDate: date
+    journal: journal
+    impactFactor: impactFactor
+    doi: doi
+    literatureKeywords: keywords
+    literatureAbstract: abstract
+    abstractButtonText: abstract
+    abstractButtonLink: link
+    literatureSummary: summary
+    literatureProductTitle: title
+  keywords:
+    - literature
+    - 文献
+    - DOI
+    - 产品

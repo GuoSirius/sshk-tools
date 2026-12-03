@@ -4,3 +4,18 @@ policy:
   blacklist: []
   whitelist: []
 tags: []
+ai:
+  intent: literature
+  blocks:
+    - cover
+    - title
+    - meta
+    - abstract
+    - detail-gallery
+    - cited-products
+  scenes:
+    - literature
+  slot: body
+  orderHint: 20
+  keywords:
+    - literature

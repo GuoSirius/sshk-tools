@@ -6,3 +6,15 @@ tags:
   - 细胞
   - 冻存
 favicon: https://oss.pri-cella.com/favicon-5c24b0e8.ico
+ai:
+  intent: content
+  blocks:
+    - null
+  scenes:
+    - all
+  slot: body
+  orderHint: 50
+  keywords:
+    - null
+    - content
+    - all
