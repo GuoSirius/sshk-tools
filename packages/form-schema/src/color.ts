@@ -171,3 +171,20 @@ export function inferColorFormat(input: string): ColorFormat | null {
 export function isValidCssColor(input: unknown): boolean {
   return parseCssColor(input) !== null
 }
+
+/** 常用色快捷色板（#46）：点击后按当前字段格式写入；透明用 CSS 关键字，全部通过合法性校验 */
+export interface QuickColor {
+  label: string
+  value: string
+}
+
+export const QUICK_COLORS: readonly QuickColor[] = [
+  { label: '透明', value: 'transparent' },
+  { label: '白色', value: '#FFFFFF' },
+  { label: '黑色', value: '#000000' },
+  { label: '主蓝', value: '#409EFF' },
+  { label: '成功绿', value: '#67C23A' },
+  { label: '警告橙', value: '#E6A23C' },
+  { label: '危险红', value: '#F56C6C' },
+  { label: '浅灰', value: '#F5F7FA' },
+]

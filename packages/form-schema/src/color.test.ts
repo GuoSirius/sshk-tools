@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCssColor, inferColorFormat, isValidCssColor, parseCssColor } from './color'
+import { formatCssColor, inferColorFormat, isValidCssColor, parseCssColor, QUICK_COLORS } from './color'
 
 describe('parseCssColor（#45 颜色控件 CSS 颜色解析）', () => {
   it('HEX 3/4/6/8 位与 transparent', () => {
@@ -66,5 +66,23 @@ describe('formatCssColor（输出格式与透明度不丢信息）', () => {
     expect(inferColorFormat('hsl(0,100%,50%)')).toBe('hsl')
     expect(inferColorFormat('')).toBeNull()
     expect(inferColorFormat('garbage')).toBeNull()
+  })
+})
+
+describe('QUICK_COLORS 常用色快捷色板（#46）', () => {
+  it('含透明色且每个色值都合法，可直接被校验层接受', () => {
+    expect(QUICK_COLORS[0]).toEqual({ label: '透明', value: 'transparent' })
+    expect(QUICK_COLORS.length).toBeGreaterThanOrEqual(8)
+    for (const qc of QUICK_COLORS) expect(isValidCssColor(qc.value)).toBe(true)
+  })
+
+  it('点选色块按当前格式输出，透明色保持 transparent', () => {
+    const blue = QUICK_COLORS.find((q) => q.label === '主蓝')!
+    for (const fmt of ['hex', 'rgb', 'hsl'] as const) {
+      const out = formatCssColor(parseCssColor(blue.value)!, fmt)
+      expect(isValidCssColor(out)).toBe(true)
+      expect(parseCssColor(out)!.a).toBe(1)
+    }
+    expect(parseCssColor(QUICK_COLORS[0]!.value)).toEqual({ r: 0, g: 0, b: 0, a: 0 })
   })
 })

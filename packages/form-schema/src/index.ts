@@ -24,7 +24,7 @@ export {
 export { KEY_RE, KEY_RESERVED, validateModel, validateSchema } from './validate'
 export {
   formatCssColor, inferColorFormat, isValidCssColor, parseCssColor,
-  type ColorFormat, type RgbaColor,
+  QUICK_COLORS, type ColorFormat, type QuickColor, type RgbaColor,
 } from './color'
 export { applyDefaults, normalizeFields } from './normalize'
 export { parseYamlObject } from './yaml'
