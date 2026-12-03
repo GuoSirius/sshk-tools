@@ -4,7 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { EmptyState, ListPageShell, ListPagination, TableOpsColumn, TimeText, callHostApi, useTablePage, useToolId, type HostApiSpec } from '@sshk/ui-kit'
 import { ShareDialog, readShareTicket } from '@sshk/share-core/ui'
 import { EDM_OUTPUT_FILES, IPC_CHANNELS, inMsRange, isExpiresAlive, toFileName, type ShareRouteInfo } from '@sshk/shared'
-import { brands, mails, templates, tplVersionsAll, loadMails } from '../store'
+import { brands, mails, templates, tplVersionsAll, loadMails, refreshAll } from '../store'
 import { api, confirmRemove, osApi, type MailRow } from '../tool-api'
 import ComposeDialog from '../components/ComposeDialog.vue'
 
@@ -104,6 +104,18 @@ async function onNameConfirm(): Promise<void> {
 /** 组装弹框 saved 回调：刷新列表（新建邮件在弹框内选品牌/模板后落库） */
 async function onEditorSaved(): Promise<void> {
   await loadMails()
+}
+
+/** 刷新内容索引：assets/edm 新增/改动版本后，重新播种 DB 并重读 store，组装下拉即时可见（免重启） */
+const reseeding = ref(false)
+async function onReseed(): Promise<void> {
+  if (reseeding.value) return
+  reseeding.value = true
+  try {
+    await refreshAll()
+    ElMessage.success('内容索引已刷新')
+  } catch (err) { ElMessage.error(`刷新失败：${(err as Error).message}`) }
+  finally { reseeding.value = false }
 }
 
 /** 另存为（§4.6）：以某邮件为基础新建，确认后打开组装弹框快速修改 */
@@ -301,6 +313,9 @@ function onAction(key: string, row: MailRow): void {
       <el-divider direction="vertical" />
       <el-button size="small" type="primary" plain @click="openEditor()">新增邮件</el-button>
       <el-button size="small" type="success" plain :loading="shareDialog.loading" @click="openShare()">分享产物</el-button>
+      <el-tooltip content="assets/edm 新增或改动版本后，重新播种数据库，让组装下拉看到最新版本（免重启）" placement="top">
+        <el-button size="small" type="warning" plain :loading="reseeding" @click="onReseed">刷新索引</el-button>
+      </el-tooltip>
     </template>
 
     <el-table v-if="table.data.value.length > 0" :data="table.data.value" size="small" height="100%" :row-key="rowKey" @selection-change="syncSelection">

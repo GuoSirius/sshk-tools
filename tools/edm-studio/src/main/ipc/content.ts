@@ -4,6 +4,7 @@ import * as yaml from 'js-yaml'
 import { AppError } from '@sshk/shared'
 import { normalizeFields, validateModel } from '@sshk/form-schema'
 import { loadEdmModel } from '../edm-manifest.js'
+import { seedCustomContent, seedSystemContent } from '../edm-seed.js'
 import { validateMetaIdentity } from '../../core/meta-contract.js'
 import { renderSystemPreview, renderSystemCompose, type SystemSelector } from '../../core/system-css.js'
 import { resolveEntitySample } from '../../core/sample-data.js'
@@ -20,6 +21,13 @@ import { SYSTEM_FILE_EXTS, type ActionHandler, type EdmIpcContext, type Payload 
  */
 export function registerContentActions(ctx: EdmIpcContext, handlers: Map<string, ActionHandler>): void {
   const { str, obj } = ctx
+
+  /** 重新播种系统 + 自定义内容索引（新增/改动 assets/edm 文件后免重启，邮件组装等 DB 消费方即时可见） */
+  handlers.set('content:reseed', async () => {
+    await seedSystemContent(ctx.repo, ctx.resolveEdmRoot())
+    await seedCustomContent(ctx.repo, ctx.resolveContentRoot('custom'), ctx.resolveEdmRoot())
+    return true
+  })
 
   handlers.set('content:load', async (data: Payload) => {
     const root = ctx.resolveContentRoot(str(data, 'source') === 'custom' ? 'custom' : 'system')

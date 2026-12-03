@@ -40,14 +40,26 @@ export async function loadFrgvVersions(): Promise<void> {
   frgvVersions.value = (await api('frgv:list')) as VersionRow[]
 }
 
-let loaded = false
-export async function ensureLoaded(): Promise<void> {
-  if (loaded) return
-  loaded = true
+async function loadAll(): Promise<void> {
   await loadBrands()
   await loadTemplates()
   await loadFragments()
   await loadMails()
   await loadTplVersionsAll()
   await loadFrgvVersions()
+}
+
+let loaded = false
+export async function ensureLoaded(): Promise<void> {
+  if (loaded) return
+  loaded = true
+  await loadAll()
+}
+
+/** 刷新内容索引（新增/改动 assets/edm 文件后）：主进程重新播种 → 重读全部集合。
+ *  邮件组装的片段版本来自 frgvVersions（DB 快照），不重播种就看不到新版本。 */
+export async function refreshAll(): Promise<void> {
+  await api('content:reseed')
+  await loadAll()
+  loaded = true
 }
