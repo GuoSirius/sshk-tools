@@ -5,8 +5,10 @@ import type { FilePickerLibrary, FilePickerSource, FilePickerTarget } from '../t
 import {
   defaultSourceId,
   displayDirPath,
+  isRootDir,
   loadSettings,
   normalizeDirInput,
+  rootDirValue,
   saveSettings,
   sortSourcesByDefault,
   validateDirInput,
@@ -58,6 +60,8 @@ export interface DirPicker {
   dirPanelKey: Ref<number>
   /** 级联自身选中值镜像（仅 @change 驱动）：用于「只选根」回显 / 的 class 判断 */
   dirCascaderPicked: Ref<string | null>
+  /** 是否只选了根（cloud/remote='/'、local=''）：组件补显 / 用 */
+  rootPicked: ComputedRef<boolean>
   cascaderProps: {
     lazy: boolean
     checkStrictly: boolean
@@ -111,17 +115,21 @@ export function useDirPicker(props: DirPickerProps, deps: DirPickerDeps): DirPic
   const dirPanelGen = ref(0)
   watch(dirPanelKey, () => {
     dirPanelGen.value++
-    // 目录为空 = 根目录：保持根选中态补显 /（用户 2026-11-19 反馈：初次打开默认选中根目录）
-    dirCascaderPicked.value = dirModel.value ? null : ''
+    // 目录为空 = 根目录：保持根选中态补显 /（cloud/remote 根 value='/'，local 根 value=''）
+    dirCascaderPicked.value = isRootDir(dirModel.value, typeOf.value) ? rootDirValue(typeOf.value) : null
   })
   const cascaderRef = deps.cascaderRef
 
   const activeSource = computed(() => sources.value.find((s) => s.id === sourceId.value) ?? null)
   const typeOf = computed(() => activeSource.value?.type ?? 'cloud')
   const showBucket = computed(() => typeOf.value === 'cloud')
-  /** 目录（云前缀 / 远程路径 / 本地目录）统一完整路径字符串，支持级联选择与手输 */
+  /** 目录统一完整路径（cloud/remote=/a/b/c 根 /；local=FS 路径根 ''），支持级联选择与手输 */
   const dirModel = computed({
-    get: () => target.value.prefix || target.value.remotePath || target.value.localDir || '',
+    get: () => {
+      const raw = target.value.prefix || target.value.remotePath || target.value.localDir || ''
+      // cloud/remote 内部值已是 / 格式；存量无前导的统一补显，local 保持 FS 语义原样
+      return typeOf.value === 'local' ? raw : normalizeDirInput(raw, typeOf.value)
+    },
     set: (v: string) => {
       // 手输过程中保持原样（逐字输入 a/ 会被立刻归一化成 a，打断输入）；在 @change/blur 时再归一化
       if (typeOf.value === 'cloud') target.value = { ...target.value, prefix: v }
@@ -130,37 +138,32 @@ export function useDirPicker(props: DirPickerProps, deps: DirPickerDeps): DirPic
     },
   })
 
-  /**
-   * 手输目录提交时归一化（本地文件系统路径只 trim，保留 /..、盘符等语义）。
-   */
+  /** 手输目录提交时归一化（plans/15 §1.5：cloud/remote 收口 /a/b/c，local 只 trim） */
   function commitDirInput(): void {
-    const raw = dirModel.value
-    const normalized = typeOf.value === 'local' ? String(raw ?? '').trim() : normalizeDirInput(raw)
-    dirModel.value = normalized
+    dirModel.value = normalizeDirInput(dirModel.value, typeOf.value)
   }
 
   /**
-   * 手输框的显示镜像：非编辑态补前导 / 与级联回显一致（/bt_backup），编辑时还原内部原值，
-   * 避免光标跳动、无法删改前导 /。写回仍落 dirModel（桶根相对路径），上传/作用域/校验口径不变。
+   * 手输框显示镜像：cloud/remote 内部值已是 /a/b/c，displayDirPath 恒等，与级联回显完全一致；
+   * 编辑时还原内部原值避免光标跳动。local 原样显示 FS 路径。
    */
   const dirManualFocused = ref(false)
   const dirManualDisplay = computed({
-    get: () => (dirManualFocused.value || typeOf.value === 'local' ? dirModel.value : displayDirPath(dirModel.value, typeOf.value)),
+    get: () => (dirManualFocused.value ? dirModel.value : displayDirPath(dirModel.value, typeOf.value)),
     set: (v: string) => { dirModel.value = v },
   })
 
-  /** 恢复持久化设置后归一化目录写法（旧数据可能带首尾斜杠），保持作用域口径一致 */
+  /** 恢复持久化设置后归一化目录写法（存量无前导 /a/b），保持作用域与级联 value 口径一致 */
   function normalizeRestoredDir(): void {
     const raw = dirModel.value
-    if (!raw) return
-    const normalized = typeOf.value === 'local' ? String(raw).trim() : normalizeDirInput(raw)
+    const normalized = normalizeDirInput(raw, typeOf.value)
     if (normalized === raw) return
     if (typeOf.value === 'cloud') target.value = { ...target.value, prefix: normalized }
     else if (typeOf.value === 'remote') target.value = { ...target.value, remotePath: normalized }
     else target.value = { ...target.value, localDir: normalized }
   }
   /** 作用域用归一化目录：同一目录的不同写法不应被视为不同位置（影响去重与选择池） */
-  const scopeDir = computed(() => (typeOf.value === 'local' ? dirModel.value.trim() : normalizeDirInput(dirModel.value)))
+  const scopeDir = computed(() => normalizeDirInput(dirModel.value, typeOf.value))
   /** 手输目录实时校验提示（不阻断输入；error 仅提示，仍允许保存后由 Provider 兜底） */
   const dirValidation = computed<DirValidation>(() => validateDirInput(dirModel.value, typeOf.value))
   /** 当前来源+桶+目录的作用域串，构造条目时固化进 pool key */
@@ -197,10 +200,14 @@ export function useDirPicker(props: DirPickerProps, deps: DirPickerDeps): DirPic
           )
         })
       }
-      // 根目录规则（2026-11-19 定版，与文件管理页目录级联一致）：
-      // 根 label 置 '' + 级联 separator="/" → 回显 /a/b/c（根 label 为 '/' 会拼出 //a/b 双斜杠）；
-      // 面板首列根节点的 "/" 由非 scoped CSS 伪元素补显示（fp-dir-cascader-popper）
-      if (node.level === 0) { resolve([{ value: '', label: '' }]); return } // 根目录独立首级（value '' = 三种源的根语义）
+      // 根目录规则（plans/15 §1.5 路径统一）：
+      // 根 label 仍置 '' + 级联 separator="/" → 回显 /a/b/c（label 为 '/' 会拼出 //a/b 双斜杠）；
+      // 根 value：cloud/remote 改 '/'（内部值同口径），local 保持 ''（FS 语义，'/' 会绕过 defaultDir）；
+      // 面板首列根节点的 "/" 由非 scoped CSS 伪元素补显示（fp-dir-cascader-popper）。
+      if (node.level === 0) {
+        resolve([{ value: rootDirValue(typeOf.value), label: '' }])
+        return
+      }
       const source = activeSource.value
       if (!source || !props.library.listDirectories) {
         resolve([])
@@ -217,9 +224,10 @@ export function useDirPicker(props: DirPickerProps, deps: DirPickerDeps): DirPic
         // 非叶子（isLeaf 直接取 data.leaf，不再走推断），导致空目录不被标记为叶子、点文字永远不能选中
         resolve(
           children.map((seg) => {
-            // label 取末段（兼容 Windows 本地绝对路径的反斜杠）；value 保持完整路径供 dirModel 语义
+            // label 取末段（兼容 Windows 本地绝对路径的反斜杠）；value = 归一化完整路径供 dirModel 语义
             const last = seg.slice(Math.max(seg.lastIndexOf('/'), seg.lastIndexOf('\\')) + 1) || seg
-            return { value: seg, label: last }
+            // cloud provider 返回桶根相对路径 a/b，收口成 /a/b；remote 返回 /a/b 原样；local 保持 FS 路径
+            return { value: normalizeDirInput(seg, typeOf.value), label: last }
           }),
         )
         // 点文字下钻发现该级无子目录：视为叶子，第一次点击即按选中走（回显+关闭），不让用户点两次（2026-11-17）
@@ -238,9 +246,10 @@ export function useDirPicker(props: DirPickerProps, deps: DirPickerDeps): DirPic
   /** 点单选圈选中：回显 + 关闭面板（checkStrictly 下 EP 不会自动收起）；点文字由 EP 下钻 */
   function onDirChange(v: string | null): void {
     dirPanelGen.value++
-    dirCascaderPicked.value = String(v ?? '') // 镜像级联自身选中值：只选根（''）时靠它判 is-root-selected 补显 /
+    const root = rootDirValue(typeOf.value)
+    dirCascaderPicked.value = String(v ?? root) // 镜像级联选中值：只选根（cloud/remote='/'、local=''）靠它判 is-root-selected 补显 /
     cascaderRef.value?.togglePopperVisible(false)
-    dirModel.value = v ?? ''
+    dirModel.value = v ?? root
   }
 
   /** 模块内只做缓存镜像；真正持久化在 localStorage，按 stateKey 隔离 */
@@ -276,7 +285,7 @@ export function useDirPicker(props: DirPickerProps, deps: DirPickerDeps): DirPic
     }
     normalizeRestoredDir()
     // 换源后无已存目录时同样默认根选中（与首次打开口径一致）
-    if (!dirModel.value) dirCascaderPicked.value = ''
+    if (isRootDir(dirModel.value, typeOf.value)) dirCascaderPicked.value = rootDirValue(typeOf.value)
     dirError.value = ''
     dirPanelKey.value++ // 换源重挂级联：清掉上一来源的懒加载缓存
     persist()
@@ -309,8 +318,8 @@ export function useDirPicker(props: DirPickerProps, deps: DirPickerDeps): DirPic
     }
     normalizeRestoredDir()
     // 初次打开无已存目录时默认选中根目录（用户 2026-11-19 反馈）：
-    // dirModel 空 = 根语义，补 is-root-selected class 让级联输入框回显「/」
-    if (!dirModel.value) dirCascaderPicked.value = ''
+    // 根语义（cloud/remote='/'、local=''），补 is-root-selected class 让级联输入框回显「/」
+    if (isRootDir(dirModel.value, typeOf.value)) dirCascaderPicked.value = rootDirValue(typeOf.value)
     return saved?.tab
   }
 
@@ -320,10 +329,12 @@ export function useDirPicker(props: DirPickerProps, deps: DirPickerDeps): DirPic
     restored.value = true
   }
 
+  const rootPicked = computed(() => isRootDir(dirCascaderPicked.value ?? '', typeOf.value))
+
   return {
     sources, sourceId, target, loadingSources, restored,
     activeSource, typeOf, showBucket,
-    dirError, dirPanelKey, dirCascaderPicked, cascaderProps,
+    dirError, dirPanelKey, dirCascaderPicked, rootPicked, cascaderProps,
     dirModel, dirManualFocused, dirManualDisplay, commitDirInput, onDirChange,
     scopeDir, dirValidation, currentScope, targetForDir,
     restoreSettings, finishRestore,

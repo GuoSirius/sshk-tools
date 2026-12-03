@@ -37,7 +37,7 @@ const dirPicker = useDirPicker(props, {
 })
 const {
   sources, sourceId, target, loadingSources, restored,
-  typeOf, showBucket, dirError, dirPanelKey, dirCascaderPicked,
+  typeOf, showBucket, dirError, dirPanelKey, rootPicked,
   cascaderProps, dirModel, dirManualFocused, dirManualDisplay,
   commitDirInput, onDirChange, dirValidation, activeSource,
   restoreSettings, finishRestore,
@@ -93,7 +93,7 @@ function confirm(): void {
           separator="/"
           clearable
           class="dir-cascader"
-          :class="{ 'is-root-selected': dirCascaderPicked === '' }"
+          :class="{ 'is-root-selected': rootPicked }"
           popper-class="fp-dir-cascader-popper"
           :placeholder="showBucket ? '目录前缀（逐级选或手输）' : typeOf === 'remote' ? '远程目录（逐级选或手输）' : '本地目录（逐级选或手输）'"
           @change="onDirChange"

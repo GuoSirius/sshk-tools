@@ -3,10 +3,12 @@ import type { FilePickerSource } from './types'
 import {
   defaultSourceId,
   displayDirPath,
+  isRootDir,
   loadSettings,
   matchFileKeyword,
   normalizeDirInput,
   resolveLastUploadTarget,
+  rootDirValue,
   saveSettings,
   settingsKey,
   sortSourcesByDefault,
@@ -63,10 +65,20 @@ describe('picker-settings', () => {
     // 无保存记录 → 回落最高优先级云源，target 为空
     const fallback = await resolveLastUploadTarget(library, 'fresh', store)
     expect(fallback).toEqual({ source: byId('cloud-1'), target: {} })
-    // 有保存记录 → 还原选中的源与其专属 target
+    // 有保存记录 → 还原选中的源与其专属 target；存量无前导目录自动补 /（plans/15 §1.5 迁移）
     saveSettings(store, 'inst', { sourceId: 'remote-1', targets: { 'remote-1': { remotePath: 'edm/mail' } } })
     expect(await resolveLastUploadTarget(library, 'inst', store)).toEqual({
-      source: byId('remote-1'), target: { remotePath: 'edm/mail' },
+      source: byId('remote-1'), target: { remotePath: '/edm/mail' },
+    })
+    // cloud 存量同样归一
+    saveSettings(store, 'cloud-old', { sourceId: 'cloud-1', targets: { 'cloud-1': { prefix: 'a/b' } } })
+    expect(await resolveLastUploadTarget(library, 'cloud-old', store)).toEqual({
+      source: byId('cloud-1'), target: { prefix: '/a/b' },
+    })
+    // local 保持 FS 语义不被改写
+    saveSettings(store, 'local-old', { sourceId: 'local-1', targets: { 'local-1': { localDir: 'D:\\a\\b' } } })
+    expect(await resolveLastUploadTarget(library, 'local-old', store)).toEqual({
+      source: byId('local-1'), target: { localDir: 'D:\\a\\b' },
     })
     // 保存的源已被删除 → 回落默认源
     saveSettings(store, 'gone', { sourceId: 'deleted', targets: {} })
@@ -108,34 +120,40 @@ describe('picker-settings', () => {
   })
 })
 
-describe('normalizeDirInput', () => {
-  it('首尾斜杠/重复斜杠/反斜杠统一为规范路径', () => {
-    expect(normalizeDirInput('/a/b/c')).toBe('a/b/c')
-    expect(normalizeDirInput('a/b/c/')).toBe('a/b/c')
-    expect(normalizeDirInput('//a//b//c//')).toBe('a/b/c')
-    expect(normalizeDirInput('a\\b\\c')).toBe('a/b/c')
+describe('normalizeDirInput（plans/15 §1.5：cloud/remote 收口 /a/b/c、local 保 FS）', () => {
+  it('cloud/remote：首尾斜杠/重复斜杠/反斜杠统一为带前导 / 的规范路径', () => {
+    expect(normalizeDirInput('/a/b/c', 'cloud')).toBe('/a/b/c')
+    expect(normalizeDirInput('a/b/c/', 'cloud')).toBe('/a/b/c')
+    expect(normalizeDirInput('//a//b//c//', 'remote')).toBe('/a/b/c')
+    expect(normalizeDirInput('a\\b\\c', 'cloud')).toBe('/a/b/c')
   })
   it('三种写法归一后完全一致（作用域不再因写法不同而分裂）', () => {
-    expect(normalizeDirInput('/a/b/c')).toBe(normalizeDirInput('a/b/c'))
-    expect(normalizeDirInput('a/b/c')).toBe(normalizeDirInput('a/b/c/'))
+    expect(normalizeDirInput('/a/b/c', 'cloud')).toBe(normalizeDirInput('a/b/c', 'cloud'))
+    expect(normalizeDirInput('a/b/c', 'cloud')).toBe(normalizeDirInput('a/b/c/', 'cloud'))
   })
-  it('空串与全斜杠归一为空', () => {
-    expect(normalizeDirInput('')).toBe('')
-    expect(normalizeDirInput('/')).toBe('')
+  it('cloud/remote 空串与全斜杠归一为根 /；local 只 trim 保持 FS 语义', () => {
+    expect(normalizeDirInput('', 'cloud')).toBe('/')
+    expect(normalizeDirInput('/', 'remote')).toBe('/')
+    expect(normalizeDirInput('  D:\\a\\b  ', 'local')).toBe('D:\\a\\b')
+    expect(normalizeDirInput('/a/b', 'local')).toBe('/a/b') // local 根不能改 '/'（会绕过 defaultDir）
+  })
+  it('rootDirValue / isRootDir 判根口径：cloud/remote 根 /，local 根空串', () => {
+    expect(rootDirValue('cloud')).toBe('/')
+    expect(rootDirValue('remote')).toBe('/')
+    expect(rootDirValue('local')).toBe('')
+    expect(isRootDir('/', 'cloud')).toBe(true)
+    expect(isRootDir('/a', 'cloud')).toBe(false)
+    expect(isRootDir('', 'local')).toBe(true)
   })
 })
 
-describe('displayDirPath', () => {
-  it('云/远程桶根相对路径补前导 /，与级联回显一致', () => {
-    expect(displayDirPath('bt_backup', 'cloud')).toBe('/bt_backup')
-    expect(displayDirPath('a/b/c', 'cloud')).toBe('/a/b/c')
-    expect(displayDirPath('home/user', 'remote')).toBe('/home/user')
-  })
-  it('已带 / 的值不重复补', () => {
+describe('displayDirPath（内部值已是规范格式，显示层恒等）', () => {
+  it('cloud/remote 的 /a/b/c 原样显示，与级联回显一致、无双斜杠', () => {
     expect(displayDirPath('/bt_backup', 'cloud')).toBe('/bt_backup')
-    expect(displayDirPath('/a/b', 'remote')).toBe('/a/b')
+    expect(displayDirPath('/a/b/c', 'cloud')).toBe('/a/b/c')
+    expect(displayDirPath('/home/user', 'remote')).toBe('/home/user')
   })
-  it('本地路径与空值原样返回', () => {
+  it('local 路径与空值原样返回', () => {
     expect(displayDirPath('D:\\a\\b', 'local')).toBe('D:\\a\\b')
     expect(displayDirPath('', 'cloud')).toBe('')
     expect(displayDirPath('', 'local')).toBe('')
@@ -156,10 +174,11 @@ describe('validateDirInput', () => {
     expect(validateDirInput('./a', 'remote').level).toBe('error')
     expect(validateDirInput('a/./b', 'cloud').level).toBe('error')
   })
-  it('反斜杠与首尾/重复斜杠给归一化提示（warn 不阻断）', () => {
+  it('反斜杠与尾/重复斜杠给归一化提示（warn 不阻断）；前导 / 已是规范格式不再提示', () => {
     expect(validateDirInput('a\\b', 'cloud').level).toBe('warn')
     expect(validateDirInput('/a/b/', 'cloud').level).toBe('warn')
     expect(validateDirInput('a//b', 'cloud').level).toBe('warn')
+    expect(validateDirInput('/a/b', 'cloud').level).toBe('ok')
   })
   it('URL 敏感字符 ? # 给提示', () => {
     expect(validateDirInput('a?b', 'cloud').level).toBe('warn')

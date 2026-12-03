@@ -34,30 +34,38 @@ export function settingsKey(stateKey: string): string {
 const LEGACY_SETTINGS_KEY = (stateKey: string): string => `sshk:rich-text:image-library:${stateKey || 'default'}`
 
 /**
- * 手输目录归一化：统一正斜杠、去首尾斜杠、压掉重复段。
- * - 对象存储前缀 / 远程路径：`/a/b/c`、`a/b/c/`、`a//b/c` → 统一 `a/b/c`，避免同一目录被当成不同作用域；
- * - 本地目录是文件系统路径，语义不同（绝对路径 /../、盘符），**不在此归一化**，由调用方原样保留。
- * 例：'/a/b/c' → 'a/b/c'；'a/b/c/' → 'a/b/c'；'//a//b//' → 'a/b'。
+ * 手输目录归一化（plans/15 §1.5 路径统一）：
+ * - cloud / remote：收口 `/a/b/c`（恒带前导 `/`、根 `/`），统一正斜杠、压掉重复段与首尾斜杠；
+ *   内部存储值与级联回显一致，避免同一目录被当成不同作用域；
+ * - local：文件系统路径语义不同（绝对路径 /../、盘符），只 trim，根为 `''`——
+ *   绝不能把 local 根改成 `/`，否则 `path.resolve('/')` 绕过 defaultDir、localres 白名单也失配。
+ * 例：cloud/remote 的 '/a/b/c'、'a/b/c/'、'//a//b//' → '/a/b/c'，'' → '/'；local 原样 trim。
  */
-export function normalizeDirInput(raw: string): string {
-  return String(raw ?? '')
-    .replace(/\\/g, '/')
-    .split('/')
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .join('/')
+export function normalizeDirInput(raw: string, type: 'local' | 'remote' | 'cloud' = 'cloud'): string {
+  const v = String(raw ?? '')
+  if (type === 'local') return v.trim()
+  const segments = v.replace(/\\/g, '/').split('/').map((s) => s.trim()).filter(Boolean)
+  return segments.length ? `/${segments.join('/')}` : '/'
+}
+
+/** 级联根节点的 value：cloud/remote 为 `/`；local 保持 `''`（FS 语义，见 normalizeDirInput） */
+export function rootDirValue(type: 'local' | 'remote' | 'cloud'): string {
+  return type === 'local' ? '' : '/'
+}
+
+/** 是否只选了根：local 为 `''` / 空白；cloud/remote 为 `/`（或空串，兼容历史值） */
+export function isRootDir(raw: string, type: 'local' | 'remote' | 'cloud'): boolean {
+  const v = String(raw ?? '')
+  return type === 'local' ? !v.trim() : !v.trim() || normalizeDirInput(v, type) === '/'
 }
 
 /**
- * 目录显示值：云/远程的桶根相对路径（如 bt_backup）补前导 /，与级联回显口径（/bt_backup）一致。
- * 级联框靠「根 label='' + separator='/'」拼出 /，并列的手输框直接绑内部值则显示 bt_backup，
- * 两个控件显示不一致（2026-11-20 用户反馈），故手输框非编辑态走本函数补显。
- * 仅用于展示，不改内部存储值（上传 prefix / scope / 校验仍用桶根相对路径）。
- * 本地路径与已带 / 的值原样返回。
+ * 目录显示值：cloud/remote 内部值已是 `/a/b/c` 规范格式，显示层恒等（不再补前导 `/`，避免双斜杠）；
+ * local 继续原样显示 FS 路径。
  */
 export function displayDirPath(raw: string, type: 'local' | 'remote' | 'cloud'): string {
-  const v = String(raw ?? '')
-  return type !== 'local' && v && !v.startsWith('/') ? `/${v}` : v
+  void type // 参数保留：调用方按来源传参，cloud/remote 恒等口径不再分支
+  return String(raw ?? '')
 }
 
 function parseSettings(raw: string | null): FilePickerSettings | null {
@@ -117,7 +125,13 @@ export async function resolveLastUploadTarget(
   const id = defaultSourceId(sources, saved?.sourceId)
   const source = sources.find((s) => s.id === id)
   if (!source) return null
-  return { source, target: saved?.targets[id] ?? {} }
+  // 存量设置里 cloud/remote 目录可能是无前导的 `a/b`（plans/15 §1.5 前统一口径），
+  // 在此入口补一次归一化（local 保持 FS 语义原样），不散落渗透进业务逻辑。
+  const raw = saved?.targets[id] ?? {}
+  const target: FilePickerTarget = { ...raw }
+  if (source.type === 'cloud' && raw.prefix) target.prefix = normalizeDirInput(raw.prefix, 'cloud')
+  else if (source.type === 'remote' && raw.remotePath) target.remotePath = normalizeDirInput(raw.remotePath, 'remote')
+  return { source, target }
 }
 
 export type DirValidationLevel = 'ok' | 'warn' | 'error'
@@ -160,8 +174,9 @@ export function validateDirInput(raw: string, type: 'local' | 'remote' | 'cloud'
   if (/[?#]/.test(value)) {
     return { level: 'warn', message: '包含 ? 或 # 可能影响文件访问链接，建议避免使用' }
   }
-  if (value.startsWith('/') || value.endsWith('/') || /\/{2,}/.test(value) || /\s/.test(value)) {
-    return { level: 'warn', message: '首尾/重复斜杠与空格会在确认时自动清理' }
+  // 前导斜杠已是 cloud/remote 的规范格式（plans/15 §1.5），不再提示；只提示尾斜杠/重复斜杠/空格。
+  if (value.endsWith('/') || /\/{2,}/.test(value) || /\s/.test(value)) {
+    return { level: 'warn', message: '尾斜杠/重复斜杠与空格会在确认时自动清理' }
   }
   return { level: 'ok', message: '' }
 }
