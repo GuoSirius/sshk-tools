@@ -1,10 +1,11 @@
 import { fsApi, osApi, uploadApi } from './fsHost'
-import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, inject, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { type FsChannelInfo, type FsEntry } from '@sshk/shared'
 import { normalizeUploadConfig } from '@sshk/upload-core/types'
 import { buildDirectUrl } from '@sshk/share-core/ui'
 import { friendlyError } from './useFsListing'
+import { isInPageDragTypes } from './dragGuard'
 
 /**
  * 传输域（P4-4 自 FileExplorerPage 拆出）：上传（选盘/EDM 产物/拖拽 + 重名预检入队）、
@@ -208,6 +209,11 @@ export function useFsTransfer(deps: FsTransferDeps) {
     const types = e.dataTransfer?.types
     return Boolean(types && Array.from(types).includes('Files'))
   }
+  /** 应用内元素拖拽（SortableJS 控件排序等）：静默放行，交给目标组件自己的 drop 处理 */
+  function isInPageDrag(e: DragEvent): boolean {
+    const types = e.dataTransfer?.types
+    return isInPageDragTypes(types ? Array.from(types) : null)
+  }
   function onWindowDragEnter(e: DragEvent): void {
     // 任何拖入都 preventDefault（保证 drop 会触发）；只有文件拖拽才显示上传遮罩
     e.preventDefault()
@@ -230,6 +236,8 @@ export function useFsTransfer(deps: FsTransferDeps) {
     if (dragDepth === 0) dragOver.value = false
   }
   async function onWindowDrop(e: DragEvent): Promise<void> {
+    // 网页元素拖拽（设计器排序等）不是上传意图：不拦不提示，让 SortableJS 正常处理
+    if (isInPageDrag(e)) return
     e.preventDefault()
     if (inTransferPanel(e)) return
     dragDepth = 0
@@ -405,26 +413,42 @@ export function useFsTransfer(deps: FsTransferDeps) {
   }
   // 传输完成自动刷新订阅退订（任务数据本体已归全局面板单例 useTransferPanel，本页只关心完成后的列表刷新）
   let offTransferEvent: (() => void) | null = null
+  // 拖拽上传 window 级 capture 监听：App.vue 的 KeepAlive 缓存页面时只触发 deactivated，
+  // 不触发 beforeUnmount —— 必须在失活时摘掉，否则切到表单设计器等页面后仍拦截应用内排序拖拽。
+  let dropListenersBound = false
+  function bindDropListeners(): void {
+    if (dropListenersBound) return
+    dropListenersBound = true
+    window.addEventListener('dragenter', onWindowDragEnter, { capture: true })
+    window.addEventListener('dragover', onWindowDragOver, { capture: true })
+    window.addEventListener('dragleave', onWindowDragLeave, { capture: true })
+    window.addEventListener('drop', onWindowDrop, { capture: true })
+  }
+  function unbindDropListeners(): void {
+    if (!dropListenersBound) return
+    dropListenersBound = false
+    dragDepth = 0
+    dragOver.value = false
+    window.removeEventListener('dragenter', onWindowDragEnter, { capture: true } as EventListenerOptions)
+    window.removeEventListener('dragover', onWindowDragOver, { capture: true } as EventListenerOptions)
+    window.removeEventListener('dragleave', onWindowDragLeave, { capture: true } as EventListenerOptions)
+    window.removeEventListener('drop', onWindowDrop, { capture: true } as EventListenerOptions)
+  }
   onMounted(() => {
     offTransferEvent = fsApi.onTransferEvent((task) => {
       if (task.status === 'success' && (task.kind === 'upload' || task.kind === 'delete' || task.kind === 'copy' || task.kind === 'cross')) scheduleRefresh()
     })
     // 管理员模式提示：Windows UIPI 会拦截「低权限资源管理器 → 高权限应用」的拖放（系统级，代码无法绕过）
     void osApi.isElevated().then((v) => { elevated.value = v })
-    // 拖拽上传：window 级监听（见 onWindowDrop 注释）；capture 相位保证先于任何子元素拿到事件
-    window.addEventListener('dragenter', onWindowDragEnter, { capture: true })
-    window.addEventListener('dragover', onWindowDragOver, { capture: true })
-    window.addEventListener('dragleave', onWindowDragLeave, { capture: true })
-    window.addEventListener('drop', onWindowDrop, { capture: true })
+    bindDropListeners()
   })
+  onActivated(() => { bindDropListeners() })
+  onDeactivated(() => { unbindDropListeners() })
   onBeforeUnmount(() => {
     offTransferEvent?.()
     offTransferEvent = null
     if (refreshTimer !== undefined) window.clearTimeout(refreshTimer)
-    window.removeEventListener('dragenter', onWindowDragEnter, { capture: true } as EventListenerOptions)
-    window.removeEventListener('dragover', onWindowDragOver, { capture: true } as EventListenerOptions)
-    window.removeEventListener('dragleave', onWindowDragLeave, { capture: true } as EventListenerOptions)
-    window.removeEventListener('drop', onWindowDrop, { capture: true } as EventListenerOptions)
+    unbindDropListeners()
   })
 
   return {
