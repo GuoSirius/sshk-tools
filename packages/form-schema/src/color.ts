@@ -173,8 +173,9 @@ export function isValidCssColor(input: unknown): boolean {
 }
 
 /** 常用色快捷色板（#46）：点击后按当前字段格式写入；透明用 CSS 关键字，全部通过合法性校验。
- * 23 色来自通用 8 + EDM 品牌 8 + 备选 7（后者由 assets/edm 全量用色统计、按 ΔE<5 去相近色后挑出），
- * 按色系规整为 5 组，组内由浅到深；`group` 供 UI 分组标题使用。 */
+ * 26 色来自通用 8 + EDM 品牌 8 + 备选 7 + 补齐 3（后者均由 assets/edm 全量用色统计、
+ * 按 ΔE<5 去相近色的 43 色族中挑选，补齐后每色系 ≥5 色）；按色系规整为 5 组，
+ * 组内由浅到深；`group` 供 UI 分组标题使用。 */
 export interface QuickColor {
   label: string
   value: string
@@ -207,11 +208,14 @@ export const QUICK_COLORS: readonly QuickColor[] = [
   { label: '翠绿', value: '#00BF54', group: '青绿色系' },
   // 橙黄色系（浅 → 深）
   { label: '金黄', value: '#FAC228', group: '橙黄色系' },
+  { label: '琥珀黄', value: '#FFB100', group: '橙黄色系' },
   { label: '警告橙', value: '#E6A23C', group: '橙黄色系' },
   { label: '活力橙', value: '#F7750B', group: '橙黄色系' },
   { label: 'Procell 橙', value: '#FD8B37', group: '橙黄色系' },
   // 红色系（浅 → 深）
   { label: '危险红', value: '#F56C6C', group: '红色系' },
+  { label: '朱红', value: '#ED4B26', group: '红色系' },
+  { label: '暗红', value: '#CF1322', group: '红色系' },
   { label: '正红', value: '#FF0207', group: '红色系' },
   { label: '深红', value: '#B10202', group: '红色系' },
 ]

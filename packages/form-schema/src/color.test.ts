@@ -72,7 +72,7 @@ describe('formatCssColor（输出格式与透明度不丢信息）', () => {
 describe('QUICK_COLORS 常用色快捷色板（#46）', () => {
   it('含透明色且每个色值都合法、不重复，可直接被校验层接受', () => {
     expect(QUICK_COLORS[0]).toEqual({ label: '透明', value: 'transparent', group: '中性色' })
-    expect(QUICK_COLORS).toHaveLength(23)
+    expect(QUICK_COLORS).toHaveLength(26)
     expect(new Set(QUICK_COLORS.map((qc) => qc.value)).size).toBe(QUICK_COLORS.length)
     for (const qc of QUICK_COLORS) expect(isValidCssColor(qc.value)).toBe(true)
   })
@@ -80,7 +80,7 @@ describe('QUICK_COLORS 常用色快捷色板（#46）', () => {
   it('按 QUICK_COLOR_GROUPS 规整为 5 组，组内连续不穿插', () => {
     expect(QUICK_COLOR_GROUPS).toEqual(['中性色', '蓝色系', '青绿色系', '橙黄色系', '红色系'])
     expect(QUICK_COLORS.map((qc) => qc.group)).toEqual(QUICK_COLOR_GROUPS.flatMap((g) => QUICK_COLORS.filter((qc) => qc.group === g).map(() => g)))
-    for (const g of QUICK_COLOR_GROUPS) expect(QUICK_COLORS.some((qc) => qc.group === g)).toBe(true)
+    for (const g of QUICK_COLOR_GROUPS) expect(QUICK_COLORS.filter((qc) => qc.group === g).length).toBeGreaterThanOrEqual(5)
   })
 
   it('点选色块按当前格式输出，透明色保持 transparent', () => {
