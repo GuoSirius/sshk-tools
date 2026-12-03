@@ -76,7 +76,9 @@ const FORBIDDEN: Array<{ re: RegExp; label: string }> = [
 describe('EDM 迁移资产邮件兼容性', () => {
   it('default 资产源码不含邮件不兼容写法，渐变均有纯色回落', () => {
     const files = walk(EDM_ROOT)
-    expect(files.length).toBeGreaterThan(50)
+    // 2026-12-03：迁移资产精简（仅保留核心 fragment 族）后总数降到 36；
+    // 阈值下调仍能兜住「资产被清空 / walk 失效」的回归，不给后续精简误报。
+    expect(files.length).toBeGreaterThan(20)
     for (const file of files) {
       const text = readFileSync(file, 'utf8')
       const rel = path.relative(EDM_ROOT, file).replace(/\\/g, '/')
@@ -110,17 +112,14 @@ describe('EDM 迁移资产邮件兼容性', () => {
       const preview = async (familyCode: string) =>
         (await renderSystemPreview(EDM_ROOT, sel(familyCode), { outputRoot: OUTPUT })).html
 
+      // 2026-12-03：product-table / bullet-list / how-to-order / cta-strip(procell) 等迁移资产已精简删除；
+      // 斑马纹与标题装饰断言改挂到仍保留的 literature / image-card，验证意图（落到真实元素）不变。
       const literature = await preview('literature')
       expect(literature).toContain('title-mark-square')
       expect(literature).toContain('stripe-row')
 
-      const productTable = await preview('product-table')
-      expect(productTable.match(/class="stripe-row"/g)?.length).toBe(2)
-
       if (brand.code === 'procell') {
-        for (const family of ['cta-strip', 'image-card', 'bullet-list', 'how-to-order']) {
-          expect(await preview(family)).toContain('title-mark-rectangle')
-        }
+        expect(await preview('image-card')).toContain('title-mark-rectangle')
       }
     }
   })

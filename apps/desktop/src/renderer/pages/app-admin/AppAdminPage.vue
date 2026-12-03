@@ -94,13 +94,17 @@ const MENU_ICONS = {
 /** devOnly 为本壳局部字段：dev 恒显；打包版由 app.developerMode 控制（不进 shared 菜单契约） */
 type AdminMenu = Omit<ToolMenu, 'children'> & { devOnly?: boolean; children?: AdminMenu[] }
 
+const NEED_HIDDEN = false && !SSHK_DEV
+
 const APP_MENUS: AdminMenu[] = [
   {
     id: 'files',
     label: '文件管理',
     icon: MENU_ICONS.filesGroup,
+    devOnly: true,
+    hidden: NEED_HIDDEN,
     children: [
-      { id: 'files', label: '文件系统', icon: MENU_ICONS.files, devOnly: true },
+      { id: 'files', label: '文件系统', icon: MENU_ICONS.files },
       { id: 'contents', label: '内容管理', icon: MENU_ICONS.contents },
       { id: 'profiles', label: '通道配置', icon: MENU_ICONS.profiles },
       { id: 'fileconfig', label: '工具设置', icon: MENU_ICONS.config },
@@ -122,6 +126,7 @@ const APP_MENUS: AdminMenu[] = [
     label: '分享管理',
     icon: MENU_ICONS.shareGroup,
     devOnly: true,
+    hidden: NEED_HIDDEN,
     children: [
       { id: 'routes', label: '路由管理', icon: MENU_ICONS.routes },
       { id: 'logs', label: '访问日志', icon: MENU_ICONS.logs },
@@ -142,6 +147,7 @@ const APP_MENUS: AdminMenu[] = [
     label: '表单设计',
     icon: MENU_ICONS.formsGroup,
     devOnly: true,
+    hidden: NEED_HIDDEN,
     children: [
       { id: 'forms', label: '表单管理', icon: MENU_ICONS.forms },
       { id: 'controls', label: '控件管理', icon: MENU_ICONS.controls },
