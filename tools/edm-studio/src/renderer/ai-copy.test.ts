@@ -89,6 +89,10 @@ describe('coerceSample（按 schema 转型收紧）', () => {
     // 非法值回落：日期/颜色不合规回退、数字非数回退 0、开关非 true 回退 false
     const bad = coerceSample(f, { date: '01/02/2026', color: 'red', qty: 'abc', on: 'yes' })
     expect(bad).toEqual({ link: '', qty: 0, date: '', color: '#409EFF', on: false })
+    // #45：rgba/hsl 同属合法 CSS 颜色，不再被旧 HEX-only 正则误判回退
+    const css = coerceSample(f, { color: 'rgba(64, 158, 255, 0.5)' })
+    expect(css.color).toBe('rgba(64, 158, 255, 0.5)')
+    expect(coerceSample(f, { color: 'hsl(210,100%,63%)' }).color).toBe('hsl(210,100%,63%)')
   })
 
   it('新容器类型：repeater 按 itemFields 递归、table 按 columns 平铺', () => {

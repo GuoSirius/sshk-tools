@@ -60,6 +60,10 @@ function patchDefault(v: unknown): void {
   const cleaned = coerceDefault(cf.value.type, v, cf.value.options)
   patch({ default: cleaned })
 }
+/** #45：颜色默认值保留原文交给 validateSchema 红字 + 保存层拦截，不能被 coerceDefault 静默吞掉 */
+function patchColorDefault(v: string): void {
+  patch({ default: v || undefined })
+}
 /** 多图默认值的逗号串 ⇄ string[]（trim + 去空项） */
 function listDefaultText(): string {
   return (defaultModel() as string[]).join(', ')
@@ -208,8 +212,9 @@ const type = (): FieldType => cf.value.type
           placeholder="多个图片 URL 用逗号分隔，留空=无默认值" @update:model-value="(v: string) => patchListDefault(v)" />
         <!-- 文本/URL/日期/颜色/单图 -->
         <el-input v-else clearable :model-value="String(defaultModel() ?? '')" :disabled="readonly"
-          :placeholder="type() === 'date' ? '如 2026-01-01' : type() === 'color' ? '如 #0066cc' : '留空=无默认值'"
-          @update:model-value="(v: string) => patchDefault(v)" />
+          :placeholder="type() === 'date' ? '如 2026-01-01' : type() === 'color' ? '如 #409EFF / rgba(64,158,255,.5) / hsl(210,100%,63%)' : '留空=无默认值'"
+          @update:model-value="(v: string) => type() === 'color' ? patchColorDefault(v) : patchDefault(v)" />
+        <div v-if="errAt('default')" class="field-err">{{ errAt('default') }}</div>
       </el-form-item>
 
       <template v-if="['input', 'textarea', 'richtext'].includes(type())">

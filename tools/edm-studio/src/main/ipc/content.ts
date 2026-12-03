@@ -2,6 +2,7 @@ import path from 'node:path'
 import { promises as fs } from 'node:fs'
 import * as yaml from 'js-yaml'
 import { AppError } from '@sshk/shared'
+import { normalizeFields, validateModel } from '@sshk/form-schema'
 import { loadEdmModel } from '../edm-manifest.js'
 import { validateMetaIdentity } from '../../core/meta-contract.js'
 import { renderSystemPreview, renderSystemCompose, type SystemSelector } from '../../core/system-css.js'
@@ -90,10 +91,30 @@ export function registerContentActions(ctx: EdmIpcContext, handlers: Map<string,
       const errors = validateMetaIdentity(parsed)
       if (errors.length) throw new AppError(`元数据校验未通过：${errors.join('、')}`, 'validation')
     } else if (isSampleFile(file) && content.trim()) {
+      let sample: unknown
       try {
-        yaml.load(content)
+        sample = yaml.load(content)
       } catch (err) {
         throw new AppError(`示例数据不是合法 YAML：${(err as Error).message}`, 'validation')
+      }
+      // #45 后端第二层：同目录 meta.yaml 声明了 fields 时按 schema 全量校验示例数据
+      // （前端表单校验只拦正常路径；IPC 直调或 raw 模式写非法色值同样挡住，不刷 unknown 堆栈）
+      const root = ctx.resolveContentRoot(source)
+      let metaText: string | null = null
+      try {
+        metaText = await fs.readFile(ctx.confine(root, path.join(path.dirname(file), 'meta.yaml')), 'utf8')
+      } catch {
+        /* 无 meta.yaml / 路径越界：不做字段级校验（YAML 合法性已由上层保证） */
+      }
+      if (metaText) {
+        let meta: unknown = null
+        try { meta = yaml.load(metaText) } catch { /* 坏 meta 不阻塞 sample 写入 */ }
+        const fields = normalizeFields((meta as Record<string, unknown> | null)?.fields)
+        if (fields.length) {
+          const errors = validateModel(fields, (sample ?? {}) as Record<string, unknown>)
+          const first = Object.entries(errors)[0]
+          if (first) throw new AppError(`示例数据校验未通过：${first[1]}`, 'validation')
+        }
       }
     }
     if (source === 'system' && !ctx.systemEditable()) {

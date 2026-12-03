@@ -3,6 +3,7 @@
  * 与数据模型校验（保存前逐字段标红）。纯函数，无 DOM 依赖。
  */
 import { CONTAINER_TYPES, type FieldDef, type FieldType } from './schema'
+import { isValidCssColor } from './color'
 
 /** 合法 key：字母/下划线开头，仅字母数字下划线（防止空格/中文/正则元字符污染 njk 变量） */
 export const KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
@@ -22,6 +23,10 @@ export function validateSchema(fields: FieldDef[]): Record<string, string> {
     else if (keys.has(k)) errors[`${i}.key`] = 'key 重复'
     else keys.add(k)
     if (!String(f.label ?? '').trim()) errors[`${i}.label`] = '标签不能为空'
+    // 颜色默认值也走同一套 CSS 颜色解析（#45）：非法值设计器红字 + 保存层拦截，不发 IPC
+    if (f.type === 'color' && f.default !== undefined && f.default !== '' && !isValidCssColor(f.default)) {
+      errors[`${i}.default`] = '默认颜色格式不正确（支持 HEX / rgb() / hsl()）'
+    }
     if (f.minLength != null && f.maxLength != null && f.minLength > f.maxLength) {
       errors[`${i}.maxLength`] = '最大长度不能小于最小长度'
     }
@@ -95,6 +100,11 @@ export function validateModel(fields: FieldDef[], model: Record<string, unknown>
         if (msgs.length) errors[f.key] = `${f.label}${msgs.join('、')}`
         break
       }
+      case 'color': {
+        // #45：值仍是单个 CSS 颜色字符串；HEX(3/4/6/8) / RGB(A) / HSL(A) / transparent 均合法
+        if (!isValidCssColor(v)) errors[f.key] = `${f.label}颜色格式不正确（支持 HEX / rgb() / hsl()）`
+        break
+      }
       case 'number': {
         const n = Number(v)
         if (!Number.isFinite(n)) errors[f.key] = `${f.label}必须是数字`
@@ -146,7 +156,7 @@ export function validateModel(fields: FieldDef[], model: Record<string, unknown>
         break
       }
       default:
-        break // radio / select / image / date / color / switch：required 已覆盖
+        break // radio / select / image / date / switch：required 已覆盖（color 走上面格式校验）
     }
   }
   return errors

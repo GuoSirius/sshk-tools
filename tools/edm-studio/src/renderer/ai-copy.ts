@@ -1,4 +1,4 @@
-import type { ChatMessage } from '@sshk/form-schema'
+import { isValidCssColor, type ChatMessage } from '@sshk/form-schema'
 import type { FieldDef } from './sample-schema'
 
 /**
@@ -32,7 +32,7 @@ export function buildSamplePrompt(fields: FieldDef[], context?: string): string 
   return [
     '你是 EDM 邮件示例数据生成器。根据字段 schema 生成一版真实可信的中文示例数据。',
     '只输出一个 JSON 对象，不要 markdown 围栏，不要任何解释文字。',
-    '要求：文案贴合 label 语义、专业克制；radio / select 只能取 allowedValues 中的值；checkbox / select-multi 输出字符串数组；url 输出 http 或 https 开头的链接，number 输出数字，date 输出 YYYY-MM-DD，color 输出 #RRGGBB，switch 输出 true/false。',
+    '要求：文案贴合 label 语义、专业克制；radio / select 只能取 allowedValues 中的值；checkbox / select-multi 输出字符串数组；url 输出 http 或 https 开头的链接，number 输出数字，date 输出 YYYY-MM-DD，color 输出合法 CSS 颜色字符串（#RRGGBB 或 rgb() / hsl()，需要透明时用 rgba()），switch 输出 true/false。',
     'image / image-list 输出 http 开头的占位图片 URL；list / repeater 输出 2-3 行对象数组（行结构遵循 itemFields，repeater 每行是一个产品/图文组合卡）；table 输出 2-3 行对象数组，每行按 columns 的 key 平铺单元格值。',
     context ? `主题背景：${context}` : '',
     `字段 schema：${JSON.stringify(spec)}`,
@@ -74,8 +74,9 @@ export function coerceSample(fields: FieldDef[], data: Record<string, unknown>):
         break
       }
       case 'color': {
+        // #45：与 validateModel 同一套颜色解析，AI 返回的 rgba()/hsl() 不再被误判为非法
         const s = raw == null ? '' : String(raw)
-        out[f.key] = /^#[\da-fA-F]{6}$/.test(s) ? s : '#409EFF'
+        out[f.key] = isValidCssColor(s) ? s : '#409EFF'
         break
       }
       case 'switch':

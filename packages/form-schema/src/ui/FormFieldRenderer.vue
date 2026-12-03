@@ -2,6 +2,7 @@
 import { computed, ref, type Component } from 'vue'
 import { ArrowDown, ArrowRight } from '@element-plus/icons-vue'
 import { CONTAINER_TYPES, validateModel, type FieldDef } from '../index'
+import { formatCssColor, inferColorFormat, parseCssColor, type ColorFormat } from '../color'
 import { RichTextEditor, type RichTextImageLibrary } from '@sshk/rich-text'
 import { FormHint } from '@sshk/ui-kit'
 
@@ -124,9 +125,34 @@ function rowErr(f: FieldDef): string | undefined {
 function strErr(key: string): string | undefined {
   return errors.value[key]
 }
-/** 颜色字段：仅合法 HEX（3/6 位）回显给取色器，空值/非法值保持白色色块 */
-function validColorHex(v: string): boolean {
-  return /^#(?:[\da-fA-F]{3}|[\da-fA-F]{6})$/.test(v)
+/** 颜色控件（#45）：值仍是单个 CSS 颜色字符串；格式下拉 + alpha 只是同一值的两种视图 */
+const colorFormats = ref<Record<string, ColorFormat>>({})
+function colorFormat(f: FieldDef): ColorFormat {
+  return colorFormats.value[f.key] ?? inferColorFormat(strVal(f.key)) ?? 'hex'
+}
+function setColorFormat(f: FieldDef, fmt: ColorFormat): void {
+  colorFormats.value = { ...colorFormats.value, [f.key]: fmt }
+  const c = parseCssColor(strVal(f.key))
+  if (c) set(f.key, formatCssColor(c, fmt)) // 已有合法值时即时转写输出格式
+}
+/** 取色器固定收 8 位 HEX（含 alpha），输出时再按当前格式回写 */
+function colorPickerValue(f: FieldDef): string | undefined {
+  const c = parseCssColor(strVal(f.key))
+  return c ? formatCssColor(c, 'hex') : undefined
+}
+function onColorPick(f: FieldDef, v: string | null): void {
+  if (!v) { set(f.key, ''); return }
+  const c = parseCssColor(v)
+  if (c) set(f.key, formatCssColor(c, colorFormat(f)))
+}
+function colorOpacity(f: FieldDef): number {
+  const c = parseCssColor(strVal(f.key))
+  return c ? Math.round(c.a * 100) : 100
+}
+function setColorOpacity(f: FieldDef, v: number | undefined): void {
+  // 空值/非法值拖透明度：以黑色为基色起手，格式校验由 validateModel 的红字提示负责
+  const c = parseCssColor(strVal(f.key)) ?? { r: 0, g: 0, b: 0, a: 1 }
+  set(f.key, formatCssColor({ ...c, a: Math.min(100, Math.max(0, v ?? 100)) / 100 }, colorFormat(f)))
 }
 
 function updateRow(key: string, index: number, row: Record<string, unknown>): void {
@@ -210,19 +236,32 @@ function onPolish(f: FieldDef): void {
             style="width: 100%"
             @update:model-value="(v: unknown) => set(f.key, v)"
           />
-          <!-- 颜色：色块点选 + HEX 输入（空值白色，仅合法 hex 交给取色器回显，面板输出统一 hex） -->
+          <!-- 颜色（#45）：取色器（含 alpha）+ 自由输入 + 格式下拉 + 透明度；值统一是 CSS 颜色字符串 -->
           <div v-else-if="f.type === 'color'" class="color-control">
             <el-color-picker
-              :model-value="validColorHex(strVal(f.key)) ? strVal(f.key) : undefined"
+              :model-value="colorPickerValue(f)"
               color-format="hex"
+              show-alpha
               :disabled="readonly"
-              @update:model-value="(v: string | null) => set(f.key, v ?? '')"
+              @update:model-value="(v: string | null) => onColorPick(f, v)"
             />
-            <el-input clearable
+            <el-input clearable class="color-text"
               :model-value="strVal(f.key)"
-              placeholder="#RRGGBB"
+              placeholder="#RRGGBB / rgb(...) / hsl(...)"
               :disabled="readonly"
               @update:model-value="(v: string) => set(f.key, v)"
+            />
+            <el-select class="color-format" :model-value="colorFormat(f)" :disabled="readonly"
+              @update:model-value="(v: ColorFormat) => setColorFormat(f, v)">
+              <el-option value="hex" label="HEX" />
+              <el-option value="rgb" label="RGB" />
+              <el-option value="hsl" label="HSL" />
+            </el-select>
+            <el-input-number class="color-alpha" :model-value="colorOpacity(f)"
+              :min="0" :max="100" :step="5" controls-position="right" :disabled="readonly"
+              :formatter="(v: number | undefined) => `${v ?? 0}%`"
+              :parser="(v: string) => Number(v.replace('%', '')) || 0"
+              @update:model-value="(v: number | undefined) => setColorOpacity(f, v)"
             />
           </div>
           <!-- 开关 -->
@@ -428,9 +467,11 @@ function onPolish(f: FieldDef): void {
 .req { color: var(--el-color-danger); margin-left: 2px; }
 .field-control { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .image-row { display: flex; gap: 8px; align-items: center; }
-.color-control { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.color-control .el-input { flex: 1; min-width: 0; }
+.color-control { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .color-control .el-color-picker { flex: none; }
+.color-control .color-text { flex: 1 1 140px; min-width: 110px; }
+.color-control .color-format { flex: 0 0 76px; width: 76px; }
+.color-control .color-alpha { flex: 0 0 86px; width: 86px; }
 .list-row { border: 1px solid rgba(128, 128, 128, 0.25); border-radius: 6px; padding: 8px 10px; }
 .list-row.row-error { border-color: var(--el-color-danger); }
 .list-row-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; opacity: .7; padding-bottom: 6px; }

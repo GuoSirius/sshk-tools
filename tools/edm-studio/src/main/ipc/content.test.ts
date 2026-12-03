@@ -101,6 +101,22 @@ describe('content:writeFile 门控收窄（#189）', () => {
     await handlersOf(false).get('content:writeFile')!({ source: 'custom', file: 'my/meta.yaml', content: 'code: my\nname: 自定义' })
     expect(readFileSync(path.join(roots.custom, 'my/meta.yaml'), 'utf8')).toContain('code: my')
   })
+
+  it('#45 后端第二层：同目录 meta.fields 存在时按 schema 校验 sample，非法色值拒写、rgba 放行', async () => {
+    const dir = path.join(roots.system, 'elab/fragment/banner/v1')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(path.join(dir, 'meta.yaml'), 'code: banner\nname: 横幅\nfields:\n  - key: bg\n    label: 背景色\n    type: color\n')
+    const write = handlersOf(true).get('content:writeFile')!
+    await expect(write({ source: 'system', file: SAMPLE, content: 'bg: not-a-color' })).rejects.toThrow('示例数据校验未通过')
+    expect(existsSync(path.join(dir, 'sample.yaml'))).toBe(false)
+    await write({ source: 'system', file: SAMPLE, content: 'bg: rgba(64, 158, 255, 0.5)' })
+    expect(readFileSync(path.join(dir, 'sample.yaml'), 'utf8')).toContain('rgba(64, 158, 255, 0.5)')
+  })
+
+  it('#45 无同目录 meta.fields 时保持原行为：sample.yaml 只做 YAML 合法性校验', async () => {
+    await handlersOf(true).get('content:writeFile')!({ source: 'system', file: SAMPLE, content: 'anything: 不校验字段' })
+    expect(readFileSync(path.join(roots.system, SAMPLE), 'utf8')).toContain('anything')
+  })
 })
 
 describe('content:templateSlots（extends 模板插槽清单）', () => {

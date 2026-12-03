@@ -308,3 +308,30 @@ describe('section 分组标题（纯展示，不进数据模型）', () => {
     expect(errors['1.label']).toBe('标签不能为空')
   })
 })
+
+describe('颜色字段校验（#45：单个 CSS 颜色字符串，多格式共存）', () => {
+  const fields = [{ key: 'bg', label: '背景色', type: 'color' as const }]
+
+  it('HEX/RGB/HSL/transparent 全部合法，空值非必填时放行', () => {
+    for (const v of ['#409EFF', '#f008', 'rgb(1,2,3)', 'rgba(64, 158, 255, 0.5)', 'hsl(210,100%,63%)', 'hsla(0,100%,50%,.3)', 'transparent', '']) {
+      expect(validateModel(fields, { bg: v })).toEqual({})
+    }
+  })
+
+  it('非法色值给出明确红字文案，必填空值仍走必填提示', () => {
+    expect(validateModel(fields, { bg: 'not-a-color' })['bg']).toContain('颜色格式不正确')
+    expect(validateModel([{ ...fields[0]!, required: true }], { bg: '' })['bg']).toBe('背景色必填')
+  })
+
+  it('默认颜色值也校验，非法值在设计器红字 + 保存层被拦下', () => {
+    const ok = validateSchema([{ ...fields[0]!, default: 'rgba(64,158,255,.5)' }])
+    expect(ok).toEqual({})
+    const bad = validateSchema([{ ...fields[0]!, default: '蓝色' }])
+    expect(bad['0.default']).toContain('默认颜色格式不正确')
+  })
+
+  it('normalizeFields 保留合法的各类颜色默认值', () => {
+    const out = normalizeFields([{ ...fields[0]!, default: 'hsla(210,100%,63%,.4)' }])
+    expect(out[0]!.default).toBe('hsla(210,100%,63%,.4)')
+  })
+})
