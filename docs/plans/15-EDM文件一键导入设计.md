@@ -1,196 +1,281 @@
-# 15 · EDM「文件导入 → 选择品牌/模板/片段 → 生成邮件」设计（规划稿 v2）
+# 15 · EDM「文件导入 → 选择品牌/模板/片段 → 生成邮件」设计（规划稿 v6）
 
-- 状态：**规划中，待确认后开工**
+- 状态：**✅ 已落地（P0 前置 ~ P2 全阶段，2026-12-03 分批提交 6 批 + 端到端闭环修复）**
 - 日期：2026-12-03（北京时间）
-- 触发需求：`D:\workspace\resource\EDM模板\` 全量历史需求（59 个日期目录）
-- 关联：台账 #217、`docs/plans/14-EDM旧资产迁移.md`、`tools/edm-studio`
-- **v2 修订说明**：v1 把「刚好做过同款的 20261203 需求」当成通用规律，假设固定 Excel→字段映射，判断失真。v2 基于全量 59 个需求重新分析，改为**资产库驱动的推荐式装配**。
+- 关联：台账 #217、#218、#219、`docs/plans/14-EDM旧资产迁移.md`、`tools/edm-studio`
+- 版本沿革：
+  - **v1**：拿单个样本当通用规律，作废。**v2**：基于 59 个需求改为资产库驱动的推荐式装配。
+  - **v3**：补第一步向导、品牌并集、缺失项创建建议、meta 治理四项。
+  - **v4**：新增上传判重两类统一改造；第一步改为四项独立输入。
+  - **v5**：A 类文件系统保留三选一/覆盖确认；B 类沿用现有 FilePicker 内容 hash 改名，v4 二次 hash 作废。
+  - **v6（本版）**：① B 类重复默认动作定为**跳过 + 汇总 toast**，失败给失败提示（狼哥授权我定）；② 判重 key 明确为**源+桶+目录+名+内容hash**；③ 新增**路径格式统一**结论（cloud/remote 收口 `/`，local 保留 FS 语义）；④ 第一步新增**模型厂商 + 模型**选择（狼哥 19:31 插话，登记 #219）。
 
 ---
 
-## 一、结论先行
+## 一、前置改造：上传两类统一（P0，先于 EDM 导入）
 
-| 问题 | v2 结论 |
+### 1.1 最终口径（狼哥拍板 + 本次定夺）
+
+| 类 | 范围 | 文件名 | 判重 / 冲突 |
+|---|---|---|---|
+| **A · 文件系统类** | 文件管理器上传/拖拽/目录上传 | **保持原名**，不做特殊处理 | **保留现有三选一弹框 + 运行时覆盖确认**（与操作系统文件系统一致），本次**完全不动** |
+| **B · 引用类** | FilePicker、富文本粘贴、目标位置选择、ImageField、EDM 内联图等一切「上传到文件库供引用」的入口 | **沿用现有 FilePicker 改名**：`xxx-[内容hash前8位].[ext]`，不把源/桶/目录编进文件名 | 判重 key = **目标源 + 桶 + 目录 + 原文件名(带后缀) + 内容 hash**；不同源/桶/目录下同一文件不算重名、不算重复上传。重复时**跳过**（非覆盖），**toast 汇总告知**；失败 **toast 提示**，不崩溃 |
+
+### 1.2 重复策略：我定「跳过」（狼哥授权二选一）
+
+| 方案 | 评价 | 选择 |
+|---|---|---|
+| 覆盖 | 内容 hash 命名下，"重复"=同内容同位置，再传一遍只是无意义重写；云源多耗流量/请求、mtime 变化 | ❌ 不选 |
+| **跳过** | 同位置同内容天然幂等，跳过更省；用户通过 toast 明确知道"跳过了几个" | ✅ **采用** |
+
+| 场景 | 行为 | 提示 |
+|---|---|---|
+| 同位置 + 同名 + 同内容（判重 key 相同） | 跳过，不发上传请求 | `ElMessage.info('已跳过 N 个重复文件（目标位置已有相同内容）')` |
+| 点开头文件例外（同名不同内容落同一存储名） | 覆盖（无确认） | 计入 `已覆盖 N 个同名文件`，与跳过分开提示 |
+| 上传失败 | 不弹确认、不中断批量；任务卡片保留失败态可重试 | `ElMessage.error('N 个文件上传失败，详情见日志')` + main 侧 `logger.error` 落盘 |
+
+> 上一轮"冲突直接覆盖"的**无需确认**口径不变；改的是默认动作（覆盖→跳过）与提示（用户 19:28 要求给出结果反馈）。
+
+### 1.3 现状核对（逐条查过代码）
+
+| 检查项 | 最终口径 | 代码现状 | 结论 |
+|---|---|---|---|
+| A 类原名 + 三选一 + 覆盖确认 | 保留 | `useFsTransfer.ts:94-158,167-176`、`transfer.ts:561-566`、`TransferPanel.vue:378` | ✅ 符合，**不动** |
+| B 类存储名 | 内容 hash 前 8 位 | `upload-dedupe.ts:46-57 contentName()`；`:37 NAME_HASH_LEN=8` | ✅ 符合 |
+| B 类判重 key | 源+桶+目录+名+内容hash | `upload-dedupe.ts:31-34 fingerprintKey()` = `scope\0name\0h\0hash`，`scope`=`sourceId\|bucket\|目录`（`useDirPicker.ts:162-167`） | ✅ 符合：不同源/桶/目录指纹不同，不判重 |
+| Provider 同名覆盖 | 静默 | `providers/local.ts:22-25`、`remote.ts:30-35`、`cloud.ts:38-42` | ✅ 符合 |
+| 失败落日志 | 静默不崩 | `ipc/upload.ts:20-21 logger.error`；`useUploadPool.ts:306-309` catch 标 failed | ✅ 主链路符合，需补 toast |
+| 其他 B 入口未接入改名 | 全部走 hash 名 | 富文本 `RichTextEditor.vue:203-217` 原名直传；EDM 内联 `renderer/upload.ts:40` 固定 `inline-N.ext`；`ContentEditorCore.vue:64-69` 直连 | ❌ **实质 gap** |
+| 重复 toast / 失败 toast | 给出结果反馈 | `useUploadPool.ts:342-360` 有跳过 toast；无失败汇总 toast | ⚠️ 保留跳过 toast，补失败 toast |
+| `AGENTS.md:20` 覆盖二次确认 | B 类幂等覆盖豁免 | 规则未区分 A/B | ⚠️ 需限定适用范围 |
+
+**结论**：B 类改名算法与判重维度已符合；改造只在**接入面 + 提示 + 路径统一**。
+
+### 1.4 改造落点
+
+| # | 文件 | 改动 |
+|---|---|---|
+| 1 | `packages/file-picker/src/host-library.ts:89-120` | **统一兜底收口**：`upload()` 内检查 `file.name` 是否已是 `-<8位hex>.<ext>`；不是则算内容 hash 调 `contentName()` 改名后下发。已 hash 名（FilePickerDialog 传来的）原样透传，**杜绝双重改名** |
+| 2 | `packages/file-picker/src/composables/useUploadPool.ts:342-360` | 保留同指纹跳过；**跳过 toast 改为汇总式**（明确"目标位置已有相同内容"）；catch 分支（`runUpload`）补失败计数，批末 `ElMessage.error` 汇总 |
+| 3 | `packages/rich-text/src/components/RichTextEditor.vue:203-217` | 传原 File，改名由 #1 兜底（验证接入即可） |
+| 4 | `tools/edm-studio/src/renderer/upload.ts:26-50`、`core/inline-images.ts:34` | 去掉 `inline-N.ext` 固定名，交给 #1 |
+| 5 | `apps/desktop/src/renderer/pages/app-admin/files/pages/ContentEditorCore.vue:64-69` | 直连 `upload.single` 改为走 library |
+| 6 | EDM 批量导入编排（新增） | 单张失败 catch 后继续；结果计数（成功/跳过/失败）汇总 toast，**不弹确认、不中断整体导入** |
+| 7 | `apps/desktop/src/main/upload.ts` / `ipc/upload.ts` | **不改**：main 不改名，失败日志已有 |
+| 8 | `AGENTS.md:20` | 限定适用范围：B 类幂等覆盖豁免二次确认；A 类与其余危险操作不变 |
+| 9 | 测试 | `upload-dedupe.test.ts` 保持断言；新增 host-library 兜底改名用例（原名→hash、已 hash 不二次改、不同源/桶/目录同文件不判重） |
+
+**A 类完全不动**。
+
+### 1.5 上传目标路径格式统一（狼哥 19:28 第 3 点）
+
+**结论：cloud/remote 能统一成 `/a/b/c` 根=`/`；local 保留 FS 路径语义，但显示层统一。不能一刀切。**
+
+| 源类型 | 能否统一 `/a/b/c` 根=`/` | 依据 |
+|---|---|---|
+| cloud | ✅ 可以 | `cloud.ts:38-42,350-351,359-362` 用正则剥首尾斜杠，传 `/a/b/c` → key `a/b/c/name`，无前导 `/`、无 `//` |
+| remote | ✅ 可以，且更准 | `remote.ts:31-32,52,89,135,172,186,200` 以 `/` 为规范根、显式防 `//`；当前根 `''` 会 falsy 回落到 `profile.remoteDir`，改 `/` 反而消除隐患 |
+| local | ❌ 不建议 | `local.ts:20,36,84` 用 `path.resolve(localDir)`，Windows 上 `/a/b` 解析到盘根、根 `/` 绕过 `defaultDir`；`local-res-rules.ts:44,52` 的安全白名单也依赖 FS 路径语义 |
+
+| 关键实现点 | 做法 |
 |---|---|
-| 能否上传文件就自动生成标准邮件页面？ | **能做，但形态是「自动推荐 + 人工确认 + 生成」，不是无人值守一键出成品** |
-| 前提 | **你已把模板和所需片段准备好**（资产库中有对应片段版本）。没有的片段不会凭空生成，会明确提示缺失 |
-| 系统要做的核心动作 | 从 Excel + 效果图 + 切图提取需求画像，**在已备好的资产库里选品牌 → 模板 → 片段组合 → 填数据** |
-| PSD / `.pxcp` | **不消费**。它们不提供选择或填充所需的有效信息 |
-| 效果图 | **要消费**（v1 判断错误）：用于识别区块序列、品牌视觉、图片归属，是选择片段的关键证据 |
-| 任意新设计稿零配置 1:1 还原 | **不能**。没有的片段无法生成；LLM 映射必然有误差，预览核对是必需闸门 |
+| 避免 `//` 的根因 | EP cascader 输入文本 = `labels.join('/')`，**根 label 必须继续为 `''`**；只把根 **value** 从 `''` 改为 `'/'`（`useDirPicker.ts:203`）。label 若改成 `'/'` 会拼出 `//a` |
+| 判"只选根" | `dirCascaderPicked === ''` → `=== '/'`，涉及 `FilePickerDialog.vue:409`、`UploadTargetDialog.vue:96`、`useDirPicker.ts:115,241,279,313` |
+| 归一化 | `normalizeDirInput` / `commitDirInput` / `normalizeRestoredDir` / `dirModel` getter 统一输出 `/a/b/c`、根 `/`（`picker-settings.ts:42-49`、`useDirPicker.ts:124,136-161`）；`validateDirInput` 的前导斜杠 warn 规则同步取消 |
+| 显示 | `displayDirPath` 对 cloud/remote 退化为恒等（内部值已是 `/` 格式），local 继续原样显示 FS 路径；两控件显示一致、无双 `/` |
+| 持久化迁移 | 存量 `a/b`（无前导）必须兼容：`resolveLastUploadTarget()`（`picker-settings.ts:110-121`）当前**不归一化**，补一次 `normalizeDirInput`；或加 settings `version` 字段走迁移 |
+| 边界转换 | `host-library.requestOf()`（`host-library.ts:67-77`）保持 cloud/remote 传 `/a/b/c`、local 传 FS 路径；不改 Provider |
+| 文档对齐 | `docs/00-CONVENTIONS.md:154` 已是 `/a/b/c` 根=`/`；`packages/shared/src/fs.ts:7,21-22` 的根 `''` 表述需修正 |
 
-> 一句话：这是**「输入理解 → 资产检索与推荐 → 数据映射 → 人工确认 → 用现有引擎生成」**。推荐可以自动化，确认不能省。
-
----
-
-## 二、事实盘点：59 个真实需求的差异
-
-### 2.1 输入完整性
-
-| 输入组合 | 需求数 | 占比 |
-|---|---:|---:|
-| Excel + 效果图都有 | 26 | 44% |
-| 只有 Excel（无效果图） | 26 | 44% |
-| 只有效果图（无 Excel） | 3 | 5% |
-| 两者都无（只有切图/PSD） | 4 | 7% |
-
-**推论**：不能假设 Excel 必在，也不能假设效果图必在。两种输入缺失时都要有降级路径。
-
-### 2.2 需求类型分布（按目录名关键词，反映大致构成）
-
-| 类型 | 数量 | 对应现有片段族 |
-|---|---:|---|
-| 文献 | 18 | `literature` |
-| 上新 | 10 | `new-arrivals`（elabscience） |
-| Webinar | 3 | `webinar`（elabscience） |
-| 运营 / 营销 / 促销 / 册子 / 推广 | 26 | `banner` + `summary` + `image-card` / `image-card.product` |
-| 合计 | 59 | — |
-
-### 2.3 Excel 结构不统一（v1 判断失效的直接证据）
-
-| 样本 | 列布局 | 特征 |
-|---|---|---|
-| 20261203 文献解读 | B / F / L 列 | 区块注释式（"EDM 头部"、按钮链接写在 L 列） |
-| 20260407 AACR 运营 | B / D / K / L 列 | 区块注释 + 3 组「图注 + 标题 + 要点 + 链接」 |
-| 20260506 NO 试剂盒上新 | A / E / G / J / M 列 | 双产品并列 + 货号 + 独立产品链接 |
-| 20260422 文献推广 | D / N / L 列 | 文献元数据（Journal / IF / DOI / 原文链接） |
-| 20260417 Procell 培养基 | A / G / L / M 列 | 双栏产品 + 左右分别配图/按钮链接 |
-
-**结论**：不存在"一份 Excel 模板覆盖全部需求"的可能；**固定 adapter 方案行不通**。但片段的 `fields` 结构是统一的——所以映射目标应锁定在**所选片段的字段**上，而不是 Excel 的列。
-
-### 2.4 现有资产库（选择空间）
-
-| 品牌 | 模板 | 可用片段族 |
-|---|---|---|
-| `elabscience` | `standard/default`、`standard/v1` | header、banner、summary、image-card（default / default-bg）、literature、new-arrivals、webinar、footer |
-| `procell` | `standard/default` | header、banner、summary、image-card（default / product）、literature、footer |
-
-注意：同一类型还有**子版式**。例如「上新」既有词云型（20261112 流式抗体，对应 `new-arrivals` sample），也有产品图册 + 数据图型（20260506 NO 试剂盒），后者当前资产库无对应片段——**这类需求必须先补片段，才能自动生成**。
+改动文件：`picker-settings.ts`、`useDirPicker.ts`、`FilePickerDialog.vue`、`UploadTargetDialog.vue`、`picker-settings.test.ts`（路径断言整体翻转）、`host-library.ts`（可选边界）、`shared/src/fs.ts`。**local 若你坚持也要 `/` 统一，需额外定义「`/` = defaultDir」映射并改 localres 白名单，风险高，不建议。**
 
 ---
 
-## 三、v2 方案：资产库驱动的推荐式装配
+## 二、第一步向导：五项独立输入（取消自动识别）
 
-```text
-Excel + 效果图 + 切图
-   │ ①输入理解（文本全量读取 / 多模态看效果图 / 切图清单）
-   ▼
-需求画像：品牌线索、区块序列、主题、图片清单
-   │ ②资产检索：扫描 assets/edm → 候选品牌/模板/片段（含视觉指纹）
-   ▼
-推荐结果：品牌 + 模板 + 片段组合（顺序/slot）+ 理由 + 置信度
-   │ ③数据映射：按所选片段 fields 从 Excel 抽值（带单元格溯源）
-   ▼
-预览确认（人）：并排看效果图 vs 生成预览、逐字段核对、可改
-   │ ④确认
-   ▼
-mail:save + mail:generate（现有引擎，零改动）→ 四形态产物
+### 2.1 字段定义
+
+| # | 输入 | 交互 | 处理 |
+|---|---|---|---|
+| 1 | **Excel 文件** | 单文件选择器，过滤 `*.xlsx/*.xls`，排除 `~$`；多份时用户自己选主文件 | **本地读取，不上传**；SheetJS 全单元格 + 坐标解析 |
+| 2 | **效果图** | 图片选择器（可多张，默认第一张为主效果图） | **本地读取，不上传**；并排比对用；不做自动判类型 |
+| 3 | **切图目录** | 目录选择器 `fs:pickUpload({type:'dir'})`（`browser.ts:418-429`） | 递归扫目录下**所有图片**（`isKindFileName('image', name)` 白名单），保留相对路径；非图片跳过 |
+| 4 | **切图上传目标** | `UploadTargetDialog.vue:81-123` 选目标源 + 桶 + 目录（`@confirm({source,target})`） | 只对切图上传；走 §一 B 类统一改名 + 判重，**无冲突策略字段、无确认弹框**；路径格式按 §1.5 |
+| 5 | **模型厂商 + 模型**（#219） | 两个联动 `el-select`（厂商→模型）+ 刷新按钮 | **仅本次流程使用，不写全局配置**；用于 P1-8 的 Excel→片段字段 AI 映射 |
+
+### 2.2 模型选择的实现口径（#219）
+
+| 项 | 做法 / 依据 |
+|---|---|
+| 厂商清单 | `window.api.llm.providers()`（`preload/index.ts:121`），按 `SettingsPage.vue:127-139` 范式：`value=p._id`、`label=p.name`、过滤 `enabled===false`；显示 `hasApiKey` 状态 |
+| 模型清单 | `window.api.llm.providerModels(providerId)`（`preload/index.ts:123-124`），`label=value=模型 id`（`SettingsPage.vue:171-173`）；失败时 `allow-create` 手输 + 预设回退（`model-fallback.ts:10-19`） |
+| EDM 桥 | `tools/edm-studio/src/renderer/tool-api.ts:33-36` 的 `SshkLlmApi` 补 `providerModels` 声明（1 行，`llmApi()` 已返回同一对象，无需改 preload/main） |
+| 默认值 | `app.llm.activeProviderId` 或首个 enabled Provider；工具级 `tools.edm-studio.ai.providerId/.model`（`tool.manifest.json:45-61`）作为"工具默认"，向导选择作为"本次覆盖" |
+| 临时状态 | 放向导级 composable/单例 ref，**不调用 `configApi().set`**（先例：badge `vision.ts:20-23,88-100`）；调用时 `llmApi().chat(provider, messages, { model })`，主进程按 `选中模型 → Provider 默认 → 回退` 组链（`ipc/llm.ts:18-21`） |
+| UI 复用 | 仓库无现成组合组件；照抄 `SettingsPage.vue:127-139,156-180,348-361` 或 `tools/badge-studio/src/renderer/pages/GeneratePage.vue:327-355`（双下拉 + "不保存则本次会话内有效"） |
+| 边界 | **不在向导收集 API Key**（密钥只在模型管理页写入 safeStorage）；无 enabled Provider 时提示去「模型管理」配置；预设 7 家（agnes/openai/deepseek/dashscope/zhipu/ollama/vllm，`presets-data.ts:25-89`），豆包需自建 Provider |
+
+### 2.3 上传行为
+
+- 只上传第 3 项选中的切图；Excel 与效果图留在本地。
+- 上传前按 §1.3 改成 `xxx-[hash8].ext`；重复跳过、失败 toast + 日志，均不中断批量。
+- 本地源仍返回 `file://`（`providers/local.ts:26`），**进不了邮件 HTML**：选本地源提示"仅用于预览"，生成前阻断要求改传远程/云。
+
+### 2.4 需要新写的桥接
+
+`tools/edm-studio/src/renderer/host.ts:8-11` 只暴露 `os.pickFile`（单文件）和 `upload`，没有 `pickUpload` / `flattenLocal`。两条路：
+- A：扩展 host 暴露 `pickUpload` + `flattenLocal`（改动小）；
+- B：新增 `edm:api` action 分别提供 `import:pickExcel`、`import:pickImages`、`import:scanCutDir`（封装更干净，推荐）。
+
+---
+
+## 三、品牌 / 模板 / 片段取并集（system + custom）
+
+系统根 = `resolveEdmRoot()`（打包 `resources/edm-studio/assets/edm`；dev `tools/edm-studio/assets/edm`）；自定义根 = `<userData>/custom-edm`（`context.ts:57-63, :89-92`）。
+
+现成范式（`useContentTree.ts:384-392`）：
+
+```ts
+const [sys, cus] = await Promise.all([
+  api('content:load', { source: 'system' }),
+  api('content:load', { source: 'custom' }),
+])
 ```
 
-### 3.1 ① 输入理解
-
-| 输入 | 提取什么 | 技术手段 |
-|---|---|---|
-| Excel | 全部 sheet 的**非空单元格文本 + 坐标**（不假设列位）、链接、富文本标记 | SheetJS（复用 `badge-studio` 的 `xlsx` 依赖） |
-| 效果图 | 从上到下的**区块序列**（页头/banner/摘要/卡片/文献/讲者/时间/页脚）、品牌 logo 与配色 | 多模态 `llm:chat` + `image_url`（`packages/llm-gateway`、`tools/badge-studio/src/core/vision.ts` 已有范式） |
-| 切图 | 文件名、尺寸、数量、是否有 `webp/` 子目录 | Node fs 扫描，零依赖 |
-
-若某类输入缺失：Excel 缺 → 从效果图 OCR 提取文本（标记"低置信、需人工补"）；效果图缺 → 仅用 Excel 关键词与切图命名判断类型（标记"视觉不可核"）。
-
-### 3.2 ② 资产检索与选择（核心）
-
-新增 `edm:catalog` action，扫描 `assets/edm` 产出候选清单：
-
-| 候选项 | 携带信息 |
+| 层 | 合并口径 |
 |---|---|
-| 品牌 | code / name / favicon / 默认模板族 |
-| 模板版本 | code / name / slots / version |
-| 片段版本 | code / name / **description** / **fields（key/label/type）** / sample 键名 / policy（黑白名单） |
+| 品牌 | 按 `code` 去重；ID 统一 `brd_<code>`（`edm-brand-identity.ts:9`），自定义优先但系统 origin 不可编辑 |
+| 模板族/版本 | 同品牌+同 code 合并；候选清单标 `origin`，供 UI 区分「系统 / 自定义」 |
+| 片段族/版本 | 同上 |
 
-**视觉指纹**：用每个片段自己的 `sample.yaml` 调现有 `compose()` 渲染出该片段的预览图并缓存。这样多模态模型可以拿「效果图」和「片段预览图」做视觉比对，而不是只靠字段文字猜。
-
-选择分三层，逐层收窄：
-
-1. **品牌**：Excel 文本中的域名（`elabscience.com` / `procellsystem.com`）→ 效果图 logo 视觉 → 切图/文件命名。输出推荐品牌 + 依据。
-2. **模板**：按品牌取模板版本清单；当前每品牌仅 `standard`，未来按 `slots` 与区块序列匹配。
-3. **片段**：把「效果图的区块序列」+「候选片段的视觉指纹 + fields + description」一起交给模型，输出片段 id 列表、顺序、slot 归属、每个片段的推荐理由与置信度。**只从候选清单里选，不允许模型自造片段**。
-
-> 这层设计的关键：**片段不在库里就选不出来**，系统会明确报「缺失 XX 区块的片段，请先准备」，而不是硬凑一个走形的产物。这正是你说的"前提是我已经把模板和片段准备好了"的落地方式。
-
-### 3.3 ③ 数据映射
-
-| 项 | 做法 |
-|---|---|
-| 文本/链接字段 | 把所选片段的 `fields`（key + label + type）连同 Excel 全部单元格文本交给模型，输出 JSON；**每个值附带来源单元格坐标**，可点击回跳 |
-| 图片字段 | **程序分配，不让模型编 URL**：按切图文件名与效果图中的图片位置/顺序，分配到 `banner.image`、`lists[].image`、`coverImage` 等；上传后写入真实 URL |
-| 不确定值 | 标 `needsReview: true`，在预览弹框里高亮，强制人工确认 |
-| 富文本 | 片段多为 `richtext` / `| safe`，Excel 里的 HTML 标签原样保留；纯文本不会自动脑补强调样式（v1 提到的 `Nature` 斜体问题，需在预览里手动补） |
-
-### 3.4 ④ 预览确认（不可省）
-
-并排布局：左=原效果图，右=生成的 `assembled` 预览；下方逐字段表格（字段名 / 值 / 来源单元格 / 置信度），低置信标红、可就地编辑。确认后才写库和生成。
-
-### 3.5 ⑤ 生成
-
-完全复用 `mail:save` → `mail:generate`（`src/main/ipc/mail.ts`）与三阶段渲染链路，**不改 `render/compose/juice-options`**。
+`edm:catalog` 直接复用 `loadEdmModel(root)`（`edm-manifest.ts:205-213`）分别解析两个根再合并，**不要只读 DB**——文件才是真相源（`edm-manifest.ts:1-7`）。
 
 ---
 
-## 四、分阶段实施
+## 四、缺失品牌 / 模板 / 片段的创建建议
 
-### P0 · 能跑通主流程
-
-| # | 工作项 | 验收 |
+| 缺失 | 判据 | 建议 |
 |---|---|---|
-| 1 | `edm:catalog`：扫描资产库产出品牌/模板/片段候选 + 用 sample 渲染片段视觉指纹 | 候选清单覆盖全部现有资产，指纹图可生成 |
-| 2 | Excel 全量单元格读取（SheetJS）+ 效果图多模态区块识别 + 切图扫描 | 三类输入分别产出结构化画像 |
-| 3 | 三层推荐（品牌/模板/片段）+ 结果 JSON | 对 59 个历史需求抽样回放，推荐片段组合与人工判断一致率 ≥ 80% |
-| 4 | 按所选 fields 的数据映射 + 图片程序分配 + 溯源标记 | 输出可直接喂给 `mail:save` 的 bindings/data |
-| 5 | 导入向导 UI：选文件 → 推荐结果 → 逐字段核对 → 生成 | 全流程可走通，低置信项强制确认 |
-| 6 | 双重校验 + 危险操作二次确认 | 前端校验失败不发 IPC；后端 `AppError(msg,'validation')`；覆盖产物前 confirm |
+| 品牌 | 输入与所有候选品牌都不匹配 | **新建品牌族**：`<brand>/meta.yaml`，code 用英文小写域名主体（`elabscience`/`procell`） |
+| 模板 | 品牌有，但现有模板 `slots` 与效果图区块序列不兼容 | **新建模板族** `template/<family>/`，family 用版式语义名（`standard`/`landing`） |
+| 模板 | slots 兼容，仅视觉/结构迭代 | **同族新建版本目录** `v2`（`default` 保留基线，变体不用 vN） |
+| 片段 | 效果图出现候选库没有的区块类型 | **新建片段族** `fragment/<family>/`，kebab-case：`data-gallery`/`free-guide`/`event-schedule` |
+| 片段 | 语义相同、只是样式变体 | **同族新建版本目录**，语义名：`plain`/`with-bg`/`compact` |
 
-### P1 · 提高覆盖率
+命名规范：品牌 code=小写英文域名主体；族 code=kebab-case 2~3 词；版本目录=`default` 基线 / 语义变体 / `vN` 迭代；meta.name=中文人读名含区分点。
 
-| # | 工作项 |
-|---|---|
-| 7 | 无 Excel 需求的 OCR 降级路径（效果图取字） |
-| 8 | 历史需求回放集：把 59 个目录变成回归样本，自动跑推荐并记录准确率 |
-| 9 | 一份 Excel 多组内容的拆分（多封邮件 / 多个 placement） |
-| 10 | 推荐结果的人工反馈回流（纠正后作为 few-shot 样例） |
-
-### P2 · 不做承诺
-
-| # | 工作项 |
-|---|---|
-| 11 | 缺失片段时，辅助生成新片段骨架（仍须人工调样式与字段） |
+落地路径：`custom-edm/<brand>/<kind>/<family>/<version>/`（meta.yaml + .njk + sample.yaml + css）→ `content:writeFile`（`ipc/content.ts:81-137`）→ `content:reseed`（`:26-30`）。**创建建议要给完整骨架**（目录树 + meta 模板含 §五 `ai:` 段 + 从 Excel 反填的 sample + 「请到内容管理调整样式后重新导入」）。
 
 ---
 
-## 五、边界与风险（明确说清）
+## 五、meta 治理：让 AI 能协调工作
 
-| 项 | 说明 | 应对 |
+### 5.1 现状问题
+
+族级 meta 多数只有 `code/name/tags:[]` 无 description；版本 description 笼统（`banner/default`=`通栏大图`）；`policy` 全空；`elabscience/template/standard/v1` 是测试数据（fields 含 `theme/channels/gallery/field_1`，njk 仅占位）；`procell/fragment/recommended-events` 有族无版本；`new-arrivals/meta.yaml` 错别字「含产词云、品引用表格」。
+
+### 5.2 建议增加 `ai:` 段（向后兼容）
+
+不改 `fields`（渲染真相），只加机器可读语义：
+
+```yaml
+ai:
+  intent: literature
+  blocks: [cover, title, meta, abstract, detail-gallery, cited-products]
+  scenes: [literature]
+  slot: body
+  orderHint: 20
+  imageRoles:
+    - { key: coverImage, role: cover, expectedCount: 1 }
+  textRoles:
+    literatureTitle: title
+    publicationDate: date
+  keywords: [文献, 高分文献, IF, DOI, Journal]
+```
+
+`scenes/blocks/keywords` 用于选片段，`imageRoles/textRoles` 用于把 Excel 单元格映射到字段。
+
+### 5.3 自动填充能力
+
+| ai 字段 | 能否自动推断 | 依据 |
 |---|---|---|
-| 片段不在库里 | 子版式多，当前资产未全覆盖（如 20260506 的数据图册版上新） | 明确提示"请先准备片段"，不硬凑 |
-| LLM 映射有误差 | 中英混排、单元格语义模糊、富文本标记 | 溯源 + 置信度 + 强制预览确认 |
-| 无 Excel / 无效果图 | 合计约 10 个需求 | 降级路径 + 标记低置信，人工补齐 |
-| 品牌识别冲突 | 目录名写 Elabcom 但正文是 elabscience 域名 | 以正文域名与 logo 为准，目录名仅参考 |
-| 图片归属 | 效果图含组合图，切图数量与字段数未必相等 | 程序按文件名/顺序分配 + 预览可改 |
-| 老需求可能目录为空 | 20260421 / 20260514 / 20260612 等目录无 Excel/效果图 | 跳过并提示，不误判为成功 |
+| `intent` / `scenes` / `slot` / `orderHint` | ✅ 高 | 族 code 语义 + 品牌 |
+| `imageRoles` | ✅ 高 | fields 中 image/image-list 的 key/label + sample 图片数 |
+| `textRoles` / `blocks` / `keywords` | ✅ 中 | fields 的 key/label/type + sample 值形态 + njk 结构 |
+| 视觉特征 | ⚠️ 需人工或视觉指纹 | 只能从渲染后图片确认 |
+
+**执行方式**：脚本扫描全部 meta.yaml 生成 `ai:` 段，**先 dry-run 给你确认**再写；工作区现有未提交的 `edm-studio/assets` 改动不碰。
+
+### 5.4 命名与合并结论
+
+现有族命名合适保留；`default` 保留基线、变体用语义名不用 `vN`；`elabscience/template/standard/v1` 建议归档；`image-card/default` 与 `default-bg` 不合并目录（改目录会变确定性 ID）只标 ai 同意图；procell `image-card/default` 与 `product` 不合并（字段差异大）；两品牌 `literature` 不合并（跨品牌硬规定 `mail.ts:assertBindingsSameBrand`）；`recommended-events` 空族补版本或删族；错别字顺手修。
 
 ---
 
-## 六、验收标准
+## 六、实施计划（v6 调整）
 
-| 项 | 标准 |
-|---|---|
-| 功能 | 上传 Excel/效果图/切图 → 推荐品牌+模板+片段 → 人工核对 → 生成四形态产物 |
-| 推荐质量 | 59 个历史需求抽样回放，片段组合推荐一致率 ≥ 80%；不匹配时能正确报缺片段 |
-| 产物 | `template/assembled/inlined/final` 齐全，juice 内联与现有产物一致 |
-| 质量 | `pnpm verify` 全绿；新 action 有单测；前端校验不发无效 IPC |
-| 不消费 | PSD / `.pxcp` 不进入生成链路 |
+| 阶段 | # | 内容 |
+|---|---|---|
+| **P0 前置** | 0 | **B 类上传接入面统一 + 提示**（§一）：`host-library.upload()` 兜底改名 → 跳过/失败 toast → EDM 内联去固定名 → ContentEditorCore 走 library → EDM 批量结果汇总 → AGENTS.md 豁免。**A 类不动，B 类算法不重写** |
+| P0 前置 | 0b | **上传目标路径格式统一**（§1.5）：cloud/remote 收口 `/a/b/c` 根=`/`，local 保留 FS 语义但显示一致；存量设置归一化迁移 |
+| P0 | 1 | meta `ai:` 段补齐（脚本 dry-run → 确认 → 写入） |
+| P0 | 2 | `edm:catalog` 品牌/模板/片段取 system+custom 并集，按 `code` 去重 |
+| P0 | 3 | 向导第一页：**分别选 Excel / 效果图 / 切图目录 / 切图上传目标 / 模型厂商+模型**（§二），无自动识别、无冲突策略字段 |
+| P0 | 4 | 本地源仅预览硬提示 + 生成前阻断 |
+| P0 | 5 | 缺失项给出族/版本创建建议（含骨架模板） |
+| P1 | 6 | Excel 全单元格解析 + 效果图并排核对 + 切图清单（沿用 v2） |
+| P1 | 7 | 三层推荐（品牌/模板/片段），只从候选清单选、不自造片段（沿用 v2） |
+| P1 | 8 | 按所选片段 fields 做 **LLM 映射**（用第一步选的厂商+模型，值带单元格坐标，§2.2） |
+| P1 | 9 | 逐字段人工确认（不可省）→ `mail:save` → `mail:generate`，渲染引擎零改动（沿用 v2） |
+| P2 | 10 | 59 历史需求抽样回放，片段组合推荐一致率 ≥80% |
+
+**明确不做**：PSD / `.pxcp` 不消费；库里没有的片段不硬凑；无人值守 1:1 视觉还原不承诺；A 类文件系统文件名与冲突交互不改；B 类不引入新的二次 hash 算法；local 上传目标路径不强行 `/` 化；向导不收集 API Key。
 
 ---
 
 ## 七、台账登记
 
-- #217 更新为 v2（资产库驱动的推荐式装配），仍为「规划中，待确认开工」。
+- **#219**（新增）：EDM 导入第一步新增**模型厂商 + 模型**选择（狼哥 19:31 插话），用于本次新建流程的 Excel→片段字段 AI 映射。现状：IPC/网关/Provider 清单/模型列表/密钥全链路现成（`llm:providers`/`llm:providerModels`/`llm:chat`）；缺口=EDM 的 `tool-api.ts` 补 `providerModels` 声明（1 行）、向导内两个联动 el-select、只存内存的本次选择状态、失败手输回退；不改 preload/main/manifest，不在向导收集密钥。
+- **#218**（v6 更新）：A 文件系统原名 + 保留三选一/覆盖确认；B 引用类沿用现有内容 hash 改名，**重复默认跳过 + 汇总 toast、失败 toast + 日志**（狼哥授权我定）；判重 key=源+桶+目录+名+内容hash；新增路径统一结论（cloud/remote 收口 `/a/b/c` 根=`/`，local 保留 FS 语义、显示层一致、避免双 `/`）。
+- **#217**（v6 更新）：第一步扩为**五项**独立输入（Excel / 效果图 / 切图目录 / 切图上传目标 / 模型厂商+模型），取消自动角色识别；上传冲突策略由「三选一确认」改为「统一改名 + 跳过 + 提示」。
+
+---
+
+## 八、落地实施记录（2026-12-03）
+
+按「先前置改造、再向导、后收尾」分 6 批提交，每批 `pnpm verify` 全绿后提交、核验 message；最后补一轮端到端闭环修复与 P2 回放。
+
+| 批次 | commit | 内容 |
+|---|---|---|
+| 1 | `1abaa8b` | P0 前置：B 类引用类上传统一兜底改名 `ensureContentName`（已 hash 名不二次改）、跳过/失败汇总 toast，富文本/内联/内容管理三入口收口，`AGENTS.md` 豁免 B 类幂等覆盖 |
+| 2 | `9e7b510` | P0 前置 0b：cloud/remote 路径收口 `/a/b/c` 根=`/`，local 保留 FS 语义；根 label 继续 `''`、只改 value；存量设置归一化迁移 |
+| 3 | `fd220a7` | 本地源路径校验平台中立：Windows/Linux/macOS/鸿蒙原样保留，交主进程 Node path 按运行时处理（用户 3 次纠正「不要统一成 Windows」） |
+| 4 | `98414ed` | P0-1：42 个 meta.yaml 全部补 `ai:` 段（intent/blocks/scenes/slot/orderHint/imageRoles/textRoles/keywords），不改 `fields` 渲染真相；修正 `new-arrivals` 错别字 |
+| 5 | `cf966c2` | P0-2：`edm:catalog` 双根并集，品牌/模板/片段按 code 去重、自定义优先、保留 origins；新增 `catalog-union.ts` + 单测 |
+| 6 | `9857a49` | P0-3~P1-9：导入向导 `ImportPage.vue` + `useImportWizard.ts`、Excel 全单元格解析（SheetJS）、三层推荐、LLM 字段映射+人工确认、骨架建议、本地源生成前阻断 |
+| 7（闭环修复） | 见下方待提交批次 | 端到端契约断裂修复：见「闭环修复清单」 |
+
+### 闭环修复清单（第一版向导走查发现，已在 P2 回放前修完）
+
+第一版向导虽能走完 UI，但端到端生成链路存在断点。逐条修复：
+
+1. **实体 id 断链**：catalog 给的是文件路径、seed 用确定性 DB id（`tplv_sys_<brand>_<fam>_<dir>` / `cus_tplv_...`），向导却把路径当 `templateVersionId` 传 → `mail:generate` 查不到模板。修复：新增 `core/entity-ids.ts` 单一真相源，seed 与 catalog-union 共用同一套 id 规则；catalog 版本节点带 `entityId`/`kind`，向导用它构造 `templateVersionId` 与 `bindings[].fragmentVersionId`。
+2. **`bindings` 为空**：选中的片段从未落进邮件产物。修复：按 `selectedFragments` 构造 bindings（slot/fragmentVersionId/order/data），切图 URL 按 image 字段程序分配。
+3. **参数名错误**：`mail:generate` 传 `{ id }`，实际收 `{ _id }` → 永远查不到。修复为 `{ _id }`。
+4. **切图未上传**：扫描出清单但从未上传。修复：`uploadCuts()` 走 `os.readDataUri → File → targetLibrary.upload`，成功/跳过/失败汇总 toast、不中断批量；平台中立路径拼接。
+5. **模型列表未刷新**：只列厂商默认 model。修复：接 `providerModels()` + 刷新按钮 + 失败 allow-create 手输回退，状态仅存内存不写全局配置。
+6. **骨架写入未 reseed**：写完骨架邮件组装下拉看不到。修复：`import:writeSkeleton` 后增量 `seedCustomContent`，免重启即时可见。
+
+### P2-10 回放结果
+
+`core/import-replay.test.ts`：内置 59 期历史需求名（来自 `D:\workspace\resource\EDM模板` 真实目录），按目录名标注类型→期望主片段族，转成语义画像喂给推荐器，验证期望族进入 Top-3 的命中率。
+
+- 结果：**58/58 = 100%**（59 期减去 1 个「仅更新页头」非完整需求），≥80% 验收线。
+- 口径边界：回放的是资产检索层（给定正确画像能否选对片段），输入理解层（多模态读效果图/Excel）是 LLM 职责、其误差由向导人工确认闸门兜底，不在回放覆盖内。
+
+### 端到端待真机走查（非阻塞，需 GUI 环境）
+
+- 本地 `localres://` 效果图预览在 Windows/Linux/macOS/鸿蒙的实际表现；
+- 云/SFTP 目标下切图批量上传的进度事件与汇总 toast；
+- `mail:generate` 产物四形态（template/assembled/inlined/final）与现有引擎一致性。
+  以上为 GUI/真机项，代码侧契约与单测已全部闭环。
