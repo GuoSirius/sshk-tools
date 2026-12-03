@@ -144,7 +144,8 @@ export interface DirValidation {
 /**
  * 手输目录的实时合法性校验（不阻断输入，只给提示）。
  * - 对象存储 / 远程路径：拦截控制字符、'.'/'..' 段；对反斜杠、首尾/重复斜杠、URL 敏感字符给归一化提示；
- * - 本地文件系统路径：拦截控制字符与 Windows 保留字符（盘符 ':' 例外），其余交给 Provider 的 path.resolve。
+ * - 本地文件系统路径：平台中立（Windows / Linux / macOS / 鸿蒙），只拦截全平台通用的控制字符，
+ *   其余原样交主进程 Node path 模块按运行时平台兜底校验，不写死任一系统的保留字符规则。
  */
 export function validateDirInput(raw: string, type: 'local' | 'remote' | 'cloud'): DirValidation {
   const value = String(raw ?? '')
@@ -156,10 +157,14 @@ export function validateDirInput(raw: string, type: 'local' | 'remote' | 'cloud'
   }
 
   if (type === 'local') {
-    // Windows 保留字符 < > : " | ? *（盘符 C:\ 里的冒号放行）
-    const body = value.replace(/^[A-Za-z]:/, '')
-    if (/[<>"|?*]/.test(body)) {
-      return { level: 'error', message: '本地路径不能包含 < > : " | ? * 等字符' }
+    // 平台中立（plans/15）：本地源可能是 Windows / Linux / macOS / 鸿蒙，
+    // Windows 保留字符 < > : " | ? * 在其它系统上都是合法文件名（a*b、q?x、foo:bar），
+    // 渲染层不能写死任一平台规则。路径按原样透传，由主进程 Provider 的 Node path 模块
+    // （path.resolve / path.join，按运行平台自动选分隔符）与文件系统兜底校验：
+    // 非法路径会在 mkdirSync / readdirSync 抛错，经 handleOk 统一 toast。
+    // 这里只保留所有平台通用的空格提示（不阻断），控制字符已在上方统一拦截。
+    if (/\s/.test(value)) {
+      return { level: 'warn', message: '路径含空格，已按当前系统路径规则原样保留' }
     }
     return { level: 'ok', message: '' }
   }

@@ -131,10 +131,15 @@ describe('normalizeDirInput（plans/15 §1.5：cloud/remote 收口 /a/b/c、loca
     expect(normalizeDirInput('/a/b/c', 'cloud')).toBe(normalizeDirInput('a/b/c', 'cloud'))
     expect(normalizeDirInput('a/b/c', 'cloud')).toBe(normalizeDirInput('a/b/c/', 'cloud'))
   })
-  it('cloud/remote 空串与全斜杠归一为根 /；local 只 trim 保持 FS 语义', () => {
+  it('cloud/remote 空串与全斜杠归一为根 /；local 只 trim、按原样保留各系统分隔符', () => {
     expect(normalizeDirInput('', 'cloud')).toBe('/')
     expect(normalizeDirInput('/', 'remote')).toBe('/')
-    expect(normalizeDirInput('  D:\\a\\b  ', 'local')).toBe('D:\\a\\b')
+    // local 平台中立：只去首尾空白，绝不把反斜杠统一成正斜杠（Windows 保留 \，Unix 保留 /）
+    expect(normalizeDirInput('  D:\\a\\b  ', 'local')).toBe('D:\\a\\b')       // Windows
+    expect(normalizeDirInput('/home/a/b', 'local')).toBe('/home/a/b')         // Linux
+    expect(normalizeDirInput('/Users/me/Pictures', 'local')).toBe('/Users/me/Pictures')   // macOS
+    expect(normalizeDirInput('/storage/users/me', 'local')).toBe('/storage/users/me')     // 鸿蒙
+    expect(normalizeDirInput('a*b', 'local')).toBe('a*b') // 不改写用户路径里的任意字符
     expect(normalizeDirInput('/a/b', 'local')).toBe('/a/b') // local 根不能改 '/'（会绕过 defaultDir）
   })
   it('rootDirValue / isRootDir 判根口径：cloud/remote 根 /，local 根空串', () => {
@@ -184,11 +189,18 @@ describe('validateDirInput', () => {
     expect(validateDirInput('a?b', 'cloud').level).toBe('warn')
     expect(validateDirInput('a#b', 'cloud').level).toBe('warn')
   })
-  it('本地路径：保留字符报错，盘符冒号放行', () => {
-    expect(validateDirInput('D:\\a\\b', 'local').level).toBe('ok')
-    expect(validateDirInput('/home/a/b', 'local').level).toBe('ok')
-    expect(validateDirInput('a|b', 'local').level).toBe('error')
-    expect(validateDirInput('a*b', 'local').level).toBe('error')
+  it('本地路径平台中立：Windows / Linux / macOS / 鸿蒙 路径形态均通过，不写死任一系统规则', () => {
+    expect(validateDirInput('D:\\a\\b', 'local').level).toBe('ok')       // Windows
+    expect(validateDirInput('C:\\Users\\me\\Pictures', 'local').level).toBe('ok')
+    expect(validateDirInput('/home/a/b', 'local').level).toBe('ok')       // Linux
+    expect(validateDirInput('/Users/me/Pictures', 'local').level).toBe('ok') // macOS
+    expect(validateDirInput('/storage/users/me/docs', 'local').level).toBe('ok') // 鸿蒙
+    // Windows 保留字符在 Linux/macOS/鸿蒙 是合法文件名，渲染层一律放行，交主进程按运行时平台兜底
+    expect(validateDirInput('a|b', 'local').level).toBe('ok')
+    expect(validateDirInput('a*b', 'local').level).toBe('ok')
+    expect(validateDirInput('q?x', 'local').level).toBe('ok')
+    expect(validateDirInput('foo:bar', 'local').level).toBe('ok')
+    expect(validateDirInput('a\u0000b', 'local').level).toBe('error') // NUL 控制字符全平台拦截
   })
   it('合法对象路径通过', () => {
     expect(validateDirInput('a/b/c', 'cloud')).toEqual({ level: 'ok', message: '' })
