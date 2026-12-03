@@ -120,14 +120,16 @@ function recommendFamilies(brands: CatalogBrand[], input: RecommendInput, kind: 
       }
     }
   }
-  // 语义 0 命中但所选品牌有该类资产时，回填品牌内候选（低置信）——
-  // 保证第二步永远有可选项可修正（普诺赛只有 1 个模板、0 命中时曾直接空死）
-  if (!hits.length && brandCode) {
+  // 品牌内低置信候选补尾（2026-12-03 用户反馈「推荐的片段有遗漏、要有入口手动补选」）：
+  // 语义/模板命中的排前，所选品牌内未命中的片段排后并标低置信——页头/页尾等零命中资产也有卡片可点选；
+  // 只补卡片不自动选中（选中由向导 autoSelect 按模板组成决定），总量仍受上限约束。
+  if (brandCode) {
     const brand = brands.find((b) => b.code === brandCode)
     const families = brand ? (kind === 'template' ? brand.templates : brand.fragments) : []
     for (const fam of families) {
       for (const ver of fam.versions) {
-        hits.push({ item: { brand: brand!, family: fam, version: ver }, score: 0, reason: '低置信：语义未命中，品牌内候选' })
+        if (hits.some((h) => h.item.version.path === ver.path)) continue
+        hits.push({ item: { brand: brand!, family: fam, version: ver }, score: 0, reason: '低置信：语义未命中，品牌内候选（可手动补选）' })
       }
     }
   }
