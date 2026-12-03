@@ -1,6 +1,6 @@
 version: 1
 code: default
-name: 图文卡(列表无背景)
+name: 图文卡：列表无背景
 fields:
   - type: input
     key: title

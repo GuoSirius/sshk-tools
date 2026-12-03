@@ -1,25 +1,33 @@
-image1: https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202610281010/serum-01.webp
-image2: https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202610281010/serum-02.webp
-image3: https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202610281010/serum-03.webp
-link4: https://www.procellsystem.com/p/dialyzed-fetal-bovine-serum-164217-95102
-link5: https://www.procellsystem.com/p/charcoal-stripped-fetal-bovine-serum-164216-95101
-link6: https://www.procellsystem.com/p/exosome-depleted-fetal-bovine-serum-164222-95106
-text7: Choose the Right Serum for Your Research
-text8: Dialyzed Fetal Bovine Serum
-text9: 'Cat.No.: 164217'
-text10: Reduces low-molecular-weight components, including glucose and free amino acids, to help control serum-derived substrate contributions in metabolic studies.
-text11: 'Applications:'
-text12: Stable isotope tracing, Glucose and amino acid metabolism
-text13: Explore Dialyzed FBS
-text14: Charcoal Stripped Fetal Bovine Serum
-text15: Cat. No. 164216
-text16: Reduces endogenous hormones to help limit background hormonal activity when measuring hormone-dependent cellular responses.
-text17: 'Applications:'
-text18: Estrogen and androgen receptor signaling, Endocrine disruptor studies
-text19: Explore Charcoal Stripped FBS
-text20: Exosome-Depleted Fetal Bovine Serum
-text21: Cat. No. 164222
-text22: Reduces serum-derived extracellular vesicles to help limit their contribution to samples collected for cell-derived vesicle analysis.
-text23: 'Applications:'
-text24: Extracellular vesicle isolation and characterization · Vesicle-mediated cell communication
-text25: Explore Exosome-Depleted FBS
+imageColumnWidth: 30%
+listGap: 10px
+title: Choose the Right Serum for Your Research
+lists:
+  - image: https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202611121434/serum-01.webp
+    name: Dialyzed Fetal Bovine Serum
+    catNo: '164217'
+    description:
+      - value: Choose 0.05% or 0.25% formulations, with options for EDTA, phenol red, and PBS or D-Hank's buffer.
+    application: ROUTINE PASSAGING
+    link: https://www.procellsystem.com/search-category=cell-dissociation-reagents&keywords=Trypsin%20Solution
+    buttonText: Explore Trypsin Options
+    title: Trypsin Solutions
+  - image: https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202611181618/Human MSC Serum-Free Media.webp
+    name: Charcoal Stripped Fetal Bovine Serum
+    catNo: '164216'
+    description:
+      - value: Support the expansion of human MSCs derived from bone marrow, adipose tissue and umbilical cord while helping maintain proliferation and differentiation potential.
+      - value: CM-SC01 | A chemically defined, animal component-free formulation for primary isolation and expansion.
+      - value: CM-SC02 | Formulated with serum replacement to support continued subculture.
+    application: Build Your Serum-Free Culture
+    link: https://www.procellsystem.com/search-keywords=Mesenchymal%20Stem%20Cells%20Serum-Free%20Medium
+    buttonText: View Serum-Free Media
+    title: Human MSC Serum-Free Media
+  - image: https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202611181618/Induced Differentiation Media.webp
+    name: Exosome-Depleted Fetal Bovine Serum
+    catNo: '164222'
+    description:
+      - value: Cell growth alone does not show multilineage potential. Select induction media matched to your human MSC source to assess adipogenic, osteogenic and chondrogenic differentiation.
+    application: Your Next Research Step
+    buttonText: Find Your Differentiation Medium
+    link: https://www.procellsystem.com/products/induced-differentiation-medium
+    title: Induced Differentiation Media

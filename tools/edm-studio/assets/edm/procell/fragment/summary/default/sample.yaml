@@ -1,12 +1,7 @@
 summaryLists:
-  - value: A study published in <i>Nature</i> reveals an unexpected link between sleep, peripheral immune cells, and brain lipid metabolism. The findings show how peripheral blood cells help clear lipids from the brain during sleep, offering new insights into neuroimmune interactions and brain metabolic homeostasis.
-  - value: 'In this research highlight, learn about:'
-    children:
-      - value: |+
-          The role of peripheral immune cells in brain lipid clearance
-
-      - value: Key experimental approaches, including lipid staining, ROS detection, and metabolic assays
-      - value: Potential research directions involving Acetyl-CoA, NAD+ metabolism, and mitochondrial function
-buttonLink: https://www.elabscience.com/resources/application-insights/2646
-buttonText: 'Read the Full Research Insights '
+  - value: Growing more cells is only part of preparing for an MSC study. Your culture system should also support the characteristics needed for subsequent experiments.
+  - value: Support proliferation during expansion, then assess differentiation potential when your research calls for it.
+    children: []
+buttonLink: ''
+buttonText: ''
 backgroundColor: ''

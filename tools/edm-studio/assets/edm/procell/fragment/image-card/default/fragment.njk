@@ -1,106 +1,83 @@
 <link rel="stylesheet" href="@system/css/reset.css" />
 <link rel="stylesheet" href="@root/procell/css/standard-default.css" />
+<table cellspacing="0" cellpadding="0" border="0">
+  <colgroup>
+    <col width="{{ template.leftGap | default('10px', true) }}" />
+    <col />
+    <col width="{{ template.rightGap | default('10px', true) }}" />
+  </colgroup>
+  <tbody>
+    {% if topGap %}
+    <tr>
+      <td colspan="3" style="height: {{ topGap }}"></td>
+    </tr>
+    {% endif %} {% if title %}
+    <tr>
+      <td></td>
+      <td>
+        <span class="rectangle-title"><span class="title-mark title-mark-rectangle"></span>{{ title | safe }}</span>
+      </td>
+      <td></td>
+    </tr>
 
-<tr>
-  <td></td>
-  <td colspan="2">
-    <table cellspacing="0" cellpadding="0" border="0">
-      <colgroup>
-        <col width="30%" />
-        <col />
-      </colgroup>
+    <tr>
+      <td colspan="3" class="h-[12px]"></td>
+    </tr>
+    {% endif %}
+    <tr>
+      <td></td>
+      <td>
+        <table cellspacing="0" cellpadding="0" border="0">
+          <colgroup>
+            <col {% if imageColumnWidth %}width="{{ imageColumnWidth }}" {% endif %} />
+            <col />
+          </colgroup>
 
-      <tbody>
-        <tr>
-          <td colspan="2">
-            <span class="rectangle-title"
-              ><span class="title-mark title-mark-rectangle"></span>{{ text7 }}</span
-            >
-          </td>
-        </tr>
+          <tbody class="align-top">
+            {% for item in lists %}
+            <tr>
+              <td rowspan="2" class="image-box pb-[5px] pr-[12px]">
+                <a {% if item.link %}href="{{ item.link }}"{% endif %} class="rounded-[5px] overflow-hidden">
+                  <img src="{{ item.image }}" />
+                </a>
+              </td>
+              <td class="h-[0px] text-size-[14px]">
+                <p class="pb-[6px] color-cyan"><strong>{{ item.application }}</strong></p>
+                <p class="text-size-[24px]"><strong>{{ item.title | safe }}</strong></p>
 
-        <tr>
-          <td colspan="2" class="h-[12px]"></td>
-        </tr>
+                {% for desc in item.description %}
+                <p class="{% if loop.first %}pt-[8px]{% endif %} {% if not loop.last %}pb-[8px]{% endif %}">{{ desc.value | safe }}</p>
+                {% endfor %}
+              </td>
+            </tr>
 
-        <tr>
-          <td rowspan="2" class="image-box pb-[5px] pr-[12px]">
-            <img src="{{ image1 }}" />
-          </td>
-          <td class="h-[0px] text-size-[14px]">
-            <p class="pb-[6px]"><strong>{{ text8 }}</strong></p>
-            <p class="pb-[6px]"><strong>{{ text9 }}</strong></p>
-            <p>{{ text10 }}</p>
-            <p><strong class="color-secondary">{{ text11 }}</strong>{{ text12 }}</p>
-          </td>
-        </tr>
+            <tr style="{% if not loop.last %}border-bottom: 1px solid #ebebeb;{% endif %}">
+              <td class="h-[0px] text-right pt-[8px] {% if not loop.last %}pb-[8px]{% endif %}">
+                {% if item.buttonText %}
+                <a
+                  {% if item.link %}href="{{ item.link }}"
+                  {% endif %}
+                  class="button-orange decoration-none text-center text-size-[14px] bg-secondary font-bold"
+                  >{{ item.buttonText }}</a
+                >
+                {% endif %}
+              </td>
+            </tr>
 
-        <tr class="[border-bottom:1px_solid_#ebebeb]">
-          <td class="h-[0px] text-right pt-[8px] pb-[8px]">
-            <a
-              {% if link4 %}href="{{ link4 }}"
-              {% endif %}
-              class="button-orange decoration-none text-center text-size-[14px] bg-secondary font-bold"
-              >{{ text13 }}</a
-            >
-          </td>
-        </tr>
-
-        <tr>
-          <td colspan="2" class="h-[10px]"></td>
-        </tr>
-
-        <tr>
-          <td rowspan="2" class="image-box pb-[5px] pr-[12px]">
-            <img src="{{ image2 }}" />
-          </td>
-          <td class="h-[0px] text-size-[14px]">
-            <p class="pb-[6px]"><strong>{{ text14 }}</strong></p>
-            <p class="pb-[6px]"><strong>{{ text15 }}</strong></p>
-            <p>{{ text16 }}</p>
-            <p><strong class="color-secondary">{{ text17 }}</strong>{{ text18 }}</p>
-          </td>
-        </tr>
-
-        <tr class="[border-bottom:1px_solid_#ebebeb]">
-          <td class="h-[0px] text-right pt-[8px] pb-[8px]">
-            <a
-              {% if link5 %}href="{{ link5 }}"
-              {% endif %}
-              class="button-orange decoration-none text-center text-size-[14px] bg-secondary font-bold"
-              >{{ text19 }}</a
-            >
-          </td>
-        </tr>
-
-        <tr>
-          <td colspan="2" class="h-[10px]"></td>
-        </tr>
-
-        <tr>
-          <td rowspan="2" class="image-box pb-[5px] pr-[12px]">
-            <img src="{{ image3 }}" />
-          </td>
-          <td class="h-[0px] text-size-[14px]">
-            <p class="pb-[6px]"><strong>{{ text20 }}</strong></p>
-            <p class="pb-[6px]"><strong>{{ text21 }}</strong></p>
-            <p>{{ text22 }}</p>
-            <p><strong class="color-secondary">{{ text23 }}</strong>{{ text24 }}</p>
-          </td>
-        </tr>
-
-        <tr>
-          <td class="h-[0px] text-right pt-[8px] pb-[8px]">
-            <a
-              {% if link6 %}href="{{ link6 }}"
-              {% endif %}
-              class="button-orange decoration-none text-center text-size-[14px] bg-secondary font-bold"
-              >{{ text25 }}</a
-            >
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </td>
-  <td></td>
-</tr>
+            {% if not loop.last %}
+            <tr>
+              <td colspan="2" style="height: {{ listGap}};"></td>
+            </tr>
+            {% endif %} {% endfor %}
+          </tbody>
+        </table>
+      </td>
+      <td></td>
+    </tr>
+    {% if bottomGap %}
+    <tr>
+      <td colspan="3" style="height: {{ bottomGap }}"></td>
+    </tr>
+    {% endif %}
+  </tbody>
+</table>

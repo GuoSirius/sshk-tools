@@ -1,0 +1,80 @@
+<link rel="stylesheet" href="@system/css/reset.css" />
+<link rel="stylesheet" href="@root/procell/css/standard-default.css" />
+<table cellspacing="0" cellpadding="0" border="0">
+  <colgroup>
+    <col width="{{ template.leftGap | default('10px', true) }}" />
+    <col />
+    <col width="{{ template.rightGap | default('10px', true) }}" />
+  </colgroup>
+  <tbody>
+    {% if topGap %}
+    <tr>
+      <td colspan="3" style="height: {{ topGap }}"></td>
+    </tr>
+    {% endif %} {% if title %}
+    <tr>
+      <td></td>
+      <td>
+        <span class="rectangle-title"><span class="title-mark title-mark-rectangle"></span>{{ title | safe }}</span>
+      </td>
+      <td></td>
+    </tr>
+
+    <tr>
+      <td colspan="3" class="h-[12px]"></td>
+    </tr>
+    {% endif %}
+    <tr>
+      <td></td>
+      <td>
+        <table cellspacing="0" cellpadding="0" border="0">
+          <colgroup>
+            <col {% if imageColumnWidth %}width="{{ imageColumnWidth }}" {% endif %} />
+            <col />
+          </colgroup>
+
+          <tbody class="align-top">
+            {% for item in lists %}
+            <tr>
+              <td rowspan="2" class="image-box pb-[5px] pr-[12px]">
+                <a {% if item.link %}href="{{ item.link }}"{% endif %} class="rounded-[5px] overflow-hidden">
+                  <img src="{{ item.image }}" />
+                </a>
+              </td>
+              <td class="h-[0px] text-size-[14px]">
+                <p class="pb-[6px]"><strong>{{ item.name | safe }}</strong></p>
+                <p class="pb-[6px]"><strong>Cat.No.: {{ item.catNo }}</strong></p>
+                <p>{{ item.description | safe }}</p>
+                <p><strong class="color-secondary">Applications: </strong>{{ item.application | safe }}</p>
+              </td>
+            </tr>
+
+            <tr style="{% if not loop.last %}border-bottom: 1px solid #ebebeb;{% endif %}">
+              <td class="h-[0px] text-right pt-[8px] {% if not loop.last %}pb-[8px]{% endif %}">
+                {% if item.buttonText %}
+                <a
+                  {% if item.link %}href="{{ item.link }}"{% endif %}
+                  class="button-orange decoration-none text-center text-size-[14px] bg-secondary font-bold"
+                  >{{ item.buttonText }}</a
+                >
+                {% endif %}
+              </td>
+            </tr>
+
+            {% if not loop.last %}
+            <tr>
+              <td colspan="2" style="height: {{ listGap}};"></td>
+            </tr>
+            {% endif %} {% endfor %}
+          </tbody>
+        </table>
+      </td>
+      <td></td>
+    </tr>
+    {% if bottomGap %}
+    <tr>
+      <td colspan="3" style="height: {{ bottomGap }}"></td>
+    </tr>
+    {% endif %}
+  </tbody>
+</table>

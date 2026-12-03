@@ -41,7 +41,7 @@
             <tr>
               <td></td>
               <td rowspan="2" class="image-box pr-[12px]">
-                <a href="{{ item.link }}" class="rounded-[5px] overflow-hidden">
+                <a {% if item.link %}href="{{ item.link }}"{% endif %} class="rounded-[5px] overflow-hidden">
                   <img src="{{ item.image }}" />
                 </a>
               </td>
@@ -56,7 +56,7 @@
               <td></td>
               {% if item.buttonText %}
               <td class="text-right pt-[16px]">
-                <a href="{{ item.link }}"
+                <a {% if item.link %}href="{{ item.link }}"{% endif %}
                   class="button font-bold decoration-none !bg-transparent border border-blue color-blue !rounded-[16px]">{{
                   item.buttonText }}</a>
               </td>

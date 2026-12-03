@@ -1,0 +1,25 @@
+imageColumnWidth: 30%
+listGap: 10px
+title: Choose the Right Serum for Your Research
+lists:
+  - image: https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202610281010/serum-01.webp
+    name: Dialyzed Fetal Bovine Serum
+    catNo: '164217'
+    description: Reduces low-molecular-weight components, including glucose and free amino acids, to help control serum-derived substrate contributions in metabolic studies.
+    application: Stable isotope tracing, Glucose and amino acid metabolism
+    link: https://www.procellsystem.com/p/dialyzed-fetal-bovine-serum-164217-95102
+    buttonText: Explore Dialyzed FBS
+  - image: https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202610281010/serum-02.webp
+    name: Charcoal Stripped Fetal Bovine Serum
+    catNo: '164216'
+    description: Reduces endogenous hormones to help limit background hormonal activity when measuring hormone-dependent cellular responses.
+    application: Estrogen and androgen receptor signaling, Endocrine disruptor studies
+    link: https://www.procellsystem.com/p/charcoal-stripped-fetal-bovine-serum-164216-95101
+    buttonText: Explore Charcoal Stripped FBS
+  - image: https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/202610281010/serum-03.webp
+    name: Exosome-Depleted Fetal Bovine Serum
+    catNo: '164222'
+    description: Reduces serum-derived extracellular vesicles to help limit their contribution to samples collected for cell-derived vesicle analysis.
+    application: Extracellular vesicle isolation and characterization · Vesicle-mediated cell communication
+    buttonText: Explore Exosome-Depleted FBS
+    link: https://www.procellsystem.com/p/exosome-depleted-fetal-bovine-serum-164222-95106
