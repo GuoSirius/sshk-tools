@@ -14,6 +14,8 @@ export * from './ipc-result'
 export * from './fs'
 /** 文件内容类别（kind）：列取过滤与选择弹框默认 accept 共用的扩展名白名单 */
 export * from './file-kinds'
+/** 浮层（右键菜单等）自动翻转/钳制定位（纯函数，渲染层共用） */
+export * from './ui-position'
 export * from './trust'
 export * from './pkg-validate'
 export * from './tool-catalog'

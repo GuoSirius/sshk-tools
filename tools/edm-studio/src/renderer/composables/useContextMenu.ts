@@ -1,5 +1,6 @@
-import { computed, ref, type ComputedRef, type Ref } from 'vue'
+import { computed, nextTick, ref, type ComputedRef, type Ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { clampFloatingPosition } from '@sshk/shared'
 import * as yaml from 'js-yaml'
 import { api } from '../tool-api'
 import { replaceTopLevelField } from '../meta-fields'
@@ -79,11 +80,31 @@ export function useContextMenu(deps: ContextMenuDeps): ContextMenu {
   function nodeCanEdit(node: TreeNode): boolean {
     return node.data.source === 'custom' || deps.canEditSystem.value
   }
+  /** 快速连续右键时，只有最后一次打开才允许定位（旧 nextTick 不覆盖新坐标） */
+  let menuSeq = 0
   function onContextMenu(event: MouseEvent, node: TreeNode): void {
     event.preventDefault()
-    menu.value = { x: event.clientX, y: event.clientY, node }
+    const x = event.clientX
+    const y = event.clientY
+    const seq = ++menuSeq
+    menu.value = { x, y, node }
     // 只读节点只留复制/另存为；连这些都没有（如只读类目/根）就不弹空菜单
-    if (menuItems.value.length === 0) menu.value = null
+    if (menuItems.value.length === 0) {
+      menu.value = null
+      return
+    }
+    // 菜单按实际渲染尺寸自动翻转/钳制，避免贴底/贴右被视口裁切
+    void nextTick(() => {
+      if (seq !== menuSeq || !menu.value) return
+      const el = document.querySelector<HTMLElement>('.ctx-menu')
+      if (!el) return
+      const pos = clampFloatingPosition(
+        x, y,
+        { width: el.offsetWidth, height: el.offsetHeight },
+        { width: window.innerWidth, height: window.innerHeight },
+      )
+      menu.value = { x: pos.x, y: pos.y, node }
+    })
   }
   function closeMenu(): void {
     menu.value = null
