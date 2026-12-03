@@ -79,6 +79,8 @@ function onTargetConfirm(payload: { source: unknown; target: unknown }): void {
 
 function nextStep(): void {
   if (!canNext.value) return
+  // 进入第二步时重算推荐（onMounted 时 Excel 还没选，线索为空必然推荐为空——2026-12-03 实锤断点）
+  if (step.value === 1) w.refreshRecommend()
   if (step.value === 2) void w.buildMapping()
   step.value = Math.min(4, step.value + 1)
 }

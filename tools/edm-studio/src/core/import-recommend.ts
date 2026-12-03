@@ -34,10 +34,19 @@ function strArray(v: unknown): string[] {
   return Array.isArray(v) ? v.map((x) => String(x).toLowerCase()) : []
 }
 
-/** 线索与候选语义标签的交集计分（每个命中 +1，并给 reason） */
+/**
+ * 线索→候选语义计分（2026-12-03 定版：tag 子串反向命中）。
+ * 此前为「hints 集合 ∩ tags 集合」精确匹配——但向导喂的线索是整段 Excel 文本/完整文件名（自由文本），
+ * 与受控词表逐字相等的概率≈0，导致推荐恒空（用户实锤「下一步是空的」）。
+ * 中文无分词，唯一可行口径是反向：候选标签是否作为子串出现在线索池中。
+ * 标签 trim 后 <2 字符不参与，防单字误命中；命中即 +1 并列 reason。
+ */
 function scoreSemantic(hints: string[], tags: string[]): { score: number; reason: string } {
-  const h = new Set(hints.map((x) => x.toLowerCase()))
-  const hit = tags.filter((t) => h.has(t.toLowerCase()))
+  const pool = hints.join('\n').toLowerCase()
+  const hit = tags.filter((t) => {
+    const tag = t.toLowerCase().trim()
+    return tag.length >= 2 && pool.includes(tag)
+  })
   return { score: hit.length, reason: hit.length ? `语义命中：${hit.join('、')}` : '' }
 }
 

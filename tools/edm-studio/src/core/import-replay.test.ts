@@ -135,4 +135,27 @@ describe('P2-10 历史需求推荐回放（59 期，片段组合一致率 ≥80%
     expect(total).toBe(58) // 59 期 - 1 个页头更新
     expect(rate).toBeGreaterThanOrEqual(0.8)
   }, 30000)
+
+  /**
+   * 真实链路回归（2026-12-03 用户实锤「下一步是空的」）：
+   * 线索是 20261203-文献解读 文献需求 Excel 的原样自由文本（整段单元格值 + 完整文件名），
+   * 不是理想画像标签——打分必须走 tag 子串反向命中，精确集合匹配在这类输入下恒为 0 分。
+   */
+  it('自由文本线索（整段 Excel 单元格 + 中文文件名）能命中文献/_banner 族，推荐不空', async () => {
+    const model = await loadEdmModel(EDM_ROOT)
+    const catalog: EdmCatalog = unionEdmCatalog(model, { root: '', topCss: [], brands: [] })
+    const result = recommendFromCatalog(catalog, {
+      brandCode: 'elabscience',
+      blocks: ['文献解读文章推广 EDM.jpg'],
+      keywords: [
+        'EDM 头部', 'banner 文案（元素：睡眠、外周血细胞、大脑、脂质代谢等元素）',
+        'banner 加链接：https://www.elabscience.com/resources/application-insights/2646',
+        'A study published in Nature reveals an unexpected link between sleep, peripheral immune cells, and brain lipid metabolism.',
+        'Related Reading & Research Tools',
+      ],
+    })
+    const fams = result.fragments.slice(0, 3).map((h) => h.item.family.code)
+    expect(fams.length).toBeGreaterThan(0) // 恒空即本次用户报障复现
+    expect(fams).toContain('literature')
+  }, 30000)
 })

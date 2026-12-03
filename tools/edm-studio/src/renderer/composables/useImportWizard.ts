@@ -140,18 +140,25 @@ export function useImportWizard() {
   }
 
   async function loadCatalog(): Promise<void> {
-    catalog.value = await api<EdmCatalog>('edm:catalog')
+    try {
+      catalog.value = await api<EdmCatalog>('edm:catalog')
+    } catch (err) {
+      ElMessage.error(`资产目录加载失败：${(err as Error).message}（品牌/模板/片段推荐不可用）`)
+      return
+    }
     selectedBrand.value = selectedBrand.value || catalog.value.brands[0]?.code || ''
     refreshRecommend()
   }
 
   function refreshRecommend(): void {
     if (!catalog.value) return
+    const sheet = excelBook.value?.sheets.find((s) => s.name === activeSheet.value)
     recommend.value = recommendFromCatalog(catalog.value, {
       brandCode: selectedBrand.value,
-      // 效果图区块线索：暂以文件名关键词粗判（不做自动角色硬识别，用户可改）
-      blocks: effectImages.value.map((i) => i.name).filter((n) => /cover|banner|literature|product/i.test(n)),
-      keywords: cells.value.slice(0, 20).map((c) => c.value),
+      // 线索 = 效果图文件名全量（中文文件名如「文献解读…」是重要语义来源，勿按英文关键词 filter 丢弃）
+      blocks: effectImages.value.map((i) => i.name),
+      // 表头 + 前 20 个单元格文本：推荐打分为 tag 子串反向命中，自由文本进池即可，无需分词
+      keywords: [...(sheet?.headers ?? []), ...cells.value.slice(0, 20).map((c) => c.value)],
     })
   }
 
