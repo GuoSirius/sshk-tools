@@ -4,6 +4,7 @@ import * as yaml from 'js-yaml'
 import { AppError } from '@sshk/shared'
 import { normalizeFields, validateModel } from '@sshk/form-schema'
 import { loadEdmModel } from '../edm-manifest.js'
+import { unionEdmCatalog } from '../../core/catalog-union.js'
 import { seedCustomContent, seedSystemContent } from '../edm-seed.js'
 import { validateMetaIdentity } from '../../core/meta-contract.js'
 import { renderSystemPreview, renderSystemCompose, type SystemSelector } from '../../core/system-css.js'
@@ -32,6 +33,19 @@ export function registerContentActions(ctx: EdmIpcContext, handlers: Map<string,
   handlers.set('content:load', async (data: Payload) => {
     const root = ctx.resolveContentRoot(str(data, 'source') === 'custom' ? 'custom' : 'system')
     return await loadEdmModel(root)
+  })
+
+  /**
+   * plans/15 §三：system + custom 双根并集目录（品牌/模板/片段）。
+   * 文件是真相源：分别 loadEdmModel 后合并，品牌按 code 去重、ID 统一 brd_<code>，
+   * 自定义优先但保留 origin 供向导区分「系统 / 自定义」。纯读，不改 DB。
+   */
+  handlers.set('edm:catalog', async () => {
+    const [sys, cus] = await Promise.all([
+      loadEdmModel(ctx.resolveEdmRoot()),
+      loadEdmModel(ctx.resolveContentRoot('custom')),
+    ])
+    return unionEdmCatalog(sys, cus)
   })
 
   handlers.set('content:readFile', async (data: Payload) => {
