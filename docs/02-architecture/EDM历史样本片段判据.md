@@ -4,7 +4,12 @@
 
 用户 2026-12-04 反馈：视觉选片把「文案多的 summary」识别成 literature、把 banner 的提示文案识别成 summary。按用户建议核对了 `D:\workspace\resource\EDM模板` 下 62 期历史 EDM 的 **Excel 文档 / 效果图 / 成品 HTML** 三件套。
 
-**口径边界（用户 14:35 明确）**：这些 EDM 需求来自多个部门、不同人，每人 Excel 写法不同、命名不规范，且片段库只含最近几期、之前大多没入库。因此**历史 Excel 的标签/命名不作为硬判据**，只用于定位模型偏差的根因。判据的唯一真相源是**当前片段库自身的字段骨架**（sample.yaml / meta fields）——它不依赖任何人的 Excel 写法，且随片段库补全自然演进。核心目标是提高片段识别、数据拆分/解析/回填的正确率。
+**口径边界（用户 14:35 明确，2026-12-04 补充分阶段口径）**：这些 EDM 需求来自多个部门、不同人，每人 Excel 写法不同、命名不规范，且片段库只含最近几期、之前大多没入库。因此**历史 Excel 的标签/命名不作为硬判据**，只用于定位模型偏差的根因。判据的真相源是**当前片段库自身的字段骨架**（sample.yaml / meta fields）+ **效果图/示例图的视觉比对**——不依赖任何人的 Excel 写法，且随片段库补全自然演进。
+
+**分阶段主辅（用户 20:48 / 21:41 定版，覆盖原「效果图单一最高权威」口径）**：
+- **第二步选片**：效果图 + 候选版本示例图视觉为主，字段骨架（含同族多版本差异）为强佐证，Excel 结构分析仅辅助，族名/版本名仅参考。族级 aiHint 在认族时优先采纳，版本选择只由示例图承担。
+- **第三步回填**：Excel 内容为主（文案/链接/数值/颜色与样式线索），效果图 OCR 仅补 Excel 缺失、并负责结构对应与局部样式还原；不得用 OCR 覆盖 Excel 已有值。
+- 两段 prompt 措辞与本节同源，改动任一段须同步 §提示词全景与分工。核心目标始终是提高片段识别、数据拆分/解析/回填的正确率。
 
 ## 扫描结果（只读脚本统计）
 
@@ -23,7 +28,7 @@
 | **literature** | `coverImage` + `journal`/`impactFactor`/`doi`/`publicationDate` + `literatureAbstract` + `literatureProductLists` + `detailImageLists` + `abstractButtonText` | 文献封面图 + IF/DOI/日期 + 被引用产品列表 + View More Publications | 标签写法因人而异，不依赖具体命名 |
 | **image-card** | `title` + `lists[image,title,description,link,buttonText]` + `imageColumnWidth`/`listGap` | 「Related Reading & Research Tools」栏目标题 + 2~4 张并排卡片 | 卡片标题/按钮文字可作辅助，不依赖标签命名 |
 
-**判定顺序（固定）**：① 先看当前片段库该族的**字段骨架**（有无封面图/IF/DOI/产品列表、是单段导语还是多卡片、是否只有图+链接）——这是唯一硬判据；② 再看效果图/成品里的视觉锚点；③ 文案主题与 Excel 写法只作最后参考。骨架对不上的一律不选，哪怕主题再像。
+**判定顺序（选片阶段，2026-12-04 分阶段口径）**：① 先看效果图与候选示例图的**视觉比对**（主判据）；② 再核对当前片段库该族的**字段骨架**（有无封面图/IF/DOI/产品列表、是单段导语还是多卡片、是否只有图+链接）——强佐证，骨架明显对不上且视觉也不像的不选；③ 文案主题与 Excel 写法只作最后参考。视觉与骨架综合判断，不再把骨架写成「唯一硬判据」、也不把视觉写成「唯一权威」——两者互为佐证。此顺序仅用于选片；回填阶段的权威是 Excel，见 §分阶段主辅。
 
 **数据拆分/回填同理**：按字段骨架决定拆法——`summaryLists` 的 value/children 必须按「导语 + 要点」逐条拆成数组行，不能整段塞一个控件；`literatureProductLists` 按产品逐条建行；repeater 行必须是对象（key 按 itemFields），裸字符串行会让渲染取到 `String.prototype` 同名函数（此前 `function link() { [native code] }` 事故）。
 
@@ -57,6 +62,34 @@
 - **动态判据层（方案 C）**：`tools/edm-studio/src/core/ai-hint.ts`（`parseAiHint` / `resolveSignatures` / `extraSplitRules` / `extraStyleRules` / `AI_HINT_GEN_PROMPT`）+ `import-llm-spec.ts` 的 `fieldSkeletonText()`。族 meta.yaml 的 `aiHint` + 版本 meta.fields 真实骨架合并进 prompt；
 - **注入点**：`useImportWizard.ts` 选片 prompt 与回填 prompt 均改用 `collectHintCandidates()` → `resolveSignatures()` 动态判据（无 aiHint 族 = 内置基线，行为零变化）；
 - **界面入口**：内容管理 → 片段族节点 → 元数据 →「AI 识别提示」（文本框 + 一键复制生成提示词 + YAML 实时校验），保存走族 `meta.yaml` 的 `aiHint` 段。
+
+## 提示词全景与分工（2026-12-04 统一梳理，改动任一段须同步本节）
+
+导入向导链路共有 **3 段 LLM 提示词 + 5 组注入文本 + 1 段生成提示词**，职责与权威边界如下——这张表是防脱节/防冲突的唯一对照表：
+
+| # | 提示词 | 代码位置 | 阶段 | 主判据 | 辅助 | 明确不做 |
+|---|---|---|---|---|---|---|
+| 1 | 视觉选片 | `useImportWizard.ts:aiRefine()` text 数组 | 第二步 | 效果图 + 候选示例图视觉比对 | 字段骨架/版本骨架差异、Excel 结构、族级 aiHint（认族）、规范原型、族名 | 不按名字望文生义；不凭 Excel 文案选片段；不输出候选外 id |
+| 2 | 数据回填 | `useImportWizard.ts:buildMappingInner()` prompt 数组 | 第三步 | Excel 单元格原文（文案/链接/数值）+ styles 线索 | 效果图 OCR（仅补缺）、族级 aiHint（认族/拆分/样式）、Excel 通用判读规则、规范原型 | 不用 OCR 覆盖 Excel 已有值；不编造 URL/数值；不按名字猜结构 |
+| 3 | 生成 aiHint | `ai-hint.ts:AI_HINT_GEN_PROMPT` | 离线（内容管理复制） | 族内各版本共同结构特征 + 真实 fields | 效果图/Excel 素材 | 不写 fields 清单、不写版本级规则、不包 aiHint 外层键 |
+
+**5 组注入文本**（两段 prompt 共用同一真相源，避免各写一套口径）：
+
+| 文本函数 | 来源 | 用在哪段 | 作用与边界 |
+|---|---|---|---|
+| `fragmentSignatureText(resolveSignatures(...))` | 内置基线 + 族级 aiHint + 真实字段骨架 | ①② | 认族的结构签名；aiHint 只追加不替换，族名不规范时以视觉/骨架为准 |
+| `collectVersionSkeletons()` / `versionSkeletonText()` | 各版本 meta.fields | ①② | 同族多版本骨架差异，⚠️ 标注同名字段跨版本类型不同；选版本看示例图，不靠文字规则 |
+| `excelStructureHint()` | 本地已解析 Excel（sheet/表头/样例行） | ① | 辅助佐证（区块顺序/卡片数），非主判据 |
+| `fieldSplitRules(extraSplitRules(...))` | 内置拆分细则 + 族级 aiHint.splitRules | ② | 复合字段怎么拆；行数看效果图实际记录数，不看 Excel 单元格数 |
+| `prototypeSectionText()` / `excelLabelRules()` | CoDesign 6 类原型 / Excel 通用结构规律 | ② | 仅结构参考与素材清单判读；**不是具体命名硬判据**，各部门命名不规范 |
+
+**防脱节规则（改 prompt 时逐条自检）**：
+1. **主辅顺序**：①视觉为主、②Excel 为主——两段不可混用「唯一权威」措辞（已统一）；
+2. **aiHint 职责**：族级唯一，只负责认族 + 拆分/样式，**不参与版本选择**（版本看示例图）；生成提示词第 7/8 条与此同源；
+3. **骨架与视觉互为佐证**：不再写「骨架唯一硬判据」或「视觉唯一权威」，两者综合判断；
+4. **命名不作判据**：族名/版本名/字段名/Excel 标签名都可能不规范，一律以视觉、字段结构、Excel 原文为准；
+5. **输出契约一致**：生成提示词要求的字符串数组/不包外层键，与 `parseAiHint()` 解析器一致（解析器另有外层键解包与对象项降级兜底）；
+6. **UI 提示同步**：`ImportPage.vue` 的 LabelHint/title 口径须与本表一致（第二步推荐、第三步取值口径）。
 
 ## 新增/修改片段是否需要改提示词？——不需要（方案 C）
 

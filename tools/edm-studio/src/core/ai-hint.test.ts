@@ -133,6 +133,10 @@ describe('AI_HINT_GEN_PROMPT', () => {
     expect(AI_HINT_GEN_PROMPT).toContain('不要限定控件类型')
     expect(AI_HINT_GEN_PROMPT).toContain('少写比写错好')
     expect(AI_HINT_GEN_PROMPT).toContain('各版本 meta.yaml 的 fields 原样')
+    // 字段去向：认族 vs 拆分/样式 vs 版本选择，与两步 prompt 对齐
+    expect(AI_HINT_GEN_PROMPT).toContain('字段去向')
+    expect(AI_HINT_GEN_PROMPT).toContain('splitRules 进回填')
+    expect(AI_HINT_GEN_PROMPT).toContain('版本选择不看 aiHint')
   })
 
   it('fieldSplitRules 不传 extra 时与基线一致', () => {
