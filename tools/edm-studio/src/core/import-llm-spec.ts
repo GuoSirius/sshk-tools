@@ -170,6 +170,63 @@ export function coerceFieldValueFor(f: FieldDef, v: unknown): unknown {
 }
 
 /**
+ * 图片类回填值硬校验（2026-12-04 用户反馈实锤）：切图清单里缺失某图（上传失败/未上传）时，
+ * 模型会无视「值必须用清单里的 url 原文」约束，按其它 URL 的模式 + 切图文件名「编造」地址
+ * （如剥掉 -hash8 的原名 URL `xxx/serum-01.png`），落库后 OSS 上对象不存在、预览必挂。
+ * 递归清洗 image / image-list（含 repeater/table 行内图片子字段）：凡不在已上传切图 URL
+ * 清单中的图片地址一律置空/剔除；非图片字段原样保留。allowed 为空时不清洗
+ * （本次没有已上传切图，无从比对，避免误伤 Excel 里的真实图片 URL）。
+ */
+export interface ImageUrlSanitizeResult {
+  value: unknown
+  stripped: number
+}
+
+export function stripUnknownImageUrls(
+  f: FieldDef,
+  v: unknown,
+  allowed: ReadonlySet<string>,
+): ImageUrlSanitizeResult {
+  if (!allowed.size) return { value: v, stripped: 0 }
+  if (f.type === 'image') {
+    const s = typeof v === 'string' ? v.trim() : ''
+    if (s && !allowed.has(s)) return { value: '', stripped: 1 }
+    return { value: v, stripped: 0 }
+  }
+  if (f.type === 'image-list') {
+    const arr = Array.isArray(v) ? v : typeof v === 'string' && v.trim() ? [v] : []
+    let stripped = 0
+    const kept = arr.filter((x) => {
+      const ok = typeof x === 'string' && allowed.has(x.trim())
+      if (!ok) stripped++
+      return ok
+    })
+    return { value: kept, stripped }
+  }
+  if (f.type === 'repeater' || f.type === 'table') {
+    if (!Array.isArray(v)) return { value: v, stripped: 0 }
+    const subDefs: FieldDef[] = f.type === 'table'
+      ? (f.columns ?? []).map((c) => ({ key: c.key, label: c.label, type: c.cellType ?? 'input' }))
+      : (f.itemFields ?? [])
+    if (!subDefs.length) return { value: v, stripped: 0 }
+    let stripped = 0
+    const rows = v.map((row) => {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) return row
+      const out: Record<string, unknown> = { ...(row as Record<string, unknown>) }
+      for (const sub of subDefs) {
+        if (!sub.key || out[sub.key] === undefined) continue
+        const r = stripUnknownImageUrls(sub, out[sub.key], allowed)
+        stripped += r.stripped
+        out[sub.key] = r.value
+      }
+      return out
+    })
+    return { value: rows, stripped }
+  }
+  return { value: v, stripped: 0 }
+}
+
+/**
  * strict 渲染兜底（2026-12-04 生成失败实锤）：按字段声明补齐 data 中缺失/为 null 的 key。
  * 表单交互天然为每个字段写入值（哪怕空串）；导入向导数据经 LLM 只写有内容的字段，
  * 未填字段没有 key —— strict 模板输出 `{{ subject }}`（模板第 21 行标题）即抛

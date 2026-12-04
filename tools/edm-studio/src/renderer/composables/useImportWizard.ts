@@ -8,7 +8,7 @@ import { api, llmApi, type LlmProviderLite, type LlmContentPart } from '../tool-
 import { host } from '../host'
 import { applyDefaults, normalizeFields, validateModel, type FieldDef } from '@sshk/form-schema'
 import type { ExcelBook } from '../../core/import-excel'
-import { coerceFieldValueFor, fieldSkeletonText, fieldSpecOf, groupExcelRows } from '../../core/import-llm-spec'
+import { coerceFieldValueFor, fieldSkeletonText, fieldSpecOf, groupExcelRows, stripUnknownImageUrls } from '../../core/import-llm-spec'
 import { excelLabelRules, fieldSplitRules, fragmentSignatureText, prototypeSectionText } from '../../core/fragment-signatures'
 import { extraSplitRules, parseAiHint, resolveSignatures, type FragmentHintCandidate } from '../../core/ai-hint'
 import type { EdmCatalog, CatalogVersion, CatalogBrand, CatalogFamily } from '../../core/catalog-union'
@@ -749,7 +749,7 @@ export function useImportWizard() {
         '③ 列表类字段（type=repeater/table）必须逐项拆分新增：效果图里有几条记录（几篇文章/几个产品/几行数据），value 就输出几行对象；每行必须是对象且严格按 itemFields/columns 的 key 组键（缺的子键给空字符串），绝不能把整段文本、单个单元格或裸 URL 当作一行。',
         '⚠️ 行对象的键必须是字段清单里列出的 key（通常是英文，如 image/title/description/link/buttonText），绝对不能用中文 label（图片/标题/描述/链接）当键——用了中文键的值全部不会被表单识别，列表会显示为空行。例：itemFields 的 key 为 [image,title,description,link,buttonText] 时，一行 = {"image":"","title":"Free Energy Metabolism Guide","description":"Complete workflows…","link":"https://…","buttonText":"Download"}。若字段清单里某子键标注了 (repeater)（如 description(repeater)[value]），该子键的值是对象数组 [{"value":"段落"}] 而不是字符串；行内子键是否还有更深层结构，一律以字段清单的嵌套标注为准。',
         '④ 链接对号入座（三种形态都要识别）：单元格 link=该格超链接地址；value 里 http(s) 开头的纯 URL 文本；以及「说明文字+URL」混合格（如 "banner 加链接：https://…"、"左侧图片和 Download 按钮加链接：https://…"）——说明文字指明了链接的归属（哪个片段的哪个控件/按钮），要填的值只是其中的 URL，说明文字本身不要填进任何控件。把拆出的 URL 对应到 url 类字段或 repeater 行内的链接子字段（如「查看原文/报名/Download/Learn More」按钮的跳转地址）；同一 URL 被多个控件共用（如"左侧图片和 Download 按钮加链接"）时逐个字段都填上；不要把链接当普通文案填，也不要张冠李戴到别的行。',
-        '⑤ 切图对号入座：切图清单（name=切图文件名，url=上传后地址）来自效果图切分。把每张切图与效果图对比，填到对应片段的 image/image-list 字段或 repeater 行内图片子字段，值必须用清单里的 url 原文；image-list 按效果图顺序组数组。',
+        '⑤ 切图对号入座：切图清单（name=切图文件名，url=上传后地址）来自效果图切分。把每张切图与效果图对比，填到对应片段的 image/image-list 字段或 repeater 行内图片子字段，值必须用清单里的 url 原文；image-list 按效果图顺序组数组。清单里没有的切图（未上传或上传失败），对应图片字段一律留空字符串——绝不能按文件名、效果图猜测或仿造其它 URL 的模式编造图片地址（编造的地址在服务器上不存在，无法预览）。',
         '⑥ 值与来源标注：值取 Excel 原文（source 填 Excel 坐标如 "Excel B3"，超链接格填 "Excel C4链接"）；Excel 缺失的字段才从效果图 OCR 识别文字内容（source 填 "效果图识别"）；切图回填的 source 填 "切图 文件名"；两者都没有则留空字符串。效果图中看不清或不带精确数值的字段（如百分比、像素、间距类），一律留空字符串——不许猜测编造数值。',
         `字段清单（target=template 是模板字段，其余为对应片段的字段；repeater/table 按 itemFields/columns 组对象）：${fieldSpec}`,
         headers.length ? `Excel 首行表头：${JSON.stringify(headers)}` : 'Excel 无表头（素材清单形态，见上文说明）',
@@ -776,6 +776,9 @@ export function useImportWizard() {
         // 值经 coerceFieldValueFor 按字段类型清洗（repeater/table 行必须为对象，非对象行丢弃；标量拒收对象）
         // ——杜绝 [object Object] / `function link() { [native code] }` 类形状污染落库（2026-12-04 用户反馈实锤）
         let filled = 0
+        const allowedUrls = new Set(cutUpload.value?.urls ?? [])
+        // AI 本次实际写过的（target,key），供切图 URL 硬校验只清洗 AI 产出值（手改/Excel 初值不误伤）
+        const aiFilledKeys = new Map<string, string[]>()
         for (const g of mappingGroups.value) {
           const allowed = new Set(g.fields.filter((f) => f.type !== 'section').map((f) => f.key))
           for (const m of arr) {
@@ -787,8 +790,31 @@ export function useImportWizard() {
               g.data[m.key] = v
               g.sources[m.key] = String(m.source ?? 'AI')
               filled++
+              const ks = aiFilledKeys.get(g.key) ?? []
+              ks.push(m.key)
+              aiFilledKeys.set(g.key, ks)
             }
           }
+        }
+        // 切图 URL 硬校验（2026-12-04 用户反馈实锤）：切图清单缺失某图时模型会按其它 URL 模式 +
+        // 文件名编造地址（如剥掉 -hash8 的原名 URL），落库后对象不存在无法预览。AI 填过的图片类
+        // 字段值凡不在已上传切图清单中一律清空，宁缺毋滥（清空后走 validateGroups 必填拦截）。
+        let strippedUrls = 0
+        for (const g of mappingGroups.value) {
+          const keys = aiFilledKeys.get(g.key)
+          if (!keys?.length || !allowedUrls.size) continue
+          for (const k of keys) {
+            const f = g.fields.find((x) => x.key === k)
+            if (!f) continue
+            const r = stripUnknownImageUrls(f, g.data[k], allowedUrls)
+            if (r.stripped) {
+              g.data[k] = r.value
+              strippedUrls += r.stripped
+            }
+          }
+        }
+        if (strippedUrls) {
+          ElMessage.warning(`已清除 ${strippedUrls} 个不在已上传切图清单中的图片地址（对应切图可能未上传成功），请重新上传切图后解析回填或手工补图`)
         }
         ElMessage.success(`AI 已填充 ${filled} 个字段（Excel 为主、效果图识别为辅），请逐组确认`)
       }

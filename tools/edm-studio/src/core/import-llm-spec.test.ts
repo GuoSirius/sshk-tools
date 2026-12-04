@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FieldDef } from '@sshk/form-schema'
 import type { ExcelCell } from './import-excel.js'
-import { coerceFieldValueFor, fillDeclaredFields, fieldSkeletonText, fieldSpecOf, groupExcelRows } from './import-llm-spec.js'
+import { coerceFieldValueFor, fillDeclaredFields, fieldSkeletonText, fieldSpecOf, groupExcelRows, stripUnknownImageUrls } from './import-llm-spec.js'
 
 describe('fieldSpecOf', () => {
   it('普通字段只带 key/label/type；容器字段展开 itemFields/columns 子结构', () => {
@@ -235,5 +235,59 @@ describe('fillDeclaredFields', () => {
   it('fields 为空/undefined 时原样返回副本', () => {
     expect(fillDeclaredFields(undefined, { a: 1 })).toEqual({ a: 1 })
     expect(fillDeclaredFields([], { a: 1 })).toEqual({ a: 1 })
+  })
+})
+
+describe('stripUnknownImageUrls（切图 URL 硬校验，2026-12-04 编造地址实锤）', () => {
+  const allowed = new Set(['https://oss.example.com/edm/serum-01-a1b2c3d4.png'])
+
+  it('image 字段：编造 URL（剥 hash 原名）清空，清单内 URL 保留', () => {
+    const f: FieldDef = { key: 'img', label: '图', type: 'image' }
+    expect(stripUnknownImageUrls(f, 'https://oss.example.com/edm/serum-01.png', allowed))
+      .toEqual({ value: '', stripped: 1 })
+    expect(stripUnknownImageUrls(f, 'https://oss.example.com/edm/serum-01-a1b2c3d4.png', allowed))
+      .toEqual({ value: 'https://oss.example.com/edm/serum-01-a1b2c3d4.png', stripped: 0 })
+    // 空值不计数
+    expect(stripUnknownImageUrls(f, '', allowed)).toEqual({ value: '', stripped: 0 })
+  })
+
+  it('image-list：剔除清单外元素、保留清单内元素与顺序', () => {
+    const f: FieldDef = { key: 'imgs', label: '图集', type: 'image-list' }
+    const r = stripUnknownImageUrls(f, [
+      'https://oss.example.com/edm/serum-01-a1b2c3d4.png',
+      'https://oss.example.com/edm/fake.png',
+    ], allowed)
+    expect(r).toEqual({ value: ['https://oss.example.com/edm/serum-01-a1b2c3d4.png'], stripped: 1 })
+  })
+
+  it('repeater 行内 image 子字段递归清洗，文本子键不动', () => {
+    const f: FieldDef = {
+      key: 'cards', label: '卡', type: 'repeater',
+      itemFields: [
+        { key: 'image', label: '图', type: 'image' },
+        { key: 'title', label: '标题', type: 'input' },
+      ],
+    }
+    const r = stripUnknownImageUrls(f, [
+      { image: 'https://oss.example.com/edm/fake-01.png', title: '标题' },
+      { image: 'https://oss.example.com/edm/serum-01-a1b2c3d4.png', title: '标题2' },
+    ], allowed)
+    expect(r.stripped).toBe(1)
+    expect(r.value).toEqual([
+      { image: '', title: '标题' },
+      { image: 'https://oss.example.com/edm/serum-01-a1b2c3d4.png', title: '标题2' },
+    ])
+  })
+
+  it('allowed 为空时不清洗（无已上传切图，避免误伤 Excel 真实图片 URL）', () => {
+    const f: FieldDef = { key: 'img', label: '图', type: 'image' }
+    expect(stripUnknownImageUrls(f, 'https://x.com/a.png', new Set()))
+      .toEqual({ value: 'https://x.com/a.png', stripped: 0 })
+  })
+
+  it('非图片字段原样保留', () => {
+    const f: FieldDef = { key: 'url', label: '链接', type: 'url' }
+    expect(stripUnknownImageUrls(f, 'https://anywhere.com/page', allowed))
+      .toEqual({ value: 'https://anywhere.com/page', stripped: 0 })
   })
 })

@@ -197,6 +197,13 @@ export default defineConfig(({ mode }) => {
     resolve: { alias: [...sshkAlias, { find: /^cpu-features$/, replacement: cpuFeaturesStub }] },
     define: { ...DEV_DEFINE, ...APP_COMMIT_DEFINE, ...BUILTIN_DEFINE, ...AUTO_UPDATE_DEFINE, ...BAKED_ENV_DEFINE },
     build: {
+      // dev watch 重建竞态修复（2026-12-04 用户反馈「主进程改码后偶发 import 异常、重启多次才行」）：
+      // vite:prepare-out-dir 插件在每次 watch 重建的 renderStart 就清空 out/main，重建窗口
+      // （本仓主包重建常达数秒）内仍在运行的旧主进程一旦懒加载 chunk（云 SDK import() 等）
+      // 必 ERR_MODULE_NOT_FOUND，且旧进程引用的是旧 hash 文件、重试永远等不回来，只能重启。
+      // dev 下改为不清空：新旧 chunk 并存，旧进程懒加载照常可用；electron-vite 在 closeBundle
+      // 后自动重启主进程，新进程读到完整新产物。旧 hash 文件仅 dev 残留，build/preview 会清。
+      emptyOutDir: mode === 'development' ? false : undefined,
       rollupOptions: {
         // 显式声明主进程入口：index 是 Electron 主进程；utility-host-entry 是
         // utilityProcess 沙箱子进程的加载器（加载外部包 main）。两者都需独立产物。
