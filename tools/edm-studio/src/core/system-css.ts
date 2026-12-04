@@ -77,6 +77,11 @@ function versionDirOf(root: string, sel: SystemSelector): string {
   return sel.versionDir ? path.join(base, sel.versionDir) : base
 }
 
+/** 渲染错误提示用的版本可读名（selector 无 label 字段，按品牌/族/版本拼） */
+function selectorLabel(sel: SystemSelector): string {
+  return `${sel.brandCode}/${sel.familyCode}${sel.versionDir ? `/${sel.versionDir}` : ''}`
+}
+
 /** 读版本目录下的 njk 源文件内容；无源文件返回 null */
 async function readSourceOf(dir: string): Promise<string | null> {
   try {
@@ -164,7 +169,7 @@ export async function renderSystemPreview(
   const cssFiles = explicit ? bundle.refs : await collectSystemCss(root, sel)
 
   if (sel.kind === 'fragment') {
-    const body = renderFragmentHtml({ html, data: sample, meta: opts.meta, render: { strict: false, autoEscape: true } })
+    const body = renderFragmentHtml({ html, data: sample, meta: opts.meta, render: { strict: false, autoEscape: true }, label: selectorLabel(sel) })
     return { html: injectCssIntoHead(body, cssBundle), cssFiles }
   }
 
@@ -176,6 +181,7 @@ export async function renderSystemPreview(
     render: { strict: false, autoEscape: true },
     cssBundle,
     roots: cssCtx(root, dir, opts) as TemplateRoots,
+    label: selectorLabel(sel),
   })
   return { html: stages.assembled, cssFiles }
 }
@@ -264,6 +270,7 @@ export async function renderSystemCompose(
       slot: r.slot,
       order: r.order,
       repeat: r.repeat,
+      label: selectorLabel(r.selector),
     })
   }
 
@@ -276,6 +283,7 @@ export async function renderSystemCompose(
     strict: false,
     resolvedCss: bundle.css,
     roots: cssCtx(root, templateDir, opts) as TemplateRoots,
+    label: selectorLabel(templateSel),
   })
   return {
     html: stages.assembled,

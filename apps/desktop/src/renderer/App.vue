@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { isDevFeaturesEnabled, SSHK_DEV } from '@sshk/shared'
+import { provideToolNav } from '@sshk/ui-kit'
 import type { ToolCatalogPayload, ToolMenu, ToolRuntimeState } from '@sshk/shared'
 import { useToolCatalog } from './composables/useToolCatalog'
 import { useUpdateBanner } from './composables/useUpdateBanner'
@@ -32,6 +33,10 @@ provide(TRANSFER_PANEL_KEY, transferPanel)
 const route = useRoute()
 const router = useRouter()
 const activeToolId = computed(() => (route.params.toolId as string | undefined) ?? null)
+// 工具内菜单跳转（2026-12-04）：宿主持有 router，工具经 ui-kit inject 消费，禁工具反向依赖 vue-router
+provideToolNav((menu) => {
+  if (activeToolId.value) void router.push('/tool/' + activeToolId.value + '/' + menu)
+})
 // 应用管理路由（P4-2）：/app/:module/:page? 独立于桌面与工具宿主的第三容器
 const isAdminRoute = computed(() => route.path === '/app' || route.path.startsWith('/app/'))
 // 台账 #181：应用管理入口二态——「返回」回到进入 /app 前的路由页面。

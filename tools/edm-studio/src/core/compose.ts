@@ -11,7 +11,6 @@ import { buildRenderMeta, EMPTY_RENDER_META, type RenderMeta } from './render-me
 import { renderFragmentHtml, renderMail, type RenderStages } from './render.js'
 import type { TemplateRoots, MemoryTemplates } from './template-loader.js'
 import { collectCss, type CssSource } from './css-bundle.js'
-import { AppError } from '@sshk/shared'
 
 export interface ComposePlacement {
   /** 片段 njk 源码 */
@@ -30,6 +29,8 @@ export interface ComposePlacement {
   repeat?: number
   /** 片段展示名（仅用于渲染报错定位，2026-11-25：strict 报错原先不带上下文难排查） */
   label?: string
+  /** 片段字段声明（2026-12-04：strict 错误带出缺失字段名与中文 label） */
+  fields?: readonly unknown[]
 }
 
 export interface ComposeInput {
@@ -53,6 +54,10 @@ export interface ComposeInput {
   memoryTemplates?: MemoryTemplates
   /** 落盘模板名（磁盘优先；提供时 renderMail 走 env.render） */
   templateName?: string
+  /** 模板展示名（strict 错误定位：提示是哪个模板缺数据） */
+  label?: string
+  /** 模板字段声明（strict 错误定位：带出字段名与中文 label） */
+  fields?: readonly unknown[]
 }
 
 export interface ComposeResult extends RenderStages {
@@ -71,19 +76,17 @@ export function buildBindings(
   placements.forEach((p, i) => {
     if (!p.slot || !p.html.trim()) return
     const repeat = Math.max(1, Math.floor(p.repeat ?? 1))
-    let html: string
-    try {
-      html = renderFragmentHtml({
-        html: p.html,
-        data: p.data ?? fallback,
-        meta: p.meta ?? EMPTY_RENDER_META,
-        templateCtx,
-        render: { strict, autoEscape: true },
-      })
-    } catch (err) {
-      // strict 渲染失败（缺字段/语法错）带片段上下文重抛，替代「unknown path Line x」式裸错
-      throw new AppError(`片段「${p.label ?? p.slot}」渲染失败：${(err as Error).message}`, 'validation')
-    }
+    // 错误定位统一在 renderFragmentHtml 核心层完成（模板/片段/所有渲染路径同口径），
+    // 这里只负责把展示名与字段声明透传下去，不再二次包装避免错误消息叠床架屋。
+    const html = renderFragmentHtml({
+      html: p.html,
+      data: p.data ?? fallback,
+      meta: p.meta ?? EMPTY_RENDER_META,
+      templateCtx,
+      render: { strict, autoEscape: true },
+      label: p.label ?? p.slot,
+      fields: p.fields,
+    })
     const list = grouped.get(p.slot) ?? []
     for (let r = 0; r < repeat; r++) list.push({ order: p.order ?? i, html })
     grouped.set(p.slot, list)
@@ -155,6 +158,8 @@ export async function compose(input: ComposeInput): Promise<ComposeResult> {
     roots: input.roots,
     memoryTemplates: input.memoryTemplates,
     templateName: input.templateName,
+    label: input.label,
+    fields: input.fields,
   })
   return { ...stages, assembledTemplate: buildAssembledTemplate(input.templateHtml, input.placements), bindings }
 }

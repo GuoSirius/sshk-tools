@@ -6,7 +6,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Check } from '@element-plus/icons-vue'
-import { ImagePickField, LabelHint, PickField, ProviderModelSelect } from '@sshk/ui-kit'
+import { ImagePickField, LabelHint, PickField, ProviderModelSelect, useToolNav } from '@sshk/ui-kit'
 import { UploadTargetDialog, createHostImageLibrary } from '@sshk/file-picker'
 import { api } from '../tool-api'
 import { host } from '../host'
@@ -21,6 +21,7 @@ import { fillDeclaredFields } from '../../core/import-llm-spec'
 
 const w = useImportWizard()
 const toolId = useToolId()
+const nav = useToolNav()
 const targetLibrary = createHostImageLibrary(toolId.value, host.upload)
 const step = ref(1)
 const generating = ref(false)
@@ -234,7 +235,16 @@ async function generate(): Promise<void> {
       data,
     })
     await api('mail:generate', { _id: mail._id })
-    ElMessage.success('邮件已生成，请到邮件管理查看')
+    // 生成成功不静默停留：明确询问是否去邮件管理列表查看（用户 2026-12-04 反馈）
+    try {
+      await ElMessageBox.confirm('邮件已生成完成。是否前往邮件管理列表查看？', '生成成功', {
+        type: 'success', confirmButtonText: '前往邮件管理', cancelButtonText: '留在导入页',
+        closeOnClickModal: false, closeOnPressEscape: false,
+      })
+      nav('mails')
+    } catch {
+      // 取消 = 留在导入页，无需提示
+    }
   } catch (err) {
     ElMessage.error(`生成失败：${(err as Error).message}`)
   } finally {

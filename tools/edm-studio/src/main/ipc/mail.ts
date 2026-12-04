@@ -168,6 +168,7 @@ export function registerMailActions(ctx: EdmIpcContext, handlers: Map<string, Ac
       order: b.order,
       repeat: b.repeat,
       label: `${name ?? fv.fragmentId}（${b.slot}）`,
+      fields: fv.fields,
     }))
     const stages = await compose({
       templateHtml: cssResult.htmls[0] ?? tv.source.html,
@@ -175,6 +176,8 @@ export function registerMailActions(ctx: EdmIpcContext, handlers: Map<string, Ac
       data: mailData,
       meta: cssResult.metas[0],
       strict: true,
+      label: tv.label ?? tv.templateId,
+      fields: tv.fields,
       resolvedCss: cssResult.css,
       roots: cssResult.roots,
     })
@@ -216,6 +219,7 @@ export function registerMailActions(ctx: EdmIpcContext, handlers: Map<string, Ac
       order: typeof p['order'] === 'number' ? (p['order'] as number) : undefined,
       repeat: typeof p['repeat'] === 'number' ? (p['repeat'] as number) : undefined,
       label: fv.label ?? '片段',
+      fields: fv.fields,
     }))
     const stages = await compose({
       templateHtml: cssResult.htmls[0] ?? tv.source.html,
@@ -223,6 +227,8 @@ export function registerMailActions(ctx: EdmIpcContext, handlers: Map<string, Ac
       data: (data['mailData'] as Record<string, unknown>) ?? {},
       meta: cssResult.metas[0],
       strict: false,
+      label: tv.label ?? tv.templateId,
+      fields: tv.fields,
       resolvedCss: cssResult.css,
       roots: cssResult.roots,
     })

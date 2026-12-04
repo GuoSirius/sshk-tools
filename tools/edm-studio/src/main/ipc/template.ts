@@ -125,6 +125,8 @@ export function registerTemplateActions(ctx: EdmIpcContext, handlers: Map<string
       strict: false,
       outputRoot: ctx.outputRoot,
       unoEnabled: true,
+      label: v.label ?? id,
+      fields: v.fields,
     })
     return { html: stages.assembled }
   })

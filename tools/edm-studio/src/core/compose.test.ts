@@ -93,6 +93,6 @@ describe('compose strict 渲染报错定位（2026-11-25 用户反馈）', () =>
         data: {},
         strict: true,
       }),
-    ).rejects.toThrow('片段「页头」渲染失败')
+    ).rejects.toThrow('片段「页头」第 1 行字段「logoLink」未填或缺失声明')
   })
 })

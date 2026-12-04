@@ -1,5 +1,7 @@
 import nunjucks from 'nunjucks'
 import juice from 'juice'
+import { AppError } from '@sshk/shared'
+import { renderErrorHint } from './render-error.js'
 import { EDM_JUICE_OPTIONS } from './juice-options.js'
 import { htmlMinify } from './minify.js'
 import { createHash } from 'node:crypto'
@@ -25,6 +27,10 @@ export interface RenderInput {
   memoryTemplates?: MemoryTemplates
   /** 落盘模板名（磁盘优先）：提供时用 env.render(name) 走 loader，否则 renderString(templateHtml) */
   templateName?: string
+  /** 模板展示名（strict 错误定位：提示是哪个模板缺数据） */
+  label?: string
+  /** 模板字段声明（strict 错误定位：带出字段名与中文 label） */
+  fields?: readonly unknown[]
 }
 
 export interface RenderStages {
@@ -57,9 +63,19 @@ export async function renderMail(input: RenderInput): Promise<RenderStages> {
   // 需求 2：有 roots 时挂 loader（extends/include/import 可解析）；有 templateName 走磁盘优先，否则字符串回落
   const loader = input.roots ? new TemplateLoader(input.roots, input.memoryTemplates) : undefined
   const env = makeEnv(input.render.strict, input.render.autoEscape, loader)
-  const rendered = loader && input.templateName
-    ? env.render(input.templateName, context)
-    : env.renderString(input.templateHtml, context)
+  let rendered: string
+  try {
+    rendered = loader && input.templateName
+      ? env.render(input.templateName, context)
+      : env.renderString(input.templateHtml, context)
+  } catch (err) {
+    // 渲染层统一错误定位（2026-12-04 用户：所有渲染点都要提示哪个模板/片段缺数据）：
+    // nunjucks 裸错只有行号，包装成「模板「X」第 N 行字段「key / 中文名」未填或缺失声明」。
+    // 原始错误落控制台供深度排查，不塞进用户 toast。
+    if (err instanceof AppError) throw err
+    console.warn('[edm] 模板渲染原始错误：', err)
+    throw new AppError(renderErrorHint('模板', input.label ?? '未命名模板', input.templateHtml, err, input.fields), 'validation')
+  }
   // extends 母版带入的 stylesheet link（block 外的 @system/… 等逻辑 URI）在渲染后才出现，
   // 其 CSS 已由 resolveCssBundle 收集进 cssBundle —— 渲染后统一剥离，避免逻辑 URI 残留产物。
   // 仅在 CSS 链路内（cssBundle 显式传入）剥离，裸调用 renderMail 保持原样。
@@ -88,6 +104,10 @@ export interface RenderFragmentInput {
   /** 宿主模板 ctx，整体挂 template.*（不合并覆盖片段字段）；片段独立开发/预览时省略 */
   templateCtx?: Record<string, unknown>
   render: { strict: boolean; autoEscape: boolean }
+  /** 片段展示名（strict 错误定位：提示是哪个片段缺数据） */
+  label?: string
+  /** 片段字段声明（strict 错误定位：带出字段名与中文 label） */
+  fields?: readonly unknown[]
 }
 
 /**
@@ -104,7 +124,13 @@ export function renderFragmentHtml(input: RenderFragmentInput): string {
   // 未选模板（片段独立开发/预览）时 template=null：nunjucks 中空对象 {} 为 truthy 会让守卫失效，
   // 必须用 null 使 {% if template %} 为假；有模板时整体挂模板 ctx（不合并覆盖片段字段）
   ctx.template = input.templateCtx ?? null
-  return env.renderString(input.html, ctx)
+  try {
+    return env.renderString(input.html, ctx)
+  } catch (err) {
+    if (err instanceof AppError) throw err
+    console.warn('[edm] 片段渲染原始错误：', err)
+    throw new AppError(renderErrorHint('片段', input.label ?? '未命名片段', input.html, err, input.fields), 'validation')
+  }
 }
 
 /** 兼容旧签名：片段 njk + 数据 → HTML（不注入 meta/template，供既有调用点使用） */
