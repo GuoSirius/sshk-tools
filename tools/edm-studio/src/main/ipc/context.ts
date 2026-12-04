@@ -40,6 +40,8 @@ export interface EdmIpcContext {
   resolveContentRoot(source: string): string
   /** 示例数据覆盖层根（2026-11-24：只读系统内容的 sample.yaml 用户改动落 userData，设计文件不进这里） */
   resolveOverrideRoot(): string
+  /** sample.webp 镜像根（plans/15 v7 §9.3：build·system 的示例截图落 <userData>/edm-samples） */
+  resolveSamplesRoot(): string
   /** 相对路径规范化（POSIX 分隔，渲染层统一用 /） */
   relOf(file: string): string
 }
@@ -93,6 +95,9 @@ export function createEdmIpcContext(deps: EdmIpcDeps): EdmIpcContext {
   function resolveOverrideRoot(): string {
     return path.join(app.getPath('userData'), 'system-edm-override')
   }
+  function resolveSamplesRoot(): string {
+    return path.join(app.getPath('userData'), 'edm-samples')
+  }
   function relOf(file: string): string {
     return path.resolve(resolveEdmRoot(), file).split(path.sep).join('/')
   }
@@ -100,7 +105,7 @@ export function createEdmIpcContext(deps: EdmIpcDeps): EdmIpcContext {
   return {
     repo, outputRoot: deps.outputRoot, config: deps.config,
     str, obj, assertMutable, systemEditable, assertSystemEditable, confine,
-    resolveEdmRoot, resolveContentRoot, resolveOverrideRoot, relOf,
+    resolveEdmRoot, resolveContentRoot, resolveOverrideRoot, resolveSamplesRoot, relOf,
   }
 }
 

@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { promises as fs } from 'node:fs'
 import * as yaml from 'js-yaml'
-import { AppError } from '@sshk/shared'
+import { AppError, SSHK_DEV } from '@sshk/shared'
 import { normalizeFields, validateModel } from '@sshk/form-schema'
 import { loadEdmModel } from '../edm-manifest.js'
 import { unionEdmCatalog } from '../../core/catalog-union.js'
@@ -9,7 +9,9 @@ import { seedCustomContent, seedSystemContent } from '../edm-seed.js'
 import { validateMetaIdentity } from '../../core/meta-contract.js'
 import { renderSystemPreview, renderSystemCompose, type SystemSelector } from '../../core/system-css.js'
 import { resolveEntitySample } from '../../core/sample-data.js'
+import { sampleShotWriteTarget } from '../../core/sample-shot.js'
 import { resolveRenderMeta } from '../render-meta.js'
+import { captureHtmlToWebp } from '../sample-shot.js'
 import { hasSampleOverride, isSampleFile, readSampleOverride, resetSampleOverride, writeSampleOverride } from '../sample-overlay.js'
 import { extractSlotKeysFromTemplate, type TemplateRoots } from '../../core/template-loader.js'
 import { SYSTEM_FILE_EXTS, type ActionHandler, type EdmIpcContext, type Payload } from './context'
@@ -215,11 +217,39 @@ export function registerContentActions(ctx: EdmIpcContext, handlers: Map<string,
     return out
   })
 
+  /**
+   * 单渲（content:render 单渲分支 / content:genSampleShot 示例截图共用同一真相源）：
+   * 四级 meta 反查 + #212 resolveEntitySample（覆盖层优先）+ renderSystemPreview。
+   */
+  async function renderSingleContent(source: 'system' | 'custom', sel: SystemSelector) {
+    if (!sel?.brandCode || !sel?.kind || !sel?.familyCode) throw new AppError('selector 需含 brandCode/kind/familyCode')
+    const root = ctx.resolveContentRoot(source)
+    // R28：显式 link 的 @system / @custom 需要两个来源根（密钥/连接信息不涉及，纯路径）
+    const cssRoots = {
+      systemRoot: ctx.resolveContentRoot('system'),
+      customRoot: ctx.resolveContentRoot('custom'),
+      outputRoot: ctx.outputRoot,
+    }
+    // 四级 meta 反查（修订 1/13）：真相源在磁盘 meta.yaml，缺失层级 graceful 降级；root 已按 source 解析
+    const meta = await resolveRenderMeta({
+      sourceRoot: root,
+      brandCode: sel.brandCode,
+      kind: sel.kind,
+      familyCode: sel.familyCode,
+      versionDir: sel.versionDir
+        ? path.join(root, sel.brandCode, sel.kind, sel.familyCode, sel.versionDir)
+        : path.join(root, sel.brandCode, sel.kind, sel.familyCode),
+    })
+    // #212：单渲/组合共用 resolveEntitySample——覆盖层优先、回落版本目录 sample.yaml
+    const templateData = await resolveEntitySample(root, sel, { source, overrideRoot: ctx.resolveOverrideRoot() })
+    return await renderSystemPreview(root, sel, { ...cssRoots, meta, sampleOverride: templateData })
+  }
+
   handlers.set('content:render', async (data: Payload) => {
     const source = str(data, 'source') === 'custom' ? 'custom' : 'system'
-    const root = ctx.resolveContentRoot(source)
     const sel = obj(data, 'selector') as unknown as SystemSelector
     if (!sel?.brandCode || !sel?.kind || !sel?.familyCode) throw new AppError('selector 需含 brandCode/kind/familyCode')
+    const root = ctx.resolveContentRoot(source)
     const raw = Array.isArray(data['placements']) ? (data['placements'] as Payload[]) : []
     // 跨品牌硬规定（第三层 · 渲染前）：组合预览的片段 selector.brandCode 必须与模板一致
     for (const p of raw) {
@@ -228,13 +258,7 @@ export function registerContentActions(ctx: EdmIpcContext, handlers: Map<string,
         throw new AppError('片段与模板不属于同一品牌，禁止跨品牌混用', 'validation')
       }
     }
-    // R28：显式 link 的 @system / @custom 需要两个来源根（密钥/连接信息不涉及，纯路径）
-    const cssRoots = {
-      systemRoot: ctx.resolveContentRoot('system'),
-      customRoot: ctx.resolveContentRoot('custom'),
-      outputRoot: ctx.outputRoot,
-    }
-    // 四级 meta 反查（修订 1/13）：真相源在磁盘 meta.yaml，缺失层级 graceful 降级；root 已按 source 解析
+    if (raw.length === 0) return await renderSingleContent(source, sel)
     const metaOf = (s: SystemSelector) => resolveRenderMeta({
       sourceRoot: root,
       brandCode: s.brandCode,
@@ -249,9 +273,6 @@ export function registerContentActions(ctx: EdmIpcContext, handlers: Map<string,
     // #212：单渲/组合共用 resolveEntitySample——覆盖层优先、回落版本目录 sample.yaml，
     // 保证模板 njk 的 {{ leftGap }} 与片段 {{ template.leftGap }} 在任意组合下同一语法生效
     const templateData = await resolveEntitySample(root, sel, { source, overrideRoot })
-    if (raw.length === 0) {
-      return await renderSystemPreview(root, sel, { ...cssRoots, meta: templateMeta, sampleOverride: templateData })
-    }
     return await renderSystemCompose(
       root,
       sel,
@@ -271,8 +292,37 @@ export function registerContentActions(ctx: EdmIpcContext, handlers: Map<string,
           }
         }),
       ),
-      { ...cssRoots, meta: templateMeta, templateData },
+      { ...cssRootsOf(), meta: templateMeta, templateData },
     )
+  })
+
+  /** R28 cssRoots（组合分支用） */
+  function cssRootsOf() {
+    return {
+      systemRoot: ctx.resolveContentRoot('system'),
+      customRoot: ctx.resolveContentRoot('custom'),
+      outputRoot: ctx.outputRoot,
+    }
+  }
+
+  // ── 示例截图生成（plans/15 v7 §9.3）：右键「生成示例截图」——单渲 sample.yaml → 离屏截图 → webp 落盘 ──
+  // 免确认（定稿 D2）：派生缓存可随时重生成；存储混合（定稿 D1）：custom/dev 落版本目录，build·system 落 userData 镜像
+  handlers.set('content:genSampleShot', async (data: Payload) => {
+    const source = str(data, 'source') === 'custom' ? 'custom' : 'system'
+    const sel = obj(data, 'selector') as unknown as SystemSelector
+    const html = await renderSingleContent(source, sel)
+    const webp = await captureHtmlToWebp(html.html)
+    const target = sampleShotWriteTarget({
+      source,
+      isDev: SSHK_DEV,
+      systemRoot: ctx.resolveEdmRoot(),
+      customRoot: ctx.resolveContentRoot('custom'),
+      samplesRoot: ctx.resolveSamplesRoot(),
+      sel,
+    })
+    await fs.mkdir(path.dirname(target.abs), { recursive: true })
+    await fs.writeFile(target.abs, webp)
+    return { path: target.abs, bytes: webp.length, inUserData: target.inUserData }
   })
 
   // ── 示例数据覆盖层（2026-11-24 #189）：查询 / 恢复系统默认（删除覆盖文件；自定义根无覆盖概念）──

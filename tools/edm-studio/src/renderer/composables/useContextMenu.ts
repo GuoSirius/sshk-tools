@@ -119,11 +119,30 @@ export function useContextMenu(deps: ContextMenuDeps): ContextMenu {
     const node = menu.value?.node
     closeMenu()
     if (!node) return
-    if (!nodeCanEdit(node) && key !== 'copy' && key !== 'saveAs') {
+    if (!nodeCanEdit(node) && key !== 'copy' && key !== 'saveAs' && key !== 'genSampleShot') {
       ElMessage.error('系统内容只读：请开启开发者模式，或另存为到可写目标')
       return
     }
     try {
+      // 生成示例截图（plans/15 v7 §9.3）：版本右键，单渲 sample.yaml → 离屏截图 → webp。
+      // 免确认（定稿 D2：派生缓存可随时重生成）；只读系统版本也可生成（build 态落 userData 镜像）。
+      if (key === 'genSampleShot') {
+        const d = node.data
+        if (!d.brandCode || !d.cat || !d.familyCode) return
+        const loading = ElMessage({ message: `正在生成示例截图：${node.label}…`, type: 'info', duration: 0 })
+        try {
+          const r = await api<{ bytes: number; inUserData: boolean }>('content:genSampleShot', {
+            source: d.source,
+            selector: { brandCode: d.brandCode, kind: d.cat, familyCode: d.familyCode, versionDir: d.versionDir ?? '' },
+          })
+          loading.close()
+          ElMessage.success(`示例截图已生成（${Math.max(1, Math.round(r.bytes / 1024))} KB${r.inUserData ? '，存 userData 镜像' : ''}）`)
+        } catch (err) {
+          loading.close()
+          throw err
+        }
+        return
+      }
       if (key === 'copy') {
         clipboard.value =
           node.kind === 'cssDir'

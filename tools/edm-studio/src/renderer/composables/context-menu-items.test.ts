@@ -36,4 +36,14 @@ describe('右键菜单可见性', () => {
     ])
     expect(contextMenuItems(node('brand', 'custom'), true).find((x) => x.key === 'newBrand')?.label).toBe('新建品牌（同级）')
   })
+
+  it('版本节点有「生成示例截图」；只读系统版本也可生成（v7 §9.3）', () => {
+    // 可编辑：生成项插在另存为与新建版本之间
+    expect(contextMenuItems(node('version', 'custom'), true).map((x) => x.key)).toEqual([
+      'remove', 'rename', 'saveAs', 'genSampleShot', 'newVersion',
+    ])
+    // 只读：copy/saveAs 之外仅 genSampleShot（免确认，写 userData 镜像）
+    expect(contextMenuItems(node('version'), false).map((x) => x.key)).toEqual(['saveAs', 'genSampleShot'])
+    expect(contextMenuItems(node('version'), false).find((x) => x.key === 'genSampleShot')?.label).toBe('生成示例截图')
+  })
 })

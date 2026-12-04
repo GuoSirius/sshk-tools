@@ -39,6 +39,7 @@ function makeCtx(opts: { editable: boolean; systemRoot: string; customRoot: stri
     resolveEdmRoot: () => opts.systemRoot,
     resolveContentRoot: (source: string): string => (source === 'custom' ? opts.customRoot : opts.systemRoot),
     resolveOverrideRoot: () => opts.overrideRoot,
+    resolveSamplesRoot: () => opts.overrideRoot,
     relOf: (file: string): string => file,
   }
 }

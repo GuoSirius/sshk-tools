@@ -22,6 +22,8 @@ export function contextMenuItems(node: TreeNode, editable: boolean): MenuItem[] 
   }
   // 另存为（实体 / css；只读源也可另存到可写目标）
   if (isSaveAsKind(k)) items.push({ key: 'saveAs', label: '另存为' })
+  // 生成示例截图（plans/15 v7 §9.3）：版本节点专属；只读系统版本也可生成（build 态落 userData 镜像，免确认）
+  if (k === 'version') items.push({ key: 'genSampleShot', label: '生成示例截图' })
   if (!editable) return items
   // 新建（逐个对应：品牌→新建品牌、片段→新建片段族、模板→新建模板族；族额外加新建版本）
   if (k === 'root') items.push({ key: 'newBrand', label: '新建品牌' })

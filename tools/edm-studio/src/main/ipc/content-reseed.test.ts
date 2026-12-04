@@ -30,6 +30,7 @@ function makeCtx(repo: Repository, systemRoot: string, customRoot: string): EdmI
     resolveEdmRoot: () => systemRoot,
     resolveContentRoot: (source: string): string => (source === 'custom' ? customRoot : systemRoot),
     resolveOverrideRoot: () => customRoot,
+    resolveSamplesRoot: () => customRoot,
     relOf: (file: string): string => file,
   }
 }
