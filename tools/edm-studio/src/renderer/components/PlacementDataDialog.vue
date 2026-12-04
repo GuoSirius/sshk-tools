@@ -2,7 +2,7 @@
   <el-dialog
     :model-value="open"
     title="片段数据"
-    width="560px"
+    width="800px"
     class="pd-dialog"
     append-to-body
     :close-on-click-modal="false"
@@ -97,7 +97,7 @@ function doSave(): void {
 <style scoped>
 .pd-tabs { height: 100%; display: flex; flex-direction: column; }
 .pd-tabs :deep(.el-tabs__content) { flex: 1; min-height: 0; padding-top: 4px; overflow: auto; }
-.pd-tabs :deep(.el-tab-pane) { height: 100%; }
+.pd-tabs :deep(.el-tab-pane) { height: 100%; padding-right: 3px;}
 </style>
 
 <!-- 非 scoped：append-to-body 后 dialog 节点 teleport 到 body，scoped 数据属性不在节点上；
