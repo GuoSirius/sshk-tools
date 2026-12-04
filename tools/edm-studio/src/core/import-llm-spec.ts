@@ -99,3 +99,26 @@ export function coerceFieldValueFor(f: FieldDef, v: unknown): unknown {
   if (v == null || typeof v === 'object') return undefined
   return String(v)
 }
+
+/**
+ * strict 渲染兜底（2026-12-04 生成失败实锤）：按字段声明补齐 data 中缺失/为 null 的 key。
+ * 表单交互天然为每个字段写入值（哪怕空串）；导入向导数据经 LLM 只写有内容的字段，
+ * 未填字段没有 key —— strict 模板输出 `{{ subject }}`（模板第 21 行标题）即抛
+ * "attempted to output null or undefined value"。数组类补 []，标量补 ''。
+ * fields 宽松结构（主进程 repo 的 unknown[] 与 form-schema FieldDef 均可传入）。
+ */
+export function fillDeclaredFields(
+  fields: readonly unknown[] | undefined,
+  data: Record<string, unknown>,
+): Record<string, unknown> {
+  const out = { ...data }
+  for (const raw of fields ?? []) {
+    if (!raw || typeof raw !== 'object') continue
+    const f = raw as { key?: unknown; type?: unknown }
+    if (typeof f.key !== 'string' || !f.key || f.type === 'section') continue
+    const v = out[f.key]
+    if (v !== undefined && v !== null) continue
+    out[f.key] = ARRAY_FIELD_TYPES.has(String(f.type ?? '')) ? [] : ''
+  }
+  return out
+}

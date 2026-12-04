@@ -17,6 +17,7 @@ import ImportGroupForm from '../components/ImportGroupForm.vue'
 import type { FieldDef } from '@sshk/form-schema'
 import { dataUrlToFile } from '../../core/inline-images'
 import { brandSkeleton, fragmentFamilySkeleton, templateFamilySkeleton, type SkeletonSuggestion } from '../../core/import-skeleton'
+import { fillDeclaredFields } from '../../core/import-llm-spec'
 
 const w = useImportWizard()
 const toolId = useToolId()
@@ -205,7 +206,9 @@ async function generate(): Promise<void> {
       }
     }
     const tplGroup = w.mappingGroups.value.find((g) => g.key === 'template')
-    const data = { ...(tplGroup?.data ?? {}) }
+    // strict 渲染兜底：按字段声明补齐未填 key（空串/空数组），否则模板 `{{ subject }}` 输出 undefined
+    // 直接抛 "attempted to output null or undefined value"（2026-12-04 生成失败实锤）
+    const data = fillDeclaredFields(tplGroup?.fields, { ...(tplGroup?.data ?? {}) })
     assignImages(tplGroup?.fields ?? [], data)
 
     // plans/15 端到端修复 + v7 P3：
@@ -214,7 +217,7 @@ async function generate(): Promise<void> {
     // - mail:generate 参数名是 _id（原来写 id → 永远查不到邮件）。
     const bindings = w.placements.value.map((p) => {
       const g = w.mappingGroups.value.find((x) => x.key === p.uid)
-      const fData = { ...(g?.data ?? {}) }
+      const fData = fillDeclaredFields(g?.fields, { ...(g?.data ?? {}) })
       assignImages(g?.fields ?? [], fData)
       return {
         slot: p.slot,

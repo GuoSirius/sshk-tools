@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FieldDef } from '@sshk/form-schema'
 import type { ExcelCell } from './import-excel.js'
-import { coerceFieldValueFor, fieldSpecOf, groupExcelRows } from './import-llm-spec.js'
+import { coerceFieldValueFor, fillDeclaredFields, fieldSpecOf, groupExcelRows } from './import-llm-spec.js'
 
 describe('fieldSpecOf', () => {
   it('普通字段只带 key/label/type；容器字段展开 itemFields/columns 子结构', () => {
@@ -106,5 +106,33 @@ describe('coerceFieldValueFor', () => {
     expect(coerceFieldValueFor(input, { a: 1 })).toBeUndefined()
     expect(coerceFieldValueFor(input, ['x'])).toBeUndefined()
     expect(coerceFieldValueFor(input, '标题文本')).toBe('标题文本')
+  })
+})
+
+describe('fillDeclaredFields', () => {
+  const fields = [
+    { key: 'subject', type: 'input' },
+    { key: 'preheader', type: 'input' },
+    { key: 'lists', type: 'repeater' },
+    { key: 'images', type: 'image-list' },
+    { key: 'sep', type: 'section' },
+    { key: '', type: 'input' },
+  ]
+
+  it('缺失 key 补空串/空数组；已有值不覆盖；section/空 key 跳过', () => {
+    const out = fillDeclaredFields(fields, { subject: '主题A', lists: [{ title: 'x' }] })
+    expect(out).toEqual({
+      subject: '主题A', preheader: '', lists: [{ title: 'x' }], images: [],
+    })
+    expect(out['sep']).toBeUndefined()
+  })
+
+  it('null 值也补（strict 渲染 null 同样抛错）', () => {
+    expect(fillDeclaredFields(fields, { subject: null })['subject']).toBe('')
+  })
+
+  it('fields 为空/undefined 时原样返回副本', () => {
+    expect(fillDeclaredFields(undefined, { a: 1 })).toEqual({ a: 1 })
+    expect(fillDeclaredFields([], { a: 1 })).toEqual({ a: 1 })
   })
 })

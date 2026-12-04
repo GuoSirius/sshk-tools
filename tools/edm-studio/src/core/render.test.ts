@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { renderFragment, renderFragmentHtml, renderMail } from './render'
+import { fillDeclaredFields } from './import-llm-spec.js'
 
 describe('三阶段渲染管线（数据契约 §7）', () => {
   it('槽位注入 + CSS 内联 + 压缩', async () => {
@@ -39,6 +40,19 @@ describe('三阶段渲染管线（数据契约 §7）', () => {
         render: { strict: true, autoEscape: true },
       }),
     ).rejects.toThrow()
+  })
+
+  it('补齐字段声明后 strict 渲染通过（2026-12-04 导入向导生成失败回归）', async () => {
+    const fields = [{ key: 'subject', type: 'input' }, { key: 'lists', type: 'repeater' }]
+    const data = fillDeclaredFields(fields, {})
+    const stages = await renderMail({
+      templateHtml: '<title>{{ subject }}</title>{% for row in lists %}<p>{{ row.title }}</p>{% endfor %}',
+      bindings: {},
+      data,
+      render: { strict: true, autoEscape: true },
+    })
+    expect(stages.assembled).toContain('<title></title>')
+    expect(data).toEqual({ subject: '', lists: [] })
   })
 
   it('renderFragment 渲染片段数据', () => {

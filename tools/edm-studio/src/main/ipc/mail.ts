@@ -15,6 +15,7 @@ import {
 } from '@sshk/repository'
 
 import { compose, type ComposePlacement } from '../../core/compose.js'
+import { fillDeclaredFields } from '../../core/import-llm-spec.js'
 import { resolveCssBundle } from '../../core/css-resolve.js'
 import { resolveRenderMeta, parseVersionEntityId } from '../render-meta.js'
 import type { RenderMeta } from '../../core/render-meta.js'
@@ -152,11 +153,16 @@ export function registerMailActions(ctx: EdmIpcContext, handlers: Map<string, Ac
     }
     // strict 生成兜底（2026-11-25 反馈 5）：placement 未带独立数据且 mail.data 为空时
     // 回落片段 sampleData，避免「用户没填就生成」必然 strict 报错；mail.data 有值时仍优先（用户显式填写）
-    const mailData = mail.data && Object.keys(mail.data).length > 0 ? (mail.data as Record<string, unknown>) : undefined
+    const rawMailData = (mail.data ?? {}) as Record<string, unknown>
+    const hasMailData = Object.keys(rawMailData).length > 0
+    // 2026-12-04 生成失败实锤：未填字段在 data 里没有 key，strict 模板输出 `{{ subject }}`
+    // 抛 "attempted to output null or undefined value"。按版本 fields 声明补齐空串/空数组，
+    // 历史邮件与其它写入路径同样受益；回落语义仍以补齐前的 mail.data 是否为空为准。
+    const mailData = fillDeclaredFields(tv.fields, rawMailData)
     const cssResult = await resolveEntitiesCss([{ entity: tv, kind: 'template' }, ...fragments.map((x) => ({ entity: x.fv, kind: 'fragment' as const }))])
     const placements: ComposePlacement[] = fragments.map(({ fv, binding: b, name }, i) => ({
       html: cssResult.htmls[i + 1] ?? fv.source.html,
-      data: (b.data ?? mailData ?? fv.sampleData ?? {}) as Record<string, unknown>,
+      data: fillDeclaredFields(fv.fields, (b.data ?? (hasMailData ? mailData : fv.sampleData ?? {})) as Record<string, unknown>),
       meta: cssResult.metas[i + 1],
       slot: b.slot,
       order: b.order,
@@ -166,7 +172,7 @@ export function registerMailActions(ctx: EdmIpcContext, handlers: Map<string, Ac
     const stages = await compose({
       templateHtml: cssResult.htmls[0] ?? tv.source.html,
       placements,
-      data: (mail.data ?? {}) as Record<string, unknown>,
+      data: mailData,
       meta: cssResult.metas[0],
       strict: true,
       resolvedCss: cssResult.css,
