@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FieldDef } from '@sshk/form-schema'
 import type { ExcelCell } from './import-excel.js'
-import { coerceFieldValueFor, fillDeclaredFields, fieldSkeletonText, fieldSpecOf, groupExcelRows, stripUnknownImageUrls, versionSkeletonText } from './import-llm-spec.js'
+import { coerceFieldValueFor, fillDeclaredFields, fieldSkeletonText, fieldSpecOf, groupExcelRows, normalizeFillColor, sanitizeRichTextHtml, stripUnknownImageUrls, versionSkeletonText } from './import-llm-spec.js'
 
 describe('fieldSpecOf', () => {
   it('普通字段只带 key/label/type；容器字段展开 itemFields/columns 子结构', () => {
@@ -338,5 +338,74 @@ describe('versionSkeletonText（同族多版本 + 同名字段不同结构，202
 
   it('输入为空返回空串', () => {
     expect(versionSkeletonText([])).toBe('')
+  })
+})
+
+describe('sanitizeRichTextHtml（局部样式 HTML 回填清洗，2026-12-04 用户补充）', () => {
+  it('纯文本原样通过（input/textarea 无标签场景）', () => {
+    expect(sanitizeRichTextHtml('We are excited to launch 300+ antibodies.')).toBe('We are excited to launch 300+ antibodies.')
+    expect(sanitizeRichTextHtml('')).toBe('')
+  })
+
+  it('保留 strong/sup/sub/i/span color 等安全标签与白名单内联样式', () => {
+    const html = 'launch of <strong>300+</strong> antibodies, now <span style="color: rgb(207, 19, 34); font-size: 19px;"><strong>180+</strong></span> — CD26<sup>®</sup> and H<sub>2</sub>O'
+    const out = sanitizeRichTextHtml(html)
+    expect(out).toContain('<strong>300+</strong>')
+    expect(out).toContain('<strong>180+</strong>')
+    expect(out).toContain('color: rgb(207, 19, 34)')
+    expect(out).toContain('font-size: 19px')
+    expect(out).toContain('<sup>®</sup>')
+    expect(out).toContain('<sub>2</sub>')
+  })
+
+  it('剥危险标签与事件属性，保留其内部文本', () => {
+    const out = sanitizeRichTextHtml('<script>alert(1)</script>a<img src=x onerror="alert(2)"><a href="javascript:x">b</a><b onclick="x()">c</b>')
+    expect(out).not.toContain('script')
+    expect(out).not.toContain('img')
+    expect(out).not.toContain('onerror')
+    expect(out).not.toContain('javascript:')
+    expect(out).not.toContain('onclick')
+    expect(out).toContain('a')
+    expect(out).toContain('b')
+    expect(out).toContain('<b>c</b>')
+  })
+
+  it('style 白名单：保留 color/font-weight，剥 position/url()/expression', () => {
+    const out = sanitizeRichTextHtml('<span style="color: #CF131F; position: fixed; background: url(x); font-weight: bold">x</span>')
+    expect(out).toContain('color: #CF131F')
+    expect(out).toContain('font-weight: bold')
+    expect(out).not.toContain('position')
+    expect(out).not.toContain('url(')
+  })
+
+  it('coerceFieldValueFor 对 input/textarea/richtext 都洗 HTML，url/date 保持纯值', () => {
+    const dirty = { key: 'v', label: 'v', type: 'input' } as FieldDef
+    expect(coerceFieldValueFor(dirty, '<b>x</b><script>y</script>')).toBe('<b>x</b>')
+    const ta = { key: 'v', label: 'v', type: 'textarea' } as FieldDef
+    expect(coerceFieldValueFor(ta, '1<sup>st</sup>')).toBe('1<sup>st</sup>')
+    const url = { key: 'u', label: 'u', type: 'url' } as FieldDef
+    expect(coerceFieldValueFor(url, 'https://x.com/?a=1&b=<z>')).toBe('https://x.com/?a=1&b=<z>')
+  })
+})
+
+describe('normalizeFillColor（颜色值规范化，2026-12-04 用户补充）', () => {
+  it('常见英文/中文色名转 HEX', () => {
+    expect(normalizeFillColor('red')).toBe('#FF0000')
+    expect(normalizeFillColor('红色')).toBe('#FF0000')
+    expect(normalizeFillColor(' Green ')).toBe('#008000')
+  })
+  it('已是 HEX/rgb()/hsl() 原样返回（保留 trim）', () => {
+    expect(normalizeFillColor(' #CF131F ')).toBe('#CF131F')
+    expect(normalizeFillColor('rgb(207, 19, 34)')).toBe('rgb(207, 19, 34)')
+    expect(normalizeFillColor('hsl(210, 100%, 50%)')).toBe('hsl(210, 100%, 50%)')
+  })
+  it('空值返回空串；未知色名原样交给字段校验兜底', () => {
+    expect(normalizeFillColor('')).toBe('')
+    expect(normalizeFillColor(null)).toBe('')
+    expect(normalizeFillColor('papayawhip')).toBe('papayawhip')
+  })
+  it('coerceFieldValueFor 对 color 字段走规范化', () => {
+    const f = { key: 'c', label: 'c', type: 'color' } as FieldDef
+    expect(coerceFieldValueFor(f, '蓝色')).toBe('#0000FF')
   })
 })

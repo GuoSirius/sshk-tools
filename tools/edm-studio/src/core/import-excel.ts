@@ -13,6 +13,10 @@ export interface ExcelCell {
   value: string
   /** 单元格超链接目标（SheetJS cell.l.Target，锚点 # 开头的内部跳转忽略）；纯文本 URL 不在此列 */
   link?: string
+  /** 富文本样式线索（2026-12-04 用户补充：局部加粗/颜色有些从 Excel 即可得知）；
+   *  形如「粗体+色#CF131F:'300+'; 普通:' new flow'」，仅当单元格含 SheetJS 富文本 runs 时存在。
+   *  value 仍是纯文本原文（回填取值用），本字段只作 LLM 还原样式的辅助线索。 */
+  styles?: string
 }
 
 export interface ExcelSheet {
@@ -52,6 +56,37 @@ function cellText(v: unknown): string {
   return ''
 }
 
+/**
+ * SheetJS 富文本 runs → 样式线索文本（2026-12-04 用户补充：效果图局部加粗/颜色有些 Excel 里已带）。
+ * 单元格对象形如 { t:'s', v:'300+ indicators', r:[{t:'300+',s:{b:1,color:{rgb:'FFCF131F'}}},{t:' indicators'}] }。
+ * 只输出有样式标记的 run（粗体/斜体/下划线/颜色），紧凑拼接防 token 失控；无富文本返回 undefined。
+ */
+export function richTextStyleHint(v: unknown): string | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined
+  const runs = (v as Record<string, unknown>)['r']
+  if (!Array.isArray(runs) || !runs.length) return undefined
+  const parts: string[] = []
+  for (const run of runs) {
+    if (!run || typeof run !== 'object') continue
+    const r = run as Record<string, unknown>
+    const text = String(r['t'] ?? '')
+    const s = r['s']
+    if (!s || typeof s !== 'object' || !text) continue
+    const style = s as Record<string, unknown>
+    const marks: string[] = []
+    if (style['b']) marks.push('粗体')
+    if (style['i']) marks.push('斜体')
+    if (style['u']) marks.push('下划线')
+    const color = style['color']
+    if (color && typeof color === 'object') {
+      const rgb = (color as Record<string, unknown>)['rgb']
+      if (typeof rgb === 'string' && rgb.length >= 6) marks.push(`色#${rgb.slice(-6)}`)
+    }
+    if (marks.length) parts.push(`${marks.join('+')}:'${text}'`)
+  }
+  return parts.length ? parts.join('；') : undefined
+}
+
 /** A1 坐标 → 0 基行列号（如 B3 → row=2, col=1） */
 export function a1ToRowCol(ref: string): { row: number; col: number } {
   const m = /^([A-Z]+)(\d+)$/.exec(String(ref ?? '').toUpperCase())
@@ -79,6 +114,9 @@ export function parseExcelBook(raw: RawWorkbook, name: string): ExcelBook {
       if (row < 0 || col < 0) continue
       const text = cellText(v)
       if (!text.trim()) continue
+      // 富文本样式线索（2026-12-04 用户补充）：局部加粗/颜色有些 Excel 里已带（如 300+ 红色加粗），
+      // 与效果图互为佐证；value 仍是纯文本原文，本字段只喂给回填 LLM 辅助还原样式。
+      const styles = richTextStyleHint(v)
       // 超链接提取（2026-12-04 用户需求）：SheetJS 把单元格超链接解析到 cell.l.Target；
       // 锚点 # 开头是表内跳转，不是外链，忽略。链接地址是 EDM 回填（按钮跳转/查看原文）的关键素材。
       let link: string | undefined
@@ -86,7 +124,10 @@ export function parseExcelBook(raw: RawWorkbook, name: string): ExcelBook {
         const l = (v as Record<string, unknown>)['l'] as Record<string, unknown> | undefined
         if (l && typeof l['Target'] === 'string' && l['Target'] && !l['Target'].startsWith('#')) link = l['Target']
       }
-      cells.push(link ? { ref: key.toUpperCase(), row, col, value: text, link } : { ref: key.toUpperCase(), row, col, value: text })
+      const cell: ExcelCell = { ref: key.toUpperCase(), row, col, value: text }
+      if (link) cell.link = link
+      if (styles) cell.styles = styles
+      cells.push(cell)
       maxRow = Math.max(maxRow, row)
       maxCol = Math.max(maxCol, col)
     }

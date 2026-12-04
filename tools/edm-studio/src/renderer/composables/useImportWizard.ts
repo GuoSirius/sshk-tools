@@ -11,7 +11,7 @@ import type { ExcelBook } from '../../core/import-excel'
 import { cutFirstSubDir } from '../../core/import-cut'
 import { coerceFieldValueFor, fieldSkeletonText, fieldSpecOf, groupExcelRows, stripUnknownImageUrls, versionSkeletonText } from '../../core/import-llm-spec'
 import { excelLabelRules, fieldSplitRules, fragmentSignatureText, prototypeSectionText } from '../../core/fragment-signatures'
-import { extraSplitRules, parseAiHint, resolveSignatures, type FragmentHintCandidate } from '../../core/ai-hint'
+import { extraSplitRules, extraStyleRules, parseAiHint, resolveSignatures, type FragmentHintCandidate } from '../../core/ai-hint'
 import type { EdmCatalog, CatalogVersion, CatalogBrand, CatalogFamily } from '../../core/catalog-union'
 import { recommendFromCatalog, type RecommendResult } from '../../core/import-recommend'
 import { buildContactSheet } from './sample-sheet'
@@ -824,6 +824,13 @@ export function useImportWizard() {
         })),
       )
       const cutItems = cutUpload.value?.items ?? []
+      // 族特定样式细则（aiHint.styleRules）：通用 HTML/颜色规则讲不清的对应关系，
+      // 如「词云每行 color 取该词字色」「abstractInformation 里 300+ 标红加粗」。无则空串。
+      const hintCandidates = collectHintCandidates(tplBrand)
+      const styleRules = extraStyleRules(hintCandidates)
+      const styleRuleHint = styleRules.length
+        ? `本库片段的样式还原细则（aiHint，最贴合本库，优先采纳）：\n${styleRules.join('\n')}`
+        : ''
       const prompt = [
         '你是 EDM 邮件内容填充助手。附图是目标邮件的效果图（成品完整视觉稿），它已经把布局和每块内容展示得很清楚。',
         '任务：为「模板 + 每个正文片段」的表单字段填值。严格执行以下方法：',
@@ -840,9 +847,12 @@ export function useImportWizard() {
         '④ 链接对号入座（三种形态都要识别）：单元格 link=该格超链接地址；value 里 http(s) 开头的纯 URL 文本；以及「说明文字+URL」混合格（如 "banner 加链接：https://…"、"左侧图片和 Download 按钮加链接：https://…"）——说明文字指明了链接的归属（哪个片段的哪个控件/按钮），要填的值只是其中的 URL，说明文字本身不要填进任何控件。把拆出的 URL 对应到 url 类字段或 repeater 行内的链接子字段（如「查看原文/报名/Download/Learn More」按钮的跳转地址）；同一 URL 被多个控件共用（如"左侧图片和 Download 按钮加链接"）时逐个字段都填上；不要把链接当普通文案填，也不要张冠李戴到别的行。',
         '⑤ 切图对号入座：切图清单（name=切图文件名，url=上传后地址）来自效果图切分。把每张切图与效果图对比，填到对应片段的 image/image-list 字段或 repeater 行内图片子字段，值必须用清单里的 url 原文；image-list 按效果图顺序组数组。清单里没有的切图（未上传或上传失败），对应图片字段一律留空字符串——绝不能按文件名、效果图猜测或仿造其它 URL 的模式编造图片地址（编造的地址在服务器上不存在，无法预览）。',
         '⑥ 值与来源标注：值取 Excel 原文（source 填 Excel 坐标如 "Excel B3"，超链接格填 "Excel C4链接"）；Excel 缺失的字段才从效果图 OCR 识别文字内容（source 填 "效果图识别"）；切图回填的 source 填 "切图 文件名"；两者都没有则留空字符串。效果图中看不清或不带精确数值的字段（如百分比、像素、间距类），一律留空字符串——不许猜测编造数值。',
+        '⑦ 颜色字段（type=color，含 repeater 行内 color 子键）：文字色/底色/词云颜色以「效果图对应位置的实际字色/色块」为准——Excel 单元格若带 styles 线索（如 粗体+色#FF0000「300+」）则与效果图互为佐证，两者一致时直接采用；效果图清晰可辨但 Excel 无颜色信息时，从效果图识别填 HEX（如 #CF131F）或 rgb()；效果图与 Excel 都看不出颜色才留空。词云类字段每个词的颜色必须与效果图里该词的实际字色一一对应，绝不能整列填同一个颜色或按词名猜测。颜色值只用 HEX/rgb()/hsl()，不要写「红色」这类中文色名。',
+        '⑧ 局部文字样式还原（不限控件类型：input/textarea/richtext 里都可能带 HTML 标签，取决于该字段在模板里是否渲染 HTML）：效果图里局部加粗、变色、上下标的文字，回填值必须用 HTML 标签包裹还原——加粗用 <strong>文字</strong>（或 <b>）、斜体用 <em>/<i>、上标用 <sup>文字</sup>（如 &reg;→<sup>®</sup>、&trade;→<sup>™</sup>、序数 1<sup>st</sup>）、下标用 <sub>文字</sub>、局部改色用 <span style="color: #CF131F">文字</span>；Excel 单元格 styles 线索里标了粗体/颜色的片段同样要还原。一段话里多处样式各自包裹，未加样式的正文保持纯文本；本条只管「样式怎么还原」，文案内容仍以 Excel 原文为主。只允许 strong/b/em/i/sup/sub/span/p/br/u/s 等标签与 color/font-size/font-weight 等内联样式，禁止 <script>/<img>/<a> 及事件属性。',
+        styleRuleHint,
         `字段清单（target=template 是模板字段，其余为对应片段的字段；repeater/table 按 itemFields/columns 组对象）：${fieldSpec}`,
         headers.length ? `Excel 首行表头：${JSON.stringify(headers)}` : 'Excel 无表头（素材清单形态，见上文说明）',
-        `Excel 单元格（按行组织，row 为 1 基行号，link=该格超链接地址）：${JSON.stringify(groupExcelRows(cellList))}`,
+        `Excel 单元格（按行组织，row 为 1 基行号，link=超链接地址，styles=该格富文本里的局部样式线索如「粗体+色#FF0000:'300+'」用于⑦⑧还原样式）：${JSON.stringify(groupExcelRows(cellList))}`,
         cutItems.length ? `切图清单（name=文件名，url=图片地址）：${JSON.stringify(cutItems)}` : '（本次没有已上传切图，图片字段留空）',
         '复合字段（type=repeater/table/image-list/checkbox/select-multi）的 value 必须输出 JSON 数组，其余字段输出字符串。',
         '只输出 JSON 数组，元素形如 {"target":"template 或 片段path","key":"...","value":"...","source":"..."}，必须覆盖上面列出的全部 target×key（无内容的字段 value 给空字符串）。',

@@ -26,6 +26,10 @@ export interface AiHint {
   avoid?: string
   /** 字段骨架驱动的拆分细则：复合字段按什么拆、拆成什么（追加到内置细则后） */
   splitRules?: string[]
+  /** 样式还原细则（2026-12-04 用户补充）：族特定的颜色/富文本语义——
+   *  如「wordCloudLists 每行 text 的颜色取效果图该词的字色」「abstractInformation 里 300+ 红色加粗、
+   *  ®/™ 用 <sup>」等通用规则讲不清的对应关系。只写本族特有的，通用 HTML/颜色规则已内置在公用 prompt。 */
+  styleRules?: string[]
 }
 
 /** 从 meta 原始值解析 aiHint：宽松防御，非对象/字段类型不对一律忽略，绝不让坏数据进 prompt */
@@ -40,6 +44,8 @@ export function parseAiHint(raw: unknown): AiHint | null {
   if (typeof r['avoid'] === 'string' && r['avoid'].trim()) out.avoid = r['avoid'].trim()
   const splitRules = toStringArray(r['splitRules'])
   if (splitRules.length) out.splitRules = splitRules
+  const styleRules = toStringArray(r['styleRules'])
+  if (styleRules.length) out.styleRules = styleRules
   return Object.keys(out).length ? out : null
 }
 
@@ -121,6 +127,17 @@ export function extraSplitRules(candidates: FragmentHintCandidate[]): string[] {
   return dedupe(out)
 }
 
+/** 收集 aiHint 的样式还原细则（供回填 prompt 追加；标族名便于模型对号入座） */
+export function extraStyleRules(candidates: FragmentHintCandidate[]): string[] {
+  const out: string[] = []
+  for (const c of candidates) {
+    for (const rule of c.aiHint?.styleRules ?? []) {
+      if (rule) out.push(`${c.family}：${rule}`)
+    }
+  }
+  return dedupe(out)
+}
+
 /**
  * 给使用者的「生成 aiHint」提示词模板（界面一键复制 + 文档附录同源）。
  * 使用者贴入：①片段效果图/示例截图 ②版本 meta.fields 字段清单 ③该族 Excel 素材片段，
@@ -137,12 +154,15 @@ excelLabel: <正则源码，能命中 Excel 素材清单里指示本区块的制
 avoid: <易混排除：什么情况不要选本族、那应该归给哪个族；1 句>
 splitRules:
   - <复合字段（repeater/table/image-list）按什么拆、拆成几行、行内子键怎么取；每类复合字段一条>
+styleRules:
+  - <仅当本族有颜色字段或富文本局部样式时写：哪个 color 字段取效果图哪部分的字色/底色、richtext 里哪些词要加粗/上标/改色；没有则整段省略>
 2. 【字段骨架来自 fields，不要写进 aiHint】不要输出 fields 或任何字段名清单——字段名以我给的 fields 为准，运行时自动读取，避免改名后提示词过时。splitRules 里可引用具体字段名说明怎么拆。
 3. anchors 必须能在效果图上逐条指认，不要用「好看的横幅」这类空话；Excel 正文里的词句（会随文案变化）不要当锚点，只有栏目标题/按钮文字/固定结构词才算。
 4. excelLabel 只匹配「制作标签/区块边界」（如「banner 加链接」「Related Reading」「主旨栏」「EMD 尾部」），不要把正文文案写成正则；正则要能容忍空格与大小写。
 5. avoid 要写清与最容易混淆的那个族的结构差异（有/没有封面图、IF、DOI、产品列表、多张并排卡片等），不要只说「注意区分」。
 6. splitRules 每行必须是对象且键=fields 里的英文 key；说明行数由效果图实际记录数决定、缺值给空字符串、图片用切图 URL、链接填到 url 类字段。
-7. 全部内容用中文（字段名、按钮原文、锚点英文词句保留原文）。
+7. styleRules 只写本族特有的颜色/样式对应关系（如「词云 wordCloudLists 每行 color 取效果图该词字色」「abstractInformation 里数字加粗标红、®/™ 用 <sup> 上标」）；通用 HTML 标签规则已内置公用提示词，不要重复写；没有颜色/富文本样式的族整段省略。
+8. 全部内容用中文（字段名、按钮原文、锚点英文词句保留原文）。
 
 材料：
 【字段清单 fields】

@@ -1,6 +1,9 @@
 version: 1
 code: default
 name: 摘要信息
+aiHint:
+  styleRules:
+    - 'summaryLists 各 value/children 子项的 value：效果图里局部加粗/标红的词句（如数字 300+、产品名）用 <strong>/<span style="color: …"> 包裹还原，上标 ®/™ 用 <sup>；文案以 Excel 原文为主，样式以效果图为准'
 fields:
   - type: color
     key: backgroundColor

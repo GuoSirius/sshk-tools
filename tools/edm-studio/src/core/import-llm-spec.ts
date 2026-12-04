@@ -121,7 +121,7 @@ export function versionSkeletonText(inputs: VersionSkeletonInput[]): string {
 /** Excel 按行组织的行节点（row 1 基，便于模型直接引用 A1 坐标） */
 export interface ExcelRowSpec {
   row: number
-  cells: { ref: string; value: string; link?: string }[]
+  cells: { ref: string; value: string; link?: string; styles?: string }[]
 }
 
 /** 单元格按行分组（0 基 row → 1 基），截断 maxCells 个单元格防 token 失控 */
@@ -135,7 +135,10 @@ export function groupExcelRows(cells: ExcelCell[], maxCells = 500): ExcelRowSpec
       r = { row: c.row + 1, cells: [] }
       map.set(c.row, r)
     }
-    r.cells.push(c.link ? { ref: c.ref, value: c.value, link: c.link } : { ref: c.ref, value: c.value })
+    const cell: ExcelRowSpec['cells'][number] = { ref: c.ref, value: c.value }
+    if (c.link) cell.link = c.link
+    if (c.styles) cell.styles = c.styles
+    r.cells.push(cell)
     used++
   }
   return [...map.values()].sort((a, b) => a.row - b.row)
@@ -165,7 +168,7 @@ function toArray(v: unknown): unknown[] {
  */
 function wrapScalarRows(arr: unknown[], subDefs: FieldDef[]): unknown[] {
   const textKeys = subDefs
-    .filter((s) => s.key && ['input', 'textarea', 'url', 'number', 'date', 'color'].includes(s.type))
+    .filter((s) => s.key && ['input', 'textarea', 'richtext', 'url', 'number', 'date', 'color'].includes(s.type))
     .map((s) => s.key)
   const wrapKey = textKeys.includes('value') ? 'value' : textKeys.length === 1 ? textKeys[0]! : ''
   if (!wrapKey) return []
@@ -216,6 +219,13 @@ export function coerceFieldValueFor(f: FieldDef, v: unknown): unknown {
     return arr
   }
   if (v == null || typeof v === 'object') return undefined
+  // 颜色字段：常见色名 → HEX，其余原样交给 validateModel 校验
+  if (f.type === 'color') return normalizeFillColor(v)
+  // 文本类字段（input/textarea/richtext）统一做 HTML 白名单清洗：
+  // 能否带标签取决于模板是否 | safe 渲染，与控件类型无关（用户 21:47 口径）——
+  // 无标签纯文本原样通过，有标签保留 strong/sup/sub/i/span color 等安全样式、剥危险内容。
+  // url/date/number 等非文本字段不清洗（保持纯值语义，避免误伤 URL 里的 & 等）。
+  if (f.type === 'input' || f.type === 'textarea' || f.type === 'richtext') return sanitizeRichTextHtml(v)
   return String(v)
 }
 
@@ -274,6 +284,90 @@ export function stripUnknownImageUrls(
     return { value: rows, stripped }
   }
   return { value: v, stripped: 0 }
+}
+
+/**
+ * 文本字段 HTML 样式回填清洗（2026-12-04 用户补充：效果图局部加粗/颜色/上下标要走 HTML 标签）。
+ *
+ * 背景：效果图里局部 `300+` 红色加粗、`®`/`™` 上标等样式，回填时用
+ * `<strong>/<sup>/<sub>/<i>/<span style="color:…">` 包裹才能还原视觉。
+ * 【用户口径 21:47】能否带 HTML 标签取决于该字段在模板里是否 `| safe` 渲染（承载富文本语义），
+ * 与编辑器控件类型无关——input/textarea 里带 <strong>/<sup> 同样合法（如 summaryLists[].value
+ * 是 textarea，但模板 {{ item.value | safe }}）。故所有文本类字段统一走此清洗，不按 type 区分：
+ * 无标签的纯文本原样通过；有标签的按白名单保留安全样式、剥危险内容。
+ * LLM 可能吐出 `<script>`、`onerror=`、`javascript:` 等危险内容或多余结构标签，
+ * 直接落库渲染会带到邮件产物里。此处做白名单清洗：
+ * - 允许的标签：strong/b/em/i/sup/sub/span/p/br/div（div/p 仅保留内联样式与文本）；
+ * - 属性只保留 style，且 style 仅放行 color/background-color/font-size/font-weight/font-style/
+ *   text-decoration/vertical-align，其余（position/url/expression 等）剥离；
+ * - 兜底：整段没有允许的 HTML 时原样返回纯文本（不做无谓转义，避免把 &reg; 之类实体弄坏）。
+ * 纯字符串函数无 DOM，主/渲染层均可引用。
+ */
+const RICH_ALLOWED_TAGS: ReadonlySet<string> = new Set([
+  'strong', 'b', 'em', 'i', 'sup', 'sub', 'span', 'p', 'br', 'div', 'u', 's', 'small', 'font',
+])
+const RICH_STYLE_PROPS: readonly string[] = [
+  'color', 'background-color', 'font-size', 'font-weight', 'font-style', 'text-decoration', 'vertical-align',
+]
+const RICH_DANGEROUS = /<\s*\/?\s*(script|style|iframe|object|embed|link|meta|form|input|img|svg|math|template)\b[^>]*>/gi
+const RICH_TAG = /<\s*(\/?)\s*([a-z][a-z0-9]*)\b([^>]*)>/gi
+
+/** 清洗 style 属性：只留白名单 CSS 属性，拒 absolute/url()/expression 等危险值 */
+function cleanInlineStyle(style: string): string {
+  const out: string[] = []
+  for (const decl of style.split(';')) {
+    const i = decl.indexOf(':')
+    if (i < 0) continue
+    const prop = decl.slice(0, i).trim().toLowerCase()
+    const val = decl.slice(i + 1).trim()
+    if (!RICH_STYLE_PROPS.includes(prop) || !val) continue
+    if (/url\s*\(|expression\s*\(|javascript:|@import|[<>]/.test(val)) continue
+    out.push(`${prop}: ${val}`)
+  }
+  return out.join('; ')
+}
+
+/** 清洗 HTML 标签：白名单标签 + style 白名单属性，危险标签整段丢弃（保留其内部文本） */
+export function sanitizeRichTextHtml(input: unknown): string {
+  const s = typeof input === 'string' ? input : ''
+  if (!s) return ''
+  // 先去危险标签（含其内部脚本体的场景：script/style 成对剥离）
+  let out = s.replace(/<\s*(script|style)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+  out = out.replace(RICH_DANGEROUS, '')
+  out = out.replace(RICH_TAG, (_m, slash: string, tag: string, attrs: string) => {
+    const name = tag.toLowerCase()
+    if (!RICH_ALLOWED_TAGS.has(name)) return '' // 非白名单标签丢弃，其内部文本自然保留
+    if (name === 'br') return '<br>'
+    if (slash) return `</${name}>`
+    const sm = /\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attrs)
+    const cleaned = sm ? cleanInlineStyle(sm[1] ?? sm[2] ?? sm[3] ?? '') : ''
+    return cleaned ? `<${name} style="${cleaned}">` : `<${name}>`
+  })
+  return out
+}
+
+/**
+ * 颜色字段回填规范化（2026-12-04 用户补充：词云颜色靠效果图识别）：
+ * LLM 识别效果图颜色常输出「red / 红色 / rgb(207,19,34) / #CF131F」等多种形态，
+ * 而字段校验只认 HEX/RGB(A)/HSL(A)/transparent（见 form-schema isValidCssColor）。
+ * 此处把常见英文色名与「红色」等中文色名映射为 HEX，其余原样返回交给字段校验兜底，
+ * 非法值不会污染表单（validateGroups 会拦）。纯函数无 DOM。
+ */
+const NAMED_COLORS: Readonly<Record<string, string>> = {
+  red: '#FF0000', green: '#008000', blue: '#0000FF', black: '#000000', white: '#FFFFFF',
+  yellow: '#FFFF00', orange: '#FFA500', purple: '#800080', pink: '#FFC0CB', gray: '#808080', grey: '#808080',
+  teal: '#008080', cyan: '#00FFFF', magenta: '#FF00FF', gold: '#FFD700', silver: '#C0C0C0', maroon: '#800000',
+  '红色': '#FF0000', '绿色': '#008000', '蓝色': '#0000FF', '黑色': '#000000', '白色': '#FFFFFF',
+  '黄色': '#FFFF00', '橙色': '#FFA500', '紫色': '#800080', '灰色': '#808080', '青色': '#00FFFF',
+}
+
+/** 颜色值规范化：trim + 常见色名转 HEX；已是 CSS 颜色（HEX/rgb/hsl/transparent）原样返回 */
+export function normalizeFillColor(input: unknown): string {
+  const s = typeof input === 'string' ? input.trim() : ''
+  if (!s) return ''
+  const mapped = NAMED_COLORS[s.toLowerCase()] ?? NAMED_COLORS[s]
+  if (mapped) return mapped
+  return s
 }
 
 /**

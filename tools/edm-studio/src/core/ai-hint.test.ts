@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FRAGMENT_SIGNATURES, fieldSplitRules, fragmentSignatureText } from './fragment-signatures'
-import { AI_HINT_GEN_PROMPT, extraSplitRules, parseAiHint, resolveSignatures, type FragmentHintCandidate } from './ai-hint'
+import { AI_HINT_GEN_PROMPT, extraSplitRules, extraStyleRules, parseAiHint, resolveSignatures, type FragmentHintCandidate } from './ai-hint'
 
 const summaryBase = FRAGMENT_SIGNATURES.find((s) => s.family === 'summary')!
 
@@ -109,5 +109,30 @@ describe('AI_HINT_GEN_PROMPT', () => {
 
   it('fieldSplitRules 不传 extra 时与基线一致', () => {
     expect(fieldSplitRules()).toContain('行数由效果图实际记录数决定')
+  })
+})
+
+describe('aiHint.styleRules（族特定样式还原细则，2026-12-04 用户补充）', () => {
+  it('parseAiHint 解析 styleRules，非法类型忽略', () => {
+    const h = parseAiHint({ styleRules: ['词云每行 color 取该词字色', '  '], anchors: 42 })
+    expect(h?.styleRules).toEqual(['词云每行 color 取该词字色'])
+  })
+  it('无 styleRules 时不影响其它字段解析', () => {
+    expect(parseAiHint({ name: 'x' })).toEqual({ name: 'x' })
+  })
+  it('extraStyleRules 按族名标注并去重', () => {
+    const out = extraStyleRules([
+      cand('new-arrivals', { aiHint: { styleRules: ['词云 color 逐词取色'] } }),
+      cand('summary', { aiHint: { styleRules: ['数字标红加粗', '词云 color 逐词取色'] } }),
+      cand('banner', { aiHint: null }),
+    ])
+    expect(out).toContain('new-arrivals：词云 color 逐词取色')
+    expect(out).toContain('summary：数字标红加粗')
+    expect(out).toContain('summary：词云 color 逐词取色') // 不同族前缀是不同规则，不去重
+    expect(out).toHaveLength(3)
+  })
+  it('生成模板含 styleRules 引导', () => {
+    expect(AI_HINT_GEN_PROMPT).toContain('styleRules:')
+    expect(AI_HINT_GEN_PROMPT).toContain('<sup>')
   })
 })

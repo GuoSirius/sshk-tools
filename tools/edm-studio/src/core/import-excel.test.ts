@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RawWorkbook } from './import-excel.js'
-import { a1ToRowCol, parseExcelBook } from './import-excel.js'
+import { a1ToRowCol, parseExcelBook, richTextStyleHint } from './import-excel.js'
 
 describe('a1ToRowCol', () => {
   it('A1/B3/AA10 正确换算为 0 基行列', () => {
@@ -73,5 +73,42 @@ describe('parseExcelBook', () => {
     expect(s.cells.find((c) => c.ref === 'B2')?.link).toBeUndefined()
     // 表内锚点不算外链
     expect(s.cells.find((c) => c.ref === 'A3')?.link).toBeUndefined()
+  })
+})
+
+describe('richTextStyleHint（Excel 富文本样式线索，2026-12-04 用户补充）', () => {
+  it('从 SheetJS 富文本 runs 提取粗体/颜色片段', () => {
+    const cell = {
+      t: 's', v: '300+ indicators and 180+',
+      r: [
+        { t: '300+', s: { b: 1, color: { rgb: 'FFCF131F' } } },
+        { t: ' indicators and ' },
+        { t: '180+', s: { b: 1, color: { rgb: 'FFCF131F' } } },
+      ],
+    }
+    expect(richTextStyleHint(cell)).toBe("粗体+色#CF131F:'300+'；粗体+色#CF131F:'180+'")
+  })
+  it('斜体/下划线也识别', () => {
+    expect(richTextStyleHint({ r: [{ t: 'CD26', s: { i: 1, u: 1 } }] })).toBe("斜体+下划线:'CD26'")
+  })
+  it('无样式 run / 纯文本返回 undefined', () => {
+    expect(richTextStyleHint({ r: [{ t: 'plain' }] })).toBeUndefined()
+    expect(richTextStyleHint('plain string')).toBeUndefined()
+    expect(richTextStyleHint(null)).toBeUndefined()
+  })
+  it('parseExcelBook 把样式线索挂到 cell.styles，value 仍是纯文本', () => {
+    const raw: RawWorkbook = {
+      SheetNames: ['S'],
+      Sheets: {
+        S: {
+          '!ref': 'A1',
+          A1: { t: 's', v: '300+ new', r: [{ t: '300+', s: { b: 1, color: { rgb: 'FFCF131F' } } }, { t: ' new' }] },
+        },
+      },
+    }
+    const book = parseExcelBook(raw, 'x.xlsx')
+    const cell = book.sheets[0]!.cells[0]!
+    expect(cell.value).toBe('300+ new')
+    expect(cell.styles).toBe("粗体+色#CF131F:'300+'")
   })
 })

@@ -30,7 +30,9 @@ export function registerImportActions(ctx: EdmIpcContext, handlers: Map<string, 
       throw new AppError('Excel 文件读取失败，请确认路径有效', 'io')
     }
     try {
-      const wb = XLSX.read(buf, { type: 'buffer', cellFormula: false, cellHTML: false })
+      // cellStyles:true 保留富文本 runs 的颜色/加粗（2026-12-04 用户补充：局部样式辅助回填还原）；
+      // cellHTML:false 避免 SheetJS 把富文本转成 <span> 混进纯文本 value。
+      const wb = XLSX.read(buf, { type: 'buffer', cellFormula: false, cellHTML: false, cellStyles: true })
       return parseExcelBook(wb as unknown as RawWorkbook, path.basename(file))
     } catch (err) {
       throw new AppError(`Excel 解析失败：${(err as Error).message}`, 'validation')
