@@ -94,6 +94,17 @@ export function fragmentSignatureText(): string {
   }).join('\n')
 }
 
+/** 字段骨架驱动的拆分细则：告诉模型每个复合字段「按什么拆、拆成什么」，回填准确率的硬约束 */
+export function fieldSplitRules(): string {
+  return [
+    'summaryLists（摘要信息）：数组每项一个对象 {value,children}——value=一段导语或小标题，children=该段下属要点数组（每项 {value}）。「A study published…」导语=第 1 项 value；「In this research highlight, learn about:」=第 2 项 value；其下 • 要点逐条拆成第 2 项的 children（每条一个 {value}），绝不把整段要点塞进一个字符串。',
+    'literatureProductLists / citedProductLists / recommendedProductLists（文献/被引用/推荐产品）：每个产品一行对象，按 itemFields 的 key（name/catNo/link/image…）逐项取 Excel 与效果图中该产品的值；产品数必须与效果图列出的产品数一致，不合并、不遗漏。',
+    'detailImageLists（文献详情图）/ image-list（图片列表）：每个 URL/切图一项，顺序与效果图从上到下/从左到右一致。',
+    'lists（图文卡 image-card）：每张卡片一行对象 {image,title,description,link,buttonText}——image 用切图清单对应 URL、title/description 取 Excel 对应文案、link 取该卡「XX 按钮加链接」的 URL、buttonText 取按钮文字（Download/Learn More/Read More）；卡片数=效果图并排卡片数。',
+    '所有 repeater/table：行数由效果图实际记录数决定（不是由 Excel 单元格数决定）；每行必须是对象且键严格等于 itemFields/columns 的 key；缺值给空字符串，不许用「…」占位或编造。',
+  ].join('\n')
+}
+
 /** 给回填 prompt 的 Excel 标签判据（哪些标签是制作说明、哪些是区块边界） */
 export function excelLabelRules(): string {
   return [

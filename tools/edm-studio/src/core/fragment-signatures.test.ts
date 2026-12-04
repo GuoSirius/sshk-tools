@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FRAGMENT_SIGNATURES, excelLabelRules, fragmentSignatureText } from './fragment-signatures'
+import { FRAGMENT_SIGNATURES, excelLabelRules, fieldSplitRules, fragmentSignatureText } from './fragment-signatures'
 
 describe('FRAGMENT_SIGNATURES', () => {
   it('覆盖四类易混片段且字段结构不同', () => {
@@ -41,5 +41,15 @@ describe('prompt 文本生成', () => {
     expect(text).toContain('元素：')
     expect(text).toContain('加链接')
     expect(text).toContain('summary 与 literature 的硬区分')
+  })
+
+  it('拆分细则覆盖四类复合字段，且强调行数由效果图决定', () => {
+    const text = fieldSplitRules()
+    expect(text).toContain('summaryLists')
+    expect(text).toContain('children')
+    expect(text).toContain('literatureProductLists')
+    expect(text).toContain('detailImageLists')
+    expect(text).toContain('buttonText')
+    expect(text).toMatch(/行数由效果图实际记录数决定/)
   })
 })

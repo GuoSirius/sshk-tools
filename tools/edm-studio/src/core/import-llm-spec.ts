@@ -92,7 +92,23 @@ export function coerceFieldValueFor(f: FieldDef, v: unknown): unknown {
     const arr = toArray(v)
     if (f.type === 'repeater' || f.type === 'table') {
       const rows = arr.filter((x) => x != null && typeof x === 'object' && !Array.isArray(x))
-      return rows
+      // 行内子键按 itemFields/columns 类型再清洗一层（2026-12-04 回填双管齐下）：
+      // summaryLists.children 等嵌套数组必须是对象数组、标量子键拒收对象——防嵌套 [object Object]
+      const subDefs: FieldDef[] = f.type === 'table'
+        ? (f.columns ?? []).map((c) => ({ key: c.key, label: c.label, type: c.cellType ?? 'input' }))
+        : (f.itemFields ?? [])
+      if (!subDefs.length) return rows
+      return rows.map((raw) => {
+        const row = raw as Record<string, unknown>
+        const out: Record<string, unknown> = { ...row }
+        for (const sub of subDefs) {
+          if (!sub.key || sub.type === 'section' || out[sub.key] === undefined) continue
+          const cleaned = coerceFieldValueFor(sub, out[sub.key])
+          if (cleaned === undefined) delete out[sub.key]
+          else out[sub.key] = cleaned
+        }
+        return out
+      }).filter((row) => Object.keys(row).length > 0) // 子键全被清洗掉的空行丢弃（宁缺毋滥）
     }
     return arr
   }

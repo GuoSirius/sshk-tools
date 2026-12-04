@@ -107,6 +107,24 @@ describe('coerceFieldValueFor', () => {
     expect(coerceFieldValueFor(input, ['x'])).toBeUndefined()
     expect(coerceFieldValueFor(input, '标题文本')).toBe('标题文本')
   })
+
+  it('repeater 行内子键递归清洗：嵌套 children 对象行保留、标量子键拒收对象', () => {
+    const summaryField: FieldDef = {
+      key: 'summaryLists', label: '摘要列表', type: 'repeater',
+      itemFields: [
+        { key: 'value', label: '摘要项', type: 'textarea' },
+        { key: 'children', label: '子项', type: 'repeater', itemFields: [{ key: 'value', label: '值', type: 'textarea' }] },
+      ],
+    }
+    const v = coerceFieldValueFor(summaryField, [
+      { value: '导语', children: [{ value: '要点1' }, { value: { bad: 1 } }] },
+      '裸字符串行',
+    ]) as Record<string, unknown>[]
+    expect(v).toHaveLength(1)
+    expect(v[0]!['value']).toBe('导语')
+    // children 递归清洗：合法对象行保留，标量子键是对象的脏行被丢弃
+    expect(v[0]!['children']).toEqual([{ value: '要点1' }])
+  })
 })
 
 describe('fillDeclaredFields', () => {
