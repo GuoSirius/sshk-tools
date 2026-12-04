@@ -38,21 +38,5 @@ description: 页头：品牌 logo + 三栏导航
 policy:
   blacklist: []
   whitelist: []
-ai:
-  intent: layout
-  blocks:
-    - header
-  scenes:
-    - all
-  slot: header
-  orderHint: 0
-  imageRoles:
-    - key: logoImage
-      role: image
-      expectedCount: 1
-  textRoles:
-    logoLink: link
-  keywords:
-    - header
-    - layout
-    - all
+slot: header
+order: 0

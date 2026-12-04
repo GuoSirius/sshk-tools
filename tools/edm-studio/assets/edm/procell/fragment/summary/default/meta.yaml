@@ -43,21 +43,5 @@ fields:
 policy:
   blacklist: []
   whitelist: []
-ai:
-  intent: summary
-  blocks:
-    - title
-    - summary
-  scenes:
-    - all
-  slot: body
-  orderHint: 60
-  imageRoles: []
-  textRoles:
-    buttonText: cta
-    buttonLink: link
-    topGap: style
-    bottomGap: style
-  keywords:
-    - summary
-    - all
+slot: body
+order: 60

@@ -29,7 +29,7 @@ export function brandSkeleton(code: string, name: string): SkeletonSuggestion {
     reason: `输入与所有候选品牌都不匹配，建议新建品牌族 ${code}`,
     files: [{
       path: `${code}/meta.yaml`,
-      content: dump({ code, name, description: `${name}邮件模板体系`, defaultTemplateFamily: 'standard', tags: [], ai: { intent: 'brand', scenes: ['all'], keywords: [code, name] } }),
+      content: dump({ code, name, description: `${name}邮件模板体系`, defaultTemplateFamily: 'standard', tags: [] }),
     }],
   }
 }
@@ -41,8 +41,8 @@ export function templateFamilySkeleton(brand: string, family: string, name: stri
     kind: 'template-family',
     reason: `现有模板 slots 与效果图区块序列不兼容，建议新建模板族 ${family}`,
     files: [
-      { path: `${base}/meta.yaml`, content: dump({ code: family, name, description: `${name}骨架`, tags: [], ai: { intent: 'layout', blocks: ['header', 'body', 'footer'], scenes: ['all'], slot: 'body', orderHint: 50, keywords: [family] } }) },
-      { path: `${base}/default/meta.yaml`, content: dump({ version: 1, code: 'default', name: `${name}·默认版`, fields: [{ type: 'input', key: 'subject', label: '邮件主题', required: false }], ai: { intent: 'layout', blocks: ['header', 'body', 'footer'], scenes: ['all'], slot: 'body', orderHint: 50, imageRoles: [], textRoles: { subject: 'title' }, keywords: [family] } }) },
+      { path: `${base}/meta.yaml`, content: dump({ code: family, name, description: `${name}骨架`, tags: [] }) },
+      { path: `${base}/default/meta.yaml`, content: dump({ version: 1, code: 'default', name: `${name}·默认版`, fields: [{ type: 'input', key: 'subject', label: '邮件主题', required: false }] }) },
       { path: `${base}/default/template.njk`, content: '<div class="edm"><header>{% block header %}{% endblock %}</header><main>{% block body %}{{ subject }}{% endblock %}</main><footer>{% block footer %}{% endblock %}</footer></div>\n' },
       { path: `${base}/default/sample.yaml`, content: dump({ subject: '邮件主题' }) },
     ],
@@ -56,7 +56,7 @@ export function templateVersionSkeleton(brand: string, family: string, version: 
     kind: 'template-version',
     reason: `slots 兼容但视觉/结构迭代，建议同族新建版本目录 ${version}（default 保留基线）`,
     files: [
-      { path: `${base}/meta.yaml`, content: dump({ version: 1, code: version, name, fields: [], ai: { intent: 'layout', blocks: ['header', 'body', 'footer'], scenes: ['all'], slot: 'body', orderHint: 50, keywords: [family, version] } }) },
+      { path: `${base}/meta.yaml`, content: dump({ version: 1, code: version, name, fields: [] }) },
       { path: `${base}/template.njk`, content: '<div class="edm"><header>{% block header %}{% endblock %}</header><main>{% block body %}{% endblock %}</main><footer>{% block footer %}{% endblock %}</footer></div>\n' },
       { path: `${base}/sample.yaml`, content: dump({}) },
     ],
@@ -64,14 +64,14 @@ export function templateVersionSkeleton(brand: string, family: string, version: 
 }
 
 /** 片段族骨架：<brand>/fragment/<family>/ + default 版本 */
-export function fragmentFamilySkeleton(brand: string, family: string, name: string, aiIntent = 'content'): SkeletonSuggestion {
+export function fragmentFamilySkeleton(brand: string, family: string, name: string): SkeletonSuggestion {
   const base = `${brand}/fragment/${family}`
   return {
     kind: 'fragment-family',
     reason: `效果图出现候选库没有的区块类型，建议新建片段族 ${family}`,
     files: [
-      { path: `${base}/meta.yaml`, content: dump({ code: family, name, description: `${name}片段`, tags: [], policy: { blacklist: [], whitelist: [] }, ai: { intent: aiIntent, blocks: [family], scenes: ['all'], slot: 'body', orderHint: 50, keywords: [family] } }) },
-      { path: `${base}/default/meta.yaml`, content: dump({ version: 1, code: 'default', name: `${name}·默认版`, fields: [{ type: 'input', key: 'title', label: '标题', required: false }], ai: { intent: aiIntent, blocks: [family], scenes: ['all'], slot: 'body', orderHint: 50, imageRoles: [], textRoles: { title: 'title' }, keywords: [family] } }) },
+      { path: `${base}/meta.yaml`, content: dump({ code: family, name, description: `${name}片段`, tags: [], policy: { blacklist: [], whitelist: [] }, slot: 'body', order: 50 }) },
+      { path: `${base}/default/meta.yaml`, content: dump({ version: 1, code: 'default', name: `${name}·默认版`, fields: [{ type: 'input', key: 'title', label: '标题', required: false }], slot: 'body', order: 50 }) },
       { path: `${base}/default/fragment.njk`, content: '<section class="edm-fragment"><h2>{{ title }}</h2></section>\n' },
       { path: `${base}/default/sample.yaml`, content: dump({ title: name }) },
     ],

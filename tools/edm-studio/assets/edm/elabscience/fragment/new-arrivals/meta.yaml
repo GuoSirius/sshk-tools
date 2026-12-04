@@ -5,16 +5,3 @@ policy:
   blacklist: []
   whitelist: []
 tags: []
-ai:
-  intent: product
-  blocks:
-    - title
-    - product-gallery
-  scenes:
-    - promotion
-  slot: body
-  orderHint: 25
-  keywords:
-    - new-arrivals
-    - product
-    - promotion

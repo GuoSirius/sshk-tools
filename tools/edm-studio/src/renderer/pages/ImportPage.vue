@@ -99,8 +99,9 @@ const fragFamilies = computed(() =>
   ?? [],
 )
 function fragmentOptionLabel(fam: { code: string }, v: { dir: string; meta: Record<string, unknown> }): string {
-  const ai = (v.meta['ai'] ?? {}) as { slot?: string }
-  return `${fam.code}/${v.dir}${ai.slot ? `（${ai.slot}）` : ''}`
+  // 顶层 slot（plans/15 v7：meta.ai 段已删）
+  const slot = typeof v.meta['slot'] === 'string' ? v.meta['slot'] : 'body'
+  return `${fam.code}/${v.dir}（${slot}）`
 }
 const fragPathModel = computed<string[]>({
   get: () => w.selectedFragments.value.map((f) => f.version.path),
@@ -165,7 +166,7 @@ const brandReason = computed(() => {
   return hit.reason ? `品牌依据：${hit.reason}` : ''
 })
 
-/** 手动切换品牌：标记 touched 后推导不再覆盖；并按新品牌重推 + 自动选中模板/片段 */
+/** 手动切换品牌：标记 touched 后推导不再覆盖；并按新品牌重推（v7：只带出模板，片段人工/视觉比对决定） */
 function onBrandChange(): void {
   w.brandTouched.value = true
   w.refreshRecommend(true)
@@ -238,10 +239,13 @@ async function generate(): Promise<void> {
       const fData: Record<string, unknown> = {}
       for (const m of g?.fields ?? []) fData[m.key] = fieldValueToData(m)
       urlCursor = assignImages(g?.fields ?? [], fData, urlCursor)
+      // 顶层 slot/order（plans/15 v7：meta.ai 段已删）
+      const slot = typeof f.version.meta['slot'] === 'string' ? f.version.meta['slot'] : 'body'
+      const order = typeof f.version.meta['order'] === 'number' ? f.version.meta['order'] : i + 1
       return {
-        slot: (f.version.meta['ai'] as { slot?: string } | undefined)?.slot || 'body',
+        slot,
         fragmentVersionId: f.version.entityId,
-        order: (f.version.meta['ai'] as { orderHint?: number } | undefined)?.orderHint ?? i + 1,
+        order,
         data: fData,
       }
     })
@@ -323,6 +327,8 @@ async function generate(): Promise<void> {
                   plain
                   :loading="w.uploadingCuts.value"
                   :disabled="!w.uploadTarget.value || !w.cutFiles.value.length"
+                  size="small"
+                  class="!ml-0"
                   @click="doUploadCuts"
                 >上传切图</el-button>
               </template>

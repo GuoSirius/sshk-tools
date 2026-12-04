@@ -4,15 +4,3 @@ policy:
   blacklist: []
   whitelist: []
 tags: []
-ai:
-  intent: summary
-  blocks:
-    - title
-    - summary
-  scenes:
-    - all
-  slot: body
-  orderHint: 60
-  keywords:
-    - summary
-    - all

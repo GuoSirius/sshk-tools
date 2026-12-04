@@ -200,64 +200,32 @@ export function useImportWizard() {
 
   function runRecommend(brandCode: string): RecommendResult {
     const sheet = excelBook.value?.sheets.find((s) => s.name === activeSheet.value)
-    // 已选模板的预期组成（ai.blocks）：片段推导的主信号（修正模板 → 片段跟随重推）
-    const tplAi = (selectedTemplate.value?.version.meta['ai'] ?? {}) as { blocks?: unknown }
-    const templateBlocks = Array.isArray(tplAi.blocks) ? tplAi.blocks.map(String) : []
     return recommendFromCatalog(catalog.value!, {
       brandCode,
       // 线索 = 效果图文件名全量（中文文件名如「文献解读…」是重要语义来源，勿按英文关键词 filter 丢弃）
       blocks: effectImages.value.map((i) => i.name),
       // 表头 + 前 20 个单元格文本：推荐打分为 tag 子串反向命中，自由文本进池即可，无需分词
       keywords: [...(sheet?.headers ?? []), ...cells.value.slice(0, 20).map((c) => c.value)],
-      templateBlocks,
     })
   }
 
-  /** 版本级 ai 段（slot/blocks/keywords 读取的小工具） */
-  function aiOfVersion(v: CatalogVersion): { slot?: string; blocks: string[]; keywords: string[] } {
-    const ai = (v.meta['ai'] ?? {}) as { slot?: unknown; blocks?: unknown; keywords?: unknown }
-    return {
-      slot: typeof ai.slot === 'string' ? ai.slot : undefined,
-      blocks: Array.isArray(ai.blocks) ? ai.blocks.map(String) : [],
-      keywords: Array.isArray(ai.keywords) ? ai.keywords.map(String) : [],
-    }
+  /**
+   * 版本顶层结构字段（plans/15 v7 §9.2：meta.ai 段已删，slot/order 平移为顶层）。
+   * slot = 片段插槽归属（header/body/footer，缺省 body）；order = 同插槽排序权重（缺省 100）。
+   */
+  function slotOf(v: CatalogVersion): string {
+    const s = v.meta['slot']
+    return typeof s === 'string' && s ? s : 'body'
   }
-
-  /** 版本 orderHint（同 slot 排序：header → 正文 → footer） */
   function orderOf(v: CatalogVersion): number {
-    const ai = v.meta['ai'] as { orderHint?: unknown } | undefined
-    return typeof ai?.orderHint === 'number' ? ai.orderHint : 50
+    const o = v.meta['order']
+    return typeof o === 'number' ? o : 100
   }
 
-  /** 泛化 block 标签：模板 ai.blocks 里的这类词不指向具体片段，块匹配时跳过 */
-  const GENERIC_BLOCKS = new Set(['standard', 'layout', 'all', 'body'])
-
-  /** 片段语义标签（块匹配用）：族 code + ai.blocks + ai.keywords + slot */
-  function fragTags(it: { family: CatalogFamily; version: CatalogVersion }): string[] {
-    const ai = aiOfVersion(it.version)
-    return [it.family.code, ...ai.blocks, ...ai.keywords, ai.slot ?? '']
-      .map((s) => s.toLowerCase())
-      .filter(Boolean)
-  }
-
-  /** 按预期组成块在品牌内找片段（族code/ai.blocks/keywords/slot 含该块，orderHint 小者优先，已选的不重复） */
-  function pickFragmentByBlock(
-    brand: CatalogBrand,
-    block: string,
-    chosen: { version: CatalogVersion }[],
-  ): { brand: CatalogBrand; family: CatalogFamily; version: CatalogVersion } | null {
-    const b = block.toLowerCase()
-    const cand = brand.fragments
-      .flatMap((fam) => fam.versions.map((v) => ({ brand, family: fam, version: v })))
-      .filter((it) => !chosen.some((c) => c.version.path === it.version.path) && fragTags(it).includes(b))
-      .sort((x, y) => orderOf(x.version) - orderOf(y.version))
-    return cand[0] ?? null
-  }
-
-  /** 片段排序：页头最前、页尾最后，中间按 orderHint（生成 bindings 的顺序也用它） */
+  /** 片段排序：页头最前、页尾最后，中间按顶层 order（生成 bindings 的顺序也用它） */
   function sortFragmentsBySlot(): void {
     const weight = (f: { version: CatalogVersion }): number => {
-      const s = aiOfVersion(f.version).slot
+      const s = slotOf(f.version)
       if (s === 'header') return -1000 + orderOf(f.version)
       if (s === 'footer') return 1000 + orderOf(f.version)
       return orderOf(f.version)
@@ -265,33 +233,19 @@ export function useImportWizard() {
     selectedFragments.value.sort((a, b) => weight(a) - weight(b))
   }
 
-  /** 推导结果自动选中（2026-12-03 定版交互）：
-   * 模板 = 推荐 Top1；片段 = 按「模板预期组成（ai.blocks）」逐块匹配品牌内片段——
-   * 旧口径「推荐候选全量选中」会把品牌下所有片段都带进第三步（用户实锤纠正）；
-   * blocks 全是泛标签/未配 ai 时回退语义命中 Top3，页头（slot=header）/页尾（slot=footer）恒补齐。 */
+  /**
+   * 推导结果自动选中（plans/15 v7 §9.1 宁缺毋滥定稿）：
+   * 本地只自动选模板（推荐 Top1，选不出则品牌内第一个）；片段**不自动选中**——
+   * 选片真相源是 sample.webp 视觉比对（P2），本地语义推荐只作候选排序参考。
+   * 只在 fresh 推导（rederiveLocal 已清空片段）时进入；用户换模板不清已选片段（定稿：换模板不触发片段重推）。
+   */
   function autoSelect(res: RecommendResult): void {
     const cur = selectedTemplate.value
     const ok = cur && res.templates.some((h) => h.item.version.path === cur.version.path)
-    if (!ok && res.templates.length) setTemplateSilent(res.templates[0]!.item)
-    selectedFragments.value = []
-    const tpl = selectedTemplate.value
-    const brand = tpl?.brand
-    const frags: NonNullable<typeof selectedTemplate.value>[] = []
-    if (brand && tpl) {
-      const blocks = aiOfVersion(tpl.version).blocks
-        .map((b) => b.toLowerCase())
-        .filter((b) => !GENERIC_BLOCKS.has(b))
-      for (const blk of blocks) {
-        const hit = pickFragmentByBlock(brand, blk, frags)
-        if (hit) frags.push(hit)
-      }
+    if (!ok) {
+      const fallback = res.templates[0]?.item ?? allBrandTemplateItems.value[0]
+      if (fallback) setTemplateSilent(fallback)
     }
-    if (!frags.length) {
-      frags.push(...res.fragments.filter((h) => h.score > 0).slice(0, 3).map((h) => h.item))
-    }
-    selectedFragments.value = frags
-    ensureHeaderFooter()
-    sortFragmentsBySlot()
   }
 
   /** 所选品牌（选中模板优先）的全部片段版本：「全部片段」手动增删的数据源（推荐漏了的也能勾进来） */
@@ -299,6 +253,13 @@ export function useImportWizard() {
     const b = selectedTemplate.value?.brand ?? catalog.value?.brands.find((x) => x.code === selectedBrand.value)
     if (!b) return []
     return b.fragments.flatMap((fam) => fam.versions.map((v) => ({ brand: b, family: fam, version: v })))
+  })
+
+  /** 所选品牌的全部模板版本（推荐为空时兜底选第一个） */
+  const allBrandTemplateItems = computed(() => {
+    const b = selectedTemplate.value?.brand ?? catalog.value?.brands.find((x) => x.code === selectedBrand.value)
+    if (!b) return []
+    return b.templates.flatMap((fam) => fam.versions.map((v) => ({ brand: b, family: fam, version: v })))
   })
 
   /** 手动增删片段（2026-12-03 用户要求：推荐漏了也要有新增入口）：
@@ -335,8 +296,8 @@ export function useImportWizard() {
     if (auto) autoSelect(res)
   }
 
-  // ── 模板联动重推（用户定版：修正模板 → 片段跟随重推并选中）──
-  // 程序性设置（autoSelect/AI 应用）不触发重推，只有用户点卡片换模板才触发；
+  // ── 模板卡片联动（v7：换模板只刷新推荐排序，不重推片段——片段由视觉比对/人工决定）──
+  // 程序性设置（autoSelect/AI 应用）不触发，只有用户点卡片换模板才触发；
   // 用「程序性设置的版本路径」比对而非一次性布尔（布尔在 null→有值 双触发时会吞用户点击）
   let programmaticTplPath: string | null = null
   function setTemplateSilent(v: NonNullable<typeof selectedTemplate.value>): void {
@@ -360,9 +321,10 @@ export function useImportWizard() {
   // ── AI 推导（2026-12-03 用户拍板：模板/片段选择以效果图为主、Excel 为辅；尽量用模型）──
   const refining = ref(false)
 
-  interface AiChoice { brand?: string; template?: string; fragments?: string[] }
+  interface AiChoice { brand?: string; fragments?: string[] }
 
-  /** 把 LLM 选择应用回向导（只接受 catalog 里真实存在的 id，防编造）；失败返回 false 保留本地结果 */
+  /** 把 LLM 选择应用回向导（只接受 catalog 里真实存在的 id，防编造）；失败返回 false 保留本地结果。
+   * v7 口径：AI 只出品牌 + 片段；模板保持当前选择（同品牌）或回落品牌内第一个模板。 */
   function applyAiChoice(choice: AiChoice): boolean {
     const cat = catalog.value
     if (!cat) return false
@@ -374,56 +336,49 @@ export function useImportWizard() {
       const ver = fam?.versions.find((v) => v.dir === vd)
       return fam && ver ? { brand, family: fam, version: ver } : null
     }
-    const tpl = choice.template ? find('templates', choice.template) : null
-    if (!tpl) return false
     brandTouched.value = true // AI 选定的品牌不随后续推导漂移（等同手动选择）
     selectedBrand.value = brand.code
     recommend.value = runRecommend(brand.code) // 卡片列表与 AI 品牌对齐（不走 autoSelect，防覆盖 AI 片段选择）
-    setTemplateSilent(tpl)
+    // 模板：AI 不参与选择（空壳无参考意义）——同品牌保持现状，跨品牌回落品牌内第一个模板
+    const tpl = selectedTemplate.value?.brand === brand
+      ? selectedTemplate.value
+      : brand.templates.flatMap((f) => f.versions.map((v) => ({ brand, family: f, version: v })))[0]
+    if (tpl) setTemplateSilent(tpl)
     selectedFragments.value = (choice.fragments ?? [])
       .map((id) => find('fragments', id))
       .filter((x): x is NonNullable<typeof x> => Boolean(x))
     return true
   }
 
-  /** AI 推导（2026-12-03 用户拍板口径：模板/片段选择以效果图为主、Excel 为辅）：
-   * 效果图以 image_url 多模态直喂模型看版式区块；候选资产含 ai 语义段；
-   * 只接受候选内 id（防编造）；失败静默保留本地结果。 */
+  /** AI 推导（plans/15 v7 §9.4：效果图是品牌/片段选择的唯一权威；meta.ai 段已删）：
+   * 候选只给 id + 顶层 slot/order（结构事实），模型看效果图认品牌、逐块比对选片段；
+   * 只接受候选内 id（防编造），认不出的块输出 MISSING 不猜（宁缺毋滥）；失败静默保留本地结果。 */
   async function aiRefine(): Promise<boolean> {
     if (!providerId.value || !model.value || !catalog.value) return false
     refining.value = true
     try {
-      // 候选只给「当前品牌」（2026-12-03 用户反馈：候选面越小识别越准）；模板预期组成（ai.blocks）作为硬约束喂给模型
+      // 候选只给「当前品牌」（候选面越小识别越准）
       const brand = selectedTemplate.value?.brand ?? catalog.value.brands.find((b) => b.code === selectedBrand.value)
-      const aiSeg = (v: CatalogVersion): Record<string, unknown> => (v.meta['ai'] ?? {}) as Record<string, unknown>
-      const cand = brand
-        ? [{
-            brand: brand.code,
-            templates: brand.templates.flatMap((f) => f.versions.map((v) => ({ id: `${f.code}/${v.dir}`, ai: aiSeg(v) }))),
-            fragments: brand.fragments.flatMap((f) => f.versions.map((v) => ({ id: `${f.code}/${v.dir}`, ai: aiSeg(v) }))),
-          }]
-        : catalog.value.brands.map((b) => ({
-            brand: b.code,
-            templates: b.templates.flatMap((f) => f.versions.map((v) => ({ id: `${f.code}/${v.dir}`, ai: aiSeg(v) }))),
-            fragments: b.fragments.flatMap((f) => f.versions.map((v) => ({ id: `${f.code}/${v.dir}`, ai: aiSeg(v) }))),
-          }))
-      const expectedBlocks = selectedTemplate.value ? aiOfVersion(selectedTemplate.value.version).blocks : []
+      const brands = brand
+        ? [brand]
+        : catalog.value.brands.filter((b) => b.templates.some((f) => f.versions.length) || b.fragments.some((f) => f.versions.length))
+      const cand = brands.map((b) => ({
+        brand: b.code,
+        brandName: b.name,
+        fragments: b.fragments.flatMap((f) => f.versions.map((v) => ({ id: `${f.code}/${v.dir}`, slot: slotOf(v), order: orderOf(v) }))),
+      }))
       const sheet = excelBook.value?.sheets.find((s) => s.name === activeSheet.value)
       const hints = {
         excel: [...(sheet?.headers ?? []), ...cells.value.slice(0, 20).map((c) => c.value)],
         effectImageNames: effectImages.value.map((i) => i.name),
       }
       const text = [
-        '你是 EDM 邮件组装助手。附图是目标邮件的效果图（可能多张）。请看图分析版式与区块，推导：品牌、模板版本、以及按组装顺序（页头→正文→页尾）排列的片段版本。',
-        '推导口径：模板与片段的选择以效果图版式为主信号，Excel 文本为辅。',
-        expectedBlocks.length
-          ? `已选模板的预期组成（ai.blocks）=${JSON.stringify(expectedBlocks)}：fragments 必须逐块覆盖，输出顺序与 blocks 一致、数量一致；每个块从候选片段中挑 ai.blocks/keywords/slot 最匹配的版本。`
-          : '片段按效果图版式选择：页头（slot=header）、正文各内容块、页尾（slot=footer）一个都不能少。',
-        '看图时逐段核对：效果图里每个视觉区块（顶部 logo/导航、通栏图、正文栏目、底部落款）都要有对应片段，宁多勿漏。',
-        '只能从候选 id（格式「族code/版本dir」）中选择，不得编造；候选里没有的区块在 fragments 输出「MISSING:<块描述>」占位。',
+        '你是 EDM 邮件组装助手。附图是目标邮件的效果图（可能多张）。请看图分析，推导：品牌、以及按组装顺序（页头→正文→页尾）排列的片段版本。',
+        '看图时逐段核对：效果图里每个视觉区块（顶部 logo/导航、通栏图、正文栏目、底部落款）都要有对应片段；认不出的区块宁缺毋滥，放进 missing，绝不猜一个相近片段凑数。',
+        '只能从候选 id（格式「族code/版本dir」）中选择，不得编造；候选里没有的区块在 missing 输出「<块描述>」。',
         `候选资产：${JSON.stringify(cand)}`,
         `辅助线索（Excel/文件名）：${JSON.stringify(hints)}`,
-        '只输出 JSON：{"brand":"...","template":"...","fragments":["...", ...]}',
+        '只输出 JSON：{"brand":"...","fragments":["...", ...],"missing":["..."]}',
       ].join('\n')
       const images = effectImages.value.filter((i) => i.url).slice(0, 3)
       const userContent: string | LlmContentPart[] = images.length
@@ -441,7 +396,7 @@ export function useImportWizard() {
       const choice = JSON.parse(raw) as AiChoice
       const ok = applyAiChoice(choice)
       if (ok) {
-        // AI 漏选头尾时本地兜底补齐（与 autoSelect 同口径）
+        // AI 漏选头尾时本地按顶层 slot 兜底补齐（结构事实补齐，非语义猜测）
         ensureHeaderFooter()
         sortFragmentsBySlot()
       }
@@ -453,27 +408,28 @@ export function useImportWizard() {
     }
   }
 
-  /** 所选片段缺页头/页尾时从所选品牌补齐（AI 或本地推导都可能漏） */
+  /** 所选片段缺页头/页尾时从所选品牌补齐（AI 可能漏；按版本顶层 slot 字段匹配） */
   function ensureHeaderFooter(): void {
     const brand = selectedTemplate.value?.brand
     if (!brand) return
     for (const slot of ['header', 'footer'] as const) {
-      if (selectedFragments.value.some((f) => aiOfVersion(f.version).slot === slot)) continue
+      if (selectedFragments.value.some((f) => slotOf(f.version) === slot)) continue
       const cand = brand.fragments
         .flatMap((fam) => fam.versions.map((v) => ({ brand, family: fam, version: v })))
-        .filter((it) => aiOfVersion(it.version).slot === slot && !selectedFragments.value.some((s) => s.version.path === it.version.path))
+        .filter((it) => slotOf(it.version) === slot && !selectedFragments.value.some((s) => s.version.path === it.version.path))
+        .sort((x, y) => orderOf(x.version) - orderOf(y.version))
       if (cand[0]) selectedFragments.value.push(cand[0])
     }
   }
 
-  /** 推导总入口（进第二步 / 「重新推导」按钮）：本地推导即时选中；已配模型时 AI 以效果图为主重推覆盖 */
+  /** 推导总入口（进第二步 / 「重新推导」按钮）：本地只带出模板；已配模型时 AI 看效果图推导品牌与片段 */
   async function derive(): Promise<void> {
     rederiveLocal()
     if (!catalog.value) return
     if (providerId.value && model.value) {
       const ok = await aiRefine()
-      if (ok) ElMessage.success('AI 已按效果图推导品牌/模板/片段（含页头页尾），请在下方核对与修正')
-      else ElMessage.info('AI 推导不可用，已保留本地推导结果')
+      if (ok) ElMessage.success('AI 已按效果图推导品牌与片段（认不出的块留空待人工勾选），请在下方核对与修正')
+      else ElMessage.info('AI 推导不可用，已带出模板；片段请在卡片或「全部片段」中手动勾选')
     }
   }
 

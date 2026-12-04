@@ -4,15 +4,3 @@ description: 伊莱瑞特标准邮件骨架：页头 / 正文 / 页尾三槽
 dataSchema: {}
 tags:
   - 通用
-ai:
-  intent: layout
-  blocks:
-    - standard
-  scenes:
-    - all
-  slot: body
-  orderHint: 50
-  keywords:
-    - standard
-    - layout
-    - all

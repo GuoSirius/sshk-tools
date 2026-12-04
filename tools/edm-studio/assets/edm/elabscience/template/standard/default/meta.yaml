@@ -26,20 +26,3 @@ fields:
     required: false
     default: 10px
     placeholder: 页面右边留白空间
-ai:
-  intent: layout
-  blocks:
-    - standard
-  scenes:
-    - all
-  slot: body
-  orderHint: 50
-  imageRoles: []
-  textRoles:
-    preheader: abstract
-    leftGap: style
-    rightGap: style
-  keywords:
-    - standard
-    - layout
-    - all

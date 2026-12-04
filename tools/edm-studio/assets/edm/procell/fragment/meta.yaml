@@ -1,14 +1,2 @@
 name: 片段
 code: fragment
-ai:
-  intent: content
-  blocks:
-    - meta.yaml
-  scenes:
-    - all
-  slot: body
-  orderHint: 50
-  keywords:
-    - meta.yaml
-    - content
-    - all

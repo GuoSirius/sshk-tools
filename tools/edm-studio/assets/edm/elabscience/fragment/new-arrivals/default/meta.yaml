@@ -126,32 +126,5 @@ fields:
 policy:
   blacklist: []
   whitelist: []
-ai:
-  intent: product
-  blocks:
-    - title
-    - product-gallery
-  scenes:
-    - promotion
-  slot: body
-  orderHint: 25
-  imageRoles:
-    - key: bannerImage
-      role: image
-      expectedCount: 1
-  textRoles:
-    bannerLink: link
-    abstractInformation: abstract
-    wordCloudTitle: title
-    wordCloudTitleClassName: title
-    advantageTitle: title
-    advantageTitleClassName: title
-    advantageItemClassName: name
-    indicatorTitle: title
-    indicatorTitleClassName: title
-    indicatorItemClassName: name
-  keywords:
-    - new-arrivals
-    - product
-    - promotion
-    - 产品
+slot: body
+order: 25

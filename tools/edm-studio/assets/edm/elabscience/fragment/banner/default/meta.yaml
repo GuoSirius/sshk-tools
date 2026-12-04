@@ -22,23 +22,5 @@ policy:
   blacklist: []
   whitelist: []
 description: 通栏大图
-ai:
-  intent: promotion
-  blocks:
-    - banner
-  scenes:
-    - all
-  slot: header
-  orderHint: 10
-  imageRoles:
-    - key: image
-      role: image
-      expectedCount: 1
-  textRoles:
-    link: link
-    topGap: style
-    bottomGap: style
-  keywords:
-    - banner
-    - promotion
-    - all
+slot: header
+order: 10

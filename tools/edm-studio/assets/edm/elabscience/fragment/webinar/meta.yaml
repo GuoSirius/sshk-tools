@@ -5,16 +5,3 @@ policy:
   blacklist: []
   whitelist: []
 tags: []
-ai:
-  intent: event
-  blocks:
-    - title
-    - schedule
-    - cta
-  scenes:
-    - event
-  slot: body
-  orderHint: 40
-  keywords:
-    - webinar
-    - event

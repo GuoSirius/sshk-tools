@@ -7,15 +7,3 @@ tags:
   - 科研
   - 试剂
 favicon: https://file.elabscience.com/favicon-cd1844de.ico
-ai:
-  intent: content
-  blocks:
-    - null
-  scenes:
-    - all
-  slot: body
-  orderHint: 50
-  keywords:
-    - null
-    - content
-    - all

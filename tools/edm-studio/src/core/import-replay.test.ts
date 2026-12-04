@@ -2,8 +2,8 @@
  * plans/15 §六 P2-10：59 个历史需求的推荐回放（资产检索层回归）。
  *
  * 口径（说清楚，避免自证循环）：
- * - 回放的是「资产检索层」——给定正确的需求类型画像，推荐器能否从 catalog 选中对应片段族。
- *   这验证 meta.ai 语义段是否充分、推荐打分是否把对的片段排到 Top-N，可复现、CI 可跑。
+ * - 回放的是「资产检索层」——给定正确的需求类型画像，推荐器能否从 catalog 把对应片段族排进 Top-N
+ *   （v7 起推荐仅作候选排序参考，选片真相源 = sample.webp 视觉比对；本测试验证排序信号仍可用）。
  * - 输入理解层（多模态看效果图 / Excel→关键词）是 LLM 职责，回放无法模拟；其误差由
  *   向导「逐字段人工确认 + 预览」闸门兜底（设计 §3.4），不在本测试覆盖。
  * - 基准来自 D:\workspace\resource\EDM模板 下 59 个日期目录的真实目录名（内置为 fixture，
@@ -139,10 +139,11 @@ describe('P2-10 历史需求推荐回放（59 期，片段组合一致率 ≥80%
 
   /**
    * 真实链路回归（2026-12-03 用户实锤「下一步是空的」）：
-   * 线索是 20261203-文献解读 文献需求 Excel 的原样自由文本（整段单元格值 + 完整文件名），
-   * 不是理想画像标签——打分必须走 tag 子串反向命中，精确集合匹配在这类输入下恒为 0 分。
+   * 线索是 20261203-文献解读 文献需求 Excel 的原样自由文本（整段单元格值 + 完整文件名）。
+   * v7 起推荐仅作排序参考（选片真相源 = sample.webp 视觉比对），meta.ai 段已删——
+   * 中文自由文本命中不了英文族 code 属预期，回归口径收窄为「候选清单不为空（低置信补尾兜底）」。
    */
-  it('自由文本线索（整段 Excel 单元格 + 中文文件名）能命中文献/_banner 族，推荐不空', async () => {
+  it('自由文本线索下候选清单不为空（低置信补尾兜底），literature 族在列', async () => {
     const model = await loadEdmModel(EDM_ROOT)
     const catalog: EdmCatalog = unionEdmCatalog(model, { root: '', topCss: [], brands: [] })
     const result = recommendFromCatalog(catalog, {
@@ -155,18 +156,16 @@ describe('P2-10 历史需求推荐回放（59 期，片段组合一致率 ≥80%
         'Related Reading & Research Tools',
       ],
     })
-    const fams = result.fragments.slice(0, 3).map((h) => h.item.family.code)
+    const fams = result.fragments.map((h) => h.item.family.code)
     expect(fams.length).toBeGreaterThan(0) // 恒空即本次用户报障复现
     expect(fams).toContain('literature')
   }, 30000)
 
   /**
-   * 品牌推导回归（2026-12-03 用户实锤 + 追问「品牌不是应该推导吗」）：
-   * ① 空壳品牌（只有 meta.yaml 的 demo）即使被默认选中，品牌推荐也不能让它霸榜——
-   *    品牌分 = 直接命中 + 名下资产语义命中聚合，壳品牌无资产分恒低；
-   * ② 中文自由文献线索下，推导出的品牌必须是「有资产的 Top1」（elabscience/procell），而非壳品牌。
+   * 品牌排序回归（v7 口径）：壳品牌（只有 meta.yaml 的 demo）无资产、语义分恒低，
+   * 不得凭「已选 +100」之外的任何信号霸榜；有资产品牌可被线索直接命中。
    */
-  it('品牌推荐聚合名下资产命中：壳品牌垫底，有资产品牌可被中文线索推导', async () => {
+  it('品牌推荐：壳品牌垫底，线索直接命中的有资产品牌分数为正', async () => {
     const model = await loadEdmModel(EDM_ROOT)
     // 模拟运行时并集：demo 为只有 meta.yaml 的空自定义品牌（custom 根实况）
     const emptyBrand: BrandNode = {
@@ -177,33 +176,29 @@ describe('P2-10 历史需求推荐回放（59 期，片段组合一致率 ≥80%
     const catalog: EdmCatalog = unionEdmCatalog(model, { root: '', topCss: [], brands: [emptyBrand] })
     const result = recommendFromCatalog(catalog, {
       brandCode: 'demo', // 向导默认选中的壳品牌
-      blocks: ['文献解读文章推广 EDM.jpg'],
-      keywords: ['banner 文案', '文献解读', 'A study published in Nature', 'Related Reading'],
+      blocks: ['procell 文献 EDM 效果图.jpg'],
+      keywords: ['literature'],
     })
     // 模板/片段：壳品牌下必空 → 跨品牌回退兜底（不出现死胡同）
     expect(result.fellBackToAllBrands).toBe('demo')
     expect(result.templates.length + result.fragments.length).toBeGreaterThan(0)
-    // 品牌排名：demo 靠 +100 已选置顶，但紧随其后的有资产品牌分数必须 > 0（可推导）
-    const assetBrand = result.brands.find((h) => h.item.code === 'elabscience' || h.item.code === 'procell')
+    // procell 被线索直接命中且名下有资产：分数为正、理由非空
+    const assetBrand = result.brands.find((h) => h.item.code === 'procell')
     expect(assetBrand?.score).toBeGreaterThan(0)
     expect(assetBrand?.reason).not.toBe('')
   }, 30000)
 
   /**
-   * 模板→片段联动回归（2026-12-03 用户定版交互：修正模板后按模板预期组成重推片段）：
-   * 线索贫瘠（无语义命中）时，传入 literature 模板的 ai.blocks 预期组成，
-   * 片段推荐必须以 literature 族置顶（模板组成信号 ×2 权重）。
+   * v7 回归：meta.ai 段已删、无语义线索时不产生命中分——候选全部走「低置信补尾」，
+   * 数量恰为所选品牌片段版本总数（推荐不自动选中，仅排序参考）。
    */
-  it('templateBlocks 主信号：文献模板预期组成把 literature 片段推到 Top-1', async () => {
+  it('无线索时片段候选=品牌内全部版本的低置信补尾（不再消费 ai 段）', async () => {
     const model = await loadEdmModel(EDM_ROOT)
     const catalog: EdmCatalog = unionEdmCatalog(model, { root: '', topCss: [], brands: [] })
-    const result = recommendFromCatalog(catalog, {
-      brandCode: 'elabscience',
-      blocks: [], keywords: [], // 无输入线索
-      templateBlocks: ['cover', 'literature', 'abstract', 'cited-products', 'title'],
-    })
-    expect(result.fragments.length).toBeGreaterThan(0)
-    expect(result.fragments[0]!.item.family.code).toBe('literature')
-    expect(result.fragments[0]!.reason).toContain('模板组成命中')
+    const result = recommendFromCatalog(catalog, { brandCode: 'elabscience', blocks: [], keywords: [] })
+    const brand = catalog.brands.find((b) => b.code === 'elabscience')!
+    const total = brand.fragments.reduce((n, f) => n + f.versions.length, 0)
+    expect(result.fragments.length).toBe(total)
+    for (const h of result.fragments) expect(h.reason).toContain('低置信')
   }, 30000)
 })
