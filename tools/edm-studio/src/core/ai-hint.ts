@@ -35,7 +35,13 @@ export interface AiHint {
 /** 从 meta 原始值解析 aiHint：宽松防御，非对象/字段类型不对一律忽略，绝不让坏数据进 prompt */
 export function parseAiHint(raw: unknown): AiHint | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
-  const r = raw as Record<string, unknown>
+  let r = raw as Record<string, unknown>
+  // LLM 常按「aiHint:」外层键输出整段（提示词里复制了字段名时尤甚）。解析器按顶层字段读，
+  // 不解包则所有判据被当未知字段丢弃、UI 却因「是 YAML 映射」提示合法——静默失效。
+  const KNOWN_KEYS = ['name', 'anchors', 'excelLabel', 'avoid', 'splitRules', 'styleRules']
+  if (!KNOWN_KEYS.some((k) => k in r) && r['aiHint'] && typeof r['aiHint'] === 'object' && !Array.isArray(r['aiHint'])) {
+    r = r['aiHint'] as Record<string, unknown>
+  }
   const out: AiHint = {}
   if (typeof r['name'] === 'string' && r['name'].trim()) out.name = r['name'].trim()
   const anchors = toStringArray(r['anchors'])
@@ -51,7 +57,22 @@ export function parseAiHint(raw: unknown): AiHint | null {
 
 function toStringArray(v: unknown): string[] {
   if (!Array.isArray(v)) return []
-  return v.filter((x): x is string => typeof x === 'string' && Boolean(x.trim())).map((x) => x.trim())
+  const out: string[] = []
+  for (const x of v) {
+    if (typeof x === 'string') {
+      const s = x.trim()
+      if (s) out.push(s)
+    } else if (x && typeof x === 'object' && !Array.isArray(x)) {
+      // LLM 常把 splitRules/styleRules 写成 YAML 对象项（如「- summaryLists: 按效果图逐条拆」）。
+      // 旧实现直接丢弃对象项 → 红字校验通过、保存成功，判据却从未生效。
+      // 降级转成「key：value」保住语义，仍是字符串、进 prompt 安全。
+      const parts = Object.entries(x as Record<string, unknown>)
+        .filter(([, val]) => val != null && typeof val !== 'object')
+        .map(([key, val]) => `${key}：${String(val).trim()}`)
+      if (parts.length) out.push(parts.join('；'))
+    }
+  }
+  return out
 }
 
 /** 一个候选族的动态判据输入 */
@@ -140,35 +161,47 @@ export function extraStyleRules(candidates: FragmentHintCandidate[]): string[] {
 
 /**
  * 给使用者的「生成 aiHint」提示词模板（界面一键复制 + 文档附录同源）。
- * 使用者贴入：①片段效果图/示例截图 ②版本 meta.fields 字段清单 ③该族 Excel 素材片段，
+ * 使用者贴入：①片段族各版本效果图/示例截图 ②这些版本 meta.fields 字段清单 ③该族 Excel 素材片段，
  * LLM 输出严格 YAML（只输出 aiHint 段），粘回族 meta.yaml 的 aiHint 即可生效。
+ *
+ * 输出契约必须与 parseAiHint() 实际解析能力一致（2026-12-04 复核修正）：
+ * - name 是短展示名（进 fragmentSignatureText 的「family（name）」），不是长说明；
+ * - anchors/splitRules/styleRules 必须是字符串数组——写成 YAML 对象项会被 toStringArray 丢弃；
+ * - 不包 aiHint: 外层键（解析器按顶层字段读，包了整段失效）；
+ * - splitRules 描述「怎么拆」是字符串，不是「回填行必须是对象」（后者是内置字段拆分细则的口径）。
  */
-export const AI_HINT_GEN_PROMPT = `你是 EDM 片段库的「AI 识别判据」编写助手。我会给你三份材料：①该片段的效果图或示例截图；②该片段版本 meta.yaml 的 fields 字段清单；③历史 Excel 里属于这个区块的素材片段。请生成一段标准、高质量的 aiHint，让 AI 在「看效果图选片段」和「按 Excel 回填字段」时能准确认出这个片段、并正确拆分它的字段。
+export const AI_HINT_GEN_PROMPT = `你是 EDM 片段库的「AI 识别判据」编写助手。我会给你三份材料：①该片段族各版本的示例截图/效果图；②这些版本 meta.yaml 的 fields 字段清单；③历史 Excel 里属于这个区块的素材片段。请生成一段标准、高质量的 aiHint，让 AI 在「看效果图选片段」和「按 Excel 回填字段」时能准确认出这个片段族、并正确拆分它的字段。
+
+输出格式（严格遵守，否则判据会被解析器静默丢弃）：
+- 只输出一段 YAML（aiHint 的内容本身），第一行从 name: 开始逐项列出；不要包 aiHint: 外层键、不要包代码块围栏、不要加任何解释文字。
+- 所有值必须是纯 YAML 标量或字符串数组：字符串项不要写成对象/映射，也不要用多行块标量（| 或 >）；解析器只接受字符串，对象项会被丢弃。
+
+字段写法：
+name: <4~12 字的简短族名，如「摘要信息」「文献推广」；仅作判据列表里的一行展示，不写长说明、不写字段骨架>
+anchors:
+  - <效果图或成品 HTML 里能逐字核对的固定文案/视觉锚点，3~6 条>
+excelLabel: <正则源码，命中 Excel 素材清单里指示本区块的制作标签/区块边界；多个用 | 连接；不写正文文案，不写 ^ $ 锚点>
+avoid: <1 句：什么情况不要选本族、最容易混的那个族是什么结构；不要写成列表>
+splitRules:
+  - <一行字符串：开头用 fields 里的英文 key 点名复合字段，再说明按什么拆、拆成几行、行内子键怎么取、缺值怎么处理；每类复合字段一条>
+styleRules:
+  - <仅当本族有颜色字段或文本局部样式时写：一行字符串说明哪个字段取效果图哪部分字色/底色、哪些承载文本的字段里哪些词加粗/上标/改色；没有则整段省略>
 
 严格要求：
-1. 只输出一段 YAML（aiHint 的内容，不要包在 \`\`\` 里、不要加任何解释文字），形如：
-name: <一句精准说明：这个片段长什么样、由哪些区块组成、字段骨架是什么>
-anchors:
-  - <效果图或成品 HTML 里能逐字核对的具体文案/视觉锚点，3~6 条>
-excelLabel: <正则源码，能命中 Excel 素材清单里指示本区块的制作标签，多个用 | 连接；不要写区块正文>
-avoid: <易混排除：什么情况不要选本族、那应该归给哪个族；1 句>
-splitRules:
-  - <复合字段（repeater/table/image-list）按什么拆、拆成几行、行内子键怎么取；每类复合字段一条>
-styleRules:
-  - <仅当本族有颜色字段或富文本局部样式时写：哪个 color 字段取效果图哪部分的字色/底色、richtext 里哪些词要加粗/上标/改色；没有则整段省略>
-2. 【字段骨架来自 fields，不要写进 aiHint】不要输出 fields 或任何字段名清单——字段名以我给的 fields 为准，运行时自动读取，避免改名后提示词过时。splitRules 里可引用具体字段名说明怎么拆。
-3. anchors 必须能在效果图上逐条指认，不要用「好看的横幅」这类空话；Excel 正文里的词句（会随文案变化）不要当锚点，只有栏目标题/按钮文字/固定结构词才算。
-4. excelLabel 只匹配「制作标签/区块边界」（如「banner 加链接」「Related Reading」「主旨栏」「EMD 尾部」），不要把正文文案写成正则；正则要能容忍空格与大小写。
-5. avoid 要写清与最容易混淆的那个族的结构差异（有/没有封面图、IF、DOI、产品列表、多张并排卡片等），不要只说「注意区分」。
-6. splitRules 每行必须是对象且键=fields 里的英文 key；说明行数由效果图实际记录数决定、缺值给空字符串、图片用切图 URL、链接填到 url 类字段。
-7. styleRules 只写本族特有的颜色/样式对应关系（如「词云 wordCloudLists 每行 color 取效果图该词字色」「abstractInformation 里数字加粗标红、®/™ 用 <sup> 上标」）；通用 HTML 标签规则已内置公用提示词，不要重复写；没有颜色/富文本样式的族整段省略。
-8. 多版本只生成**一份族级** aiHint：把各版本共同的结构特征写进 anchors/splitRules，版本间差异交给示例截图与运行时字段骨架，不要为某个版本单独写规则——aiHint 只负责认族，不负责选版本。
+1. 【字段骨架来自 fields，不要输出 fields 或任何字段名清单】字段名以我给的 fields 为准、运行时自动读取；splitRules/styleRules 里可引用具体字段名说明怎么拆、怎么取色，name 里不写字段骨架。
+2. anchors 必须能在效果图上逐条指认，不要用「好看的横幅」这类空话；Excel 正文里的词句（会随文案变化）不要当锚点，只有栏目标题/按钮文字/固定结构词才算。
+3. excelLabel 只匹配制作标签/区块边界（如「banner 加链接」「Related Reading」「主旨栏」「EMD 尾部」），不要照抄某个部门的专属叫法；正则要容忍空格与大小写、不含 ^ $。
+4. avoid 写清与最容易混淆族的结构差异（有无封面图、IF、DOI、产品列表、多张并排卡片等），不要只说「注意区分」。
+5. splitRules 每行是字符串不是对象：行数由效果图实际记录数决定（不是 Excel 单元格数）、缺值给空字符串、图片用切图 URL、链接填到 url 类字段；嵌套 repeater 要说明输出对象数组、按 fields 标注的子键取值。
+6. styleRules 只写本族特有的颜色/样式对应关系（如「词云 wordCloudLists 每行 color 取该词字色」「数字与亮点词加粗标红、®/™ 用 <sup> 上标」）；不要限定控件类型——是否带 HTML 标签取决于模板渲染，input/textarea/richtext 都可能；通用 HTML/颜色规则已内置公用提示词，不要重复写；没有颜色/局部样式的族整段省略。
+7. 多版本只生成一份族级 aiHint：把各版本共同的结构特征写进 anchors/splitRules，版本间差异交给示例截图与运行时字段骨架，不要为某个版本单独写规则——aiHint 只负责认族，不负责选版本。
+8. 只写材料里能逐条核对的内容，拿不准的项整段省略——写错的判据会误导选片，少写比写错好；内置族已有基线判据，aiHint 只补新增/差异部分，不重复内置已有的锚点与排除项。
 9. 全部内容用中文（字段名、按钮原文、锚点英文词句保留原文）。
 
 材料：
 【字段清单 fields】
-<把版本 meta.yaml 的 fields 原样贴在这里>
+<贴各版本 meta.yaml 的 fields 原样；多版本时逐版本贴出并注明版本目录名>
 【效果图/示例截图】
-<贴图，或逐块描述：区块顺序、卡片数量与排布、按钮文案、配色与分割线>
+<贴图，或逐块描述：区块顺序、卡片数量与排布、按钮文案、配色与分割线；多版本每版本一张>
 【Excel 素材片段】
 <贴属于这个区块的若干行/单元格，含说明文字与 URL>`

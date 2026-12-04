@@ -32,6 +32,24 @@ describe('parseAiHint', () => {
       splitRules: ['summaryLists：逐条拆'],
     })
   })
+
+  it('LLM 包了 aiHint: 外层键时自动解包（否则整段判据静默失效）', () => {
+    expect(parseAiHint({ aiHint: { name: '摘要信息', anchors: ['A study published'] } }))
+      .toEqual({ name: '摘要信息', anchors: ['A study published'] })
+    // 顶层已有已知字段时不误解包（防止嵌套异形数据覆盖正常配置）
+    expect(parseAiHint({ avoid: 'x', aiHint: { name: 'y' } })).toEqual({ avoid: 'x' })
+  })
+
+  it('YAML 对象项降级为 key：value 字符串（LLM 常把 splitRules 写成映射）', () => {
+    const h = parseAiHint({
+      splitRules: [{ summaryLists: '按效果图要点逐条拆', children: '要点逐条' }],
+      styleRules: [{ wordCloudLists: 'color 取该词字色' }],
+      anchors: [' A ', 42, null, ['x']],
+    })
+    expect(h?.splitRules).toEqual(['summaryLists：按效果图要点逐条拆；children：要点逐条'])
+    expect(h?.styleRules).toEqual(['wordCloudLists：color 取该词字色'])
+    expect(h?.anchors).toEqual(['A'])
+  })
 })
 
 describe('resolveSignatures（准确度红线：内置基线只增不减）', () => {
@@ -105,6 +123,16 @@ describe('AI_HINT_GEN_PROMPT', () => {
     expect(AI_HINT_GEN_PROMPT).toContain('逐条指认')
     expect(AI_HINT_GEN_PROMPT).toContain('效果图实际记录数')
     expect(AI_HINT_GEN_PROMPT).toContain('英文 key')
+  })
+
+  it('输出契约与解析器一致：禁外层键、字符串项、短名、样式不限控件、多版本材料', () => {
+    expect(AI_HINT_GEN_PROMPT).toContain('不要包 aiHint: 外层键')
+    expect(AI_HINT_GEN_PROMPT).toContain('字符串数组')
+    expect(AI_HINT_GEN_PROMPT).toContain('4~12 字的简短族名')
+    expect(AI_HINT_GEN_PROMPT).toContain('每行是字符串不是对象')
+    expect(AI_HINT_GEN_PROMPT).toContain('不要限定控件类型')
+    expect(AI_HINT_GEN_PROMPT).toContain('少写比写错好')
+    expect(AI_HINT_GEN_PROMPT).toContain('各版本 meta.yaml 的 fields 原样')
   })
 
   it('fieldSplitRules 不传 extra 时与基线一致', () => {
