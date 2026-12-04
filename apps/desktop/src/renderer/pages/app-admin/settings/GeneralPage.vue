@@ -147,7 +147,7 @@ onMounted(() => { void loadAppConfig() })
       </section>
 
       <!-- 开发者选项 -->
-      <section class="settings-card">
+      <section class="settings-card hidden">
         <div class="card-title">开发者选项</div>
         <div class="switch-row">
           <span class="switch-label">开发者模式
