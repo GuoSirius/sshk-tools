@@ -9,7 +9,7 @@
   - **v4**：新增上传判重两类统一改造；第一步改为四项独立输入。
   - **v5**：A 类文件系统保留三选一/覆盖确认；B 类沿用现有 FilePicker 内容 hash 改名，v4 二次 hash 作废。
   - **v6（本版）**：① B 类重复默认动作定为**跳过 + 汇总 toast**，失败给失败提示（狼哥授权我定）；② 判重 key 明确为**源+桶+目录+名+内容hash**；③ 新增**路径格式统一**结论（cloud/remote 收口 `/`，local 保留 FS 语义）；④ 第一步新增**模型厂商 + 模型**选择（狼哥 19:31 插话，登记 #219）。
-  - **v7（2026-12-04，狼哥实机走查后五点反馈，§九规划稿待定稿）**：① 选片弃用 ai 元数据比对，改 **sample.webp 示例截图视觉比对**（右键生成、版本随存）；② 第二步选中卡片右上角加对钩徽章；③ 第三步字段确认改**邮件组装式插槽块**布局（header/body/footer 划区）；④ 数据推导口径 = Excel 优先 + 效果图 OCR 补齐；⑤ 回填口径 = 页头/页尾 sample.yaml 直填、片段 Excel→默认→空。
+  - **v7（2026-12-04，狼哥五点需求 + 八点拍板定稿，§九）**：① 选片弃用 ai 元数据比对，改 **sample.webp 示例截图视觉比对**（右键生成；只比片段，模板空壳不比）；② **ai 段整体删除**，slot/orderHint 平移为顶层 `slot`/`order`；③ 第二步选中卡片右上角加对钩徽章；④ 第三步字段确认改**邮件组装式插槽块**布局（header/body/footer 划区，复用 ComposeEditor）；⑤ 数据推导口径 = **效果图管结构对应、Excel 管文案内容**；⑥ 回填口径 = 页头/页尾 sample.yaml 直填、片段 Excel→OCR→默认→空；⑦ 宁缺毋滥：认不出不猜、砍掉本地语义自动选中；⑧ sample 存储 D1 混合 / 重生成 D2 免确认 / 拼图 D3 canvas / D4 复用 ComposeEditor。
 
 ---
 
@@ -283,120 +283,153 @@ ai:
 
 ---
 
-## 九、v7 规划稿：sample.webp 视觉选片 + 组装式字段确认（2026-12-04，狼哥五点需求，**待讨论定稿**）
+---
 
-> 背景：v6 落地后实机走查，狼哥反馈选片链路效果差——推荐器消费 meta `ai:` 段（intent/blocks/keywords）做语义匹配，但 ai 字段难维护、一个片段的布局常同时适用多场景，元数据无法精准定位。本版把「选片真相源」从**人工维护的元数据**换成**版本自己的示例截图**，字段确认交互对齐邮件组装。
+## 九、v7 设计定稿：sample.webp 视觉选片 + 组装式字段确认（2026-12-04 狼哥拍板）
+
+> 沿革：v6 落地后实机走查，狼哥反馈选片链路效果差——推荐器消费 meta `ai:` 段做语义匹配，但 ai 字段难维护、一个片段的布局常同时适用多场景，元数据无法精准定位。
+> **2026-12-04 八点拍板**：① ai 段整体删除不留残余；② 选型定 A（宁缺毋滥，做不到不臆想）；③ sample.webp 读取优先级（dev 全取版本目录；build 时 custom 取版本目录、system 优先 `<userData>/edm-samples/` 回退版本目录）；④ 模板是空壳、webp 无参考意义，只有片段做视觉比对；⑤ 权威划分：**效果图 = 品牌/片段选择/数据填充对应关系的权威，Excel = 文案内容权威**；⑥ D1 混合存储；⑦ D2 免确认；⑧ D3 renderer canvas 拼图、D4 复用 ComposeEditor。
 
 ### 9.0 需求清单
 
 | # | 需求（狼哥原话归纳） | 对应现状 | 方案落点 |
 |---|---|---|---|
-| 1 | 每个模板/片段版本右键「生成示例截图」存 `sample.webp`；导入第一步后，品牌/模板靠效果图文案/logo 识别，片段靠 sample 图与效果图比对决策 | `aiRefine()` 把 ai 段喂给 LLM（useImportWizard.ts:392-454），效果差 | §9.2 截图基建 + §9.3 视觉选片 |
-| 2 | 第二步选中卡片右上角加对钩徽章 | `.pick-card.picked` 仅变边框色（ImportPage.vue:544） | §9.3-P2b |
+| 1 | 每个模板/片段版本右键「生成示例截图」存 `sample.webp`；导入第一步后，品牌/片段靠效果图与 sample 图比对决策 | `aiRefine()` 把 ai 段喂给 LLM（useImportWizard.ts:392-454），效果差 | §9.2 截图基建 + §9.3 视觉选片 |
+| 2 | 第二步选中卡片右上角加对钩徽章 | `.pick-card.picked` 仅变边框色（ImportPage.vue:544） | §9.3 |
 | 3 | 第三步改邮件组装式插槽块：header 放页头、footer 放页尾、其余进 body | 第三步是平铺表格分组（模板一组+每片段一组） | §9.4 |
-| 4 | 数据推导：Excel 数据优先逐字段对号入座，Excel 缺失的用效果图 OCR 补 | `buildMapping()` 已是此口径（Excel 为主+OCR 辅），保留 | §9.5 |
-| 5 | 回填：页头/页尾直接带示例数据（固定不变）；片段按 Excel→默认→空 | 现状所有片段统一走 Excel 匹配，页头页尾没有特殊通道 | §9.5 |
+| 4 | 数据推导：Excel 数据优先逐字段对号入座，Excel 缺失的用效果图 OCR 补 | `buildMapping()` 已是此口径，保留 | §9.5 |
+| 5 | 回填：页头/页尾直接带示例数据（固定不变）；片段按 Excel→默认→空 | 现状所有片段统一走 Excel 匹配，页头页尾无特殊通道 | §9.5 |
 
-### 9.1 选片方案选型（全部备选）
+### 9.1 选片方案选型（定稿）
 
-| 方案 | 思路 | 优点 | 缺点 | 结论 |
-|---|---|---|---|---|
-| **A. sample.webp 视觉比对**（狼哥方案） | 每版本右键生成示例截图，多模态 LLM 拿效果图与各 sample 图比对选片 | 视觉真相源，所见即所选；零元数据维护；版本样式迭代后用户重生成即校准；「一个片段适用多场景」不再是问题——比对的是渲染结果不是语义标签 | 依赖多模态模型；sample 需用户手动更新（有过期提示兜底） | ✅ **主方案** |
-| B. ai 元数据继续优化 | 半自动生成/校准 ai 段 | 无模型也能跑 | 已实锤效果差；语义标签与视觉布局天然脱节；每加一个片段都要维护 | ❌ 选片链路退役（`ai.slot`/`orderHint` 保留用于插槽归位与排序，`fields` 渲染真相不动；资产里 ai 段不删除、只是推荐器不再消费） |
-| C. 本地视觉指纹（pHash/直方图/特征向量） | 效果图切块 vs sample 指纹相似度 | 无 LLM、零成本、毫秒级 | 整页效果图切块本身是难题（无标注分割）；近似版式区分差；可作为未来无模型环境的本地预筛 | ⚠️ 本期不做，列入远期可选 |
-| D. DOM/结构指纹比对 | 渲染 HTML 抽结构向量比对 | 片段间区分准 | **效果图没有 DOM**，主链路不可行；仅可用于 sample 间去重提示（两个 sample 指纹几乎相同→提醒合并） | ❌ 主链路；去重提示可做可不做 |
-| E. 纯手动选择 | 推荐只排序不自动选 | 零风险 | 体验倒退，等于没有 AI | ❌ |
-| **F. 混合降级：A 为主 + 现有本地语义推荐兜底** | 未配模型/调用失败时回落 `import-recommend`（文件名/Excel 关键词） | 分级降级，无模型环境仍可用 | 兜底准确率有限（现状水平） | ✅ 并入 A |
+| 方案 | 思路 | 结论 |
+|---|---|---|
+| **A. sample.webp 视觉比对** | 每片段版本右键生成示例截图，多模态 LLM 拿效果图与各 sample 图比对选片 | ✅ **定稿采用**。视觉真相源、所见即所选；「一个片段适用多场景」不再是问题——比对的是渲染结果不是语义标签 |
+| B. ai 元数据继续优化 | 半自动生成/校准 ai 段 | ❌ 淘汰。且按拍板① **ai 段从资产中整体删除**（不留「不再消费但还躺着」的残余） |
+| C. 本地视觉指纹（pHash 等） | 效果图切块 vs sample 指纹 | ❌ 整页效果图切块是难题、近似版式区分差，不做 |
+| D. DOM/结构指纹 | 渲染 HTML 结构比对 | ❌ 效果图没有 DOM，不可行 |
+| E. 纯手动选择 | 只排序不自动选 | ❌ 体验倒退 |
+| F. 本地语义推荐兜底 | 无模型时自动选中 | ❌ **一并砍掉（宁缺毋滥）**：本地语义匹配就是实锤「全是错的」的那套，AI 做不到时宁可不自动选、交人工，不臆想 |
 
-### 9.2 P1 · sample.webp 截图基建
+**「宁缺毋滥」细则（拍板②落地）**：
+- 视觉比对只输出**有把握**的片段；效果图里模型认不出的块输出 `MISSING:<块描述>` 占位，第二步给出提示、由人工在候选卡片手动勾选，**绝不猜一个相近片段凑数**。
+- 片段排序仅供人工参考；无模型 / AI 调用失败 → **不自动选中任何片段**（模板仍可按品牌带出默认版本），toast 说明「视觉比对不可用，请手动选择」。
+- 本地语义推荐（import-recommend）退役：不再消费 ai 段、不再自动选中；保留为**候选排序参考**（族 code/标签/Excel 关键词命中的排前），推荐分数仅用于卡片展示顺序。
+
+### 9.2 P0 · ai 段删除 + slot/order 顶层化（先于一切）
+
+ai 段（intent/blocks/scenes/slot/orderHint/imageRoles/textRoles/keywords）整体删除；其中 **`slot` 与 `orderHint` 是结构事实**（一个片段固定放哪个插槽、同插槽内的先后），不是语义猜测——提升为版本 meta 顶层字段继续存在：
+
+```yaml
+# 片段版本 meta.yaml（顶层，与 fields 平级）
+slot: body        # header / body / footer，缺省 body
+order: 20         # 同插槽内排序权重，缺省 100（原 orderHint 改名）
+```
+
+| 改造点 | 内容 |
+|---|---|
+| 资产清理 | 脚本扫 42 份 meta.yaml：删整个 `ai:` 段；片段版本若有 `ai.slot`/`ai.orderHint` 平移为顶层 `slot`/`order`；模板版本只删不迁（模板无插槽归属需求）。dry-run 出 diff → 确认 → 写入 |
+| `useImportWizard.ts` | `aiOfVersion()`/`orderOf()`/`fragTags()`/`pickFragmentByBlock()`/`autoSelect()` 的 ai 消费全部改读顶层 `slot`/`order`；模板 ai.blocks 信号删除（模板组成不再驱动片段推导，见 §9.3） |
+| `ImportPage.vue` | `fragmentOptionLabel` 与 bindings 构造处的 `meta['ai']` 读取改顶层字段 |
+| `import-recommend.ts` | ai 段打分逻辑删除，排序信号收窄为族 code/tags/关键词命中（仅排序参考） |
+| `import-skeleton.ts` | 骨架 meta 模板删 `ai:`，改输出顶层 `slot`/`order` |
+| 单测 | `import-recommend.test`/`import-replay.test`（回放画像不再含 ai）/`edm-assets.test`/`meta-schema` 相关断言同步 |
+
+### 9.3 P1 · sample.webp 截图基建
 
 **生成链路**（右键菜单 → `edm:genSampleShot` action）：
 
 1. **单渲 HTML**：`resolveEntitySample()`（版本 sample.yaml，含 system 覆盖层）+ 版本 njk → 复用 `render.ts` + `css-resolve.ts` 单渲链路（与「单渲预览」同一真相源，保证 sample 图 = sample.yaml 的真实渲染效果）。
 2. **离屏截图**：主进程 `BrowserWindow({ show: false })` 加载 HTML（`localres://` 或 data: URL，邮件宽 680px 视口）→ `executeJavaScript` 取 `scrollHeight` → `setContentSize` → `capturePage()`。
-3. **编码落盘**：`toImage` 编码 webp（体积小、Chromium 原生支持）→ 写 `sample.webp`。
+3. **编码落盘**：`toImage` 编码 webp → 写入位置见下方读取/写入规则。
 
-**存储位置（决策点 D1）**：
+**存储与读取优先级（拍板③ + ⑥，D1 混合）**：
 
-| 选项 | 规则 | 评价 |
+| 场景 | 读取 | 写入（右键生成） |
 |---|---|---|
-| **混合（推荐）** | custom 版本 → 写版本目录内 `sample.webp`（跟随资产，另存为/分享自带样图）；system 版本 → 打包后 resources 只读，写 `<userData>/edm-samples/<brand>/<kind>/<family>/<ver>.webp` 同相对路径 | 读取双查：版本目录优先 → 回退 samples 根；dev 下 system 根在仓库内可直接写版本目录 |
-| 统一 userData | 所有 sample 都进 `<userData>/edm-samples/` | 实现最简单，但 custom 资产拷走不带样图 |
+| dev（`SSHK_DEV`） | 版本目录 `sample.webp` | 版本目录 |
+| build · custom | 版本目录 | 版本目录 |
+| build · system | **`<userData>/edm-samples/<brand>/<kind>/<family>/<ver>.webp` 优先，没有则回退版本目录（打包 assets 内只读副本）** | `<userData>/edm-samples/` 同相对路径 |
 
-**右键菜单**：`context-menu-items.ts` 版本节点（template/fragment 版本，system+custom）加 `genSampleShot`「生成示例截图」项 → `useContextMenu` 处理器调 action，生成中禁重复点击，完成 toast。
+- 双查读取收口为一个工具函数（如 `core/sample-shot.ts` 的 `resolveSampleShot(root, userDataRoot, selector)`），生成与选片共用。
+- **不做过期角标（拍板③）**：示例数据修改改的是数据不是结构，webp 承载结构、一般不过期；结构变了由用户主动右键重新生成。旧「mtime 对比角标」方案作废。
 
-**过期提示**：树节点/推荐卡片检测 `sample.webp.mtime < 版本目录最新源文件 mtime`（meta/njk/css/sample.yaml 任一更新即过期）→ 显示「示例图待更新」角标，提醒重生成。
+**右键菜单**：`context-menu-items.ts` 版本节点（template/fragment 版本，system+custom）加 `genSampleShot`「生成示例截图」项；生成中禁重复点击，完成 toast。
+**二次确认（拍板⑦，D2）**：**免确认**——sample.webp 是可随时重生成的派生缓存，非用户创作数据，高频操作不弹框。
 
-**二次确认（决策点 D2）**：狼哥流程是「新增/维护版本后自己主动右键生成、更新」，属高频操作；sample.webp 是**可随时重生成的派生缓存**、非用户创作数据，建议**免确认**（与 AGENTS.md B 类幂等豁免同理）。待拍板。
+### 9.4 P2 · 视觉选片（只比片段）+ 卡片对钩
 
-### 9.3 P2 · 视觉选片 + 卡片对钩
+**拍板④⑤的两条权威边界**：
+- **模板不做视觉比对**：模板是空壳、sample.webp 几乎空白无参考意义。模板选择 = 选中品牌后带出其默认模板族版本（现 `autoSelect` 的模板 Top1 逻辑收窄为「品牌默认」），卡片仍全量展示、用户随时手换；换模板不触发片段重推（模板不再有 ai.blocks 组成信号）。
+- **效果图是最高权威**：品牌识别、片段选择、数据字段的对应关系全部以效果图为准；Excel 只提供文案内容。选片 prompt 以「看效果图识别品牌 logo/文案 + 逐块比对片段 sample 图」为唯一主任务，Excel 文本仅作辅助线索（文件名/表头）。
 
-**推理链路（一次 LLM 调用完成品牌/模板/片段三件事）**：
+**推理链路（一次 LLM 调用，只出品牌 + 片段）**：
 
 | 步骤 | 内容 |
 |---|---|
-| 输入·图 | ① 效果图（≤3 张，image_url）；② **模板 contact sheet**：所选品牌全部模板版本 sample 图拼图，格内大号序号标注；③ **片段 contact sheet**：品牌内全部片段版本 sample 图拼图 |
-| 输入·文 | 候选映射表 `N=族code/版本dir（origin）`；品牌清单（code/name）；Excel 文案摘要作辅助线索；MISSING 占位规则沿用 v6 |
-| 输出 | `{ "brand": "...", "template": "N", "fragments": ["N", ...按组装顺序], "missing": ["块描述", ...] }` |
-| 落地 | 序号→真实版本映射（防编造）→ 复用 `applyAiChoice()`（只接受 catalog 内 id、AI 品牌等同手动选择）→ `ensureHeaderFooter()` 兜底 → `sortFragmentsBySlot()` |
+| 输入·图 | ① 效果图（≤3 张，image_url）；② **片段 contact sheet**：所选品牌全部片段版本 sample 图 canvas 拼图，格内大号序号标注（拍板⑧，D3） |
+| 输入·文 | 候选映射表 `N=族code/版本dir（origin）`；品牌清单（code/name）；Excel 表头与文件名作辅助线索 |
+| 输出 | `{ "brand": "...", "fragments": ["N", ...按组装顺序], "missing": ["认不出的块描述", ...] }` |
+| 把关 | 序号→真实版本映射（防编造）；认不出的块**不猜**，进 missing 交人工（宁缺毋滥） |
+| 落地 | 复用 `applyAiChoice()`（只接受 catalog 内 id、AI 品牌等同手动选择）→ `ensureHeaderFooter()`（按顶层 `slot` 字段兜底补齐页头页尾）→ 按 `order` 排序 |
 
-**contact sheet 生成（决策点 D3）**：推荐 **renderer canvas 拼图**——`os.readDataUri` 读各 sample.webp → `drawImage` 等比缩到格宽 ~320px + 序号文字 → `toDataURL('image/webp')`；无新 action、无离屏窗口依赖。备选：main 侧拼图（与截图基建同窗口）。片段候选多（一品牌 10~20 版本）时逐图直喂 image part 数量爆炸，拼图是唯一经济方案。
+**降级（宁缺毋滥）**：未配模型 / 调用失败 → 不自动选中片段，卡片按本地排序参考展示、toast 引导人工勾选；「全部片段」手动勾选入口保留（现有 fragPathModel 不动）。
 
-**Excel 中文案/logo 识别品牌**：同一次调用，模型看效果图 logo/文案认品牌（品牌清单带 name），不再靠文件名关键词打分。
+**卡片对钩**：`.pick-card.picked` 右上角绝对定位圆形徽章（`--el-color-primary` 底 + `Check` 图标，@element-plus/icons-vue），模板与片段卡片统一；现有主色边框保留。
 
-**降级链**：未配模型 → 现有 `import-recommend` 本地语义推荐（不动，作为无模型环境兜底）；AI 调用失败 → 保留本地结果 + toast（沿用 v6 口径）。
+**风险项（开工前先实测）**：Agnes 官方文档口径图片输入走**公网 URL**，向导是本地 dataURL 直喂——需先用 `agnes-3.0-flash` 实测 data URI 图片输入；若不支持，效果图需经切图上传目标转公网 URL 或加一步转存。Agnes 选型：`agnes-3.0-flash`（免费、图入、512K ctx），选片不够准再试付费 `agnes-3.0-pro`。
 
-**风险项（须真机验证）**：Agnes 官方文档口径图片输入走**公网 URL**（chooseai.io 2026-12 资料），我们的效果图/sample 是本地 dataURL 直喂——OpenAI 兼容端点通常也收 base64 data URI（Agnes 视频已支持 Base64 Data URI），但**需先用 agnes-3.0-flash 实测一次 data URI 图片输入**；若不支持，效果图需经切图上传目标转公网 URL 或加转存一步。
-
-**P2b · 卡片对钩**：`.pick-card.picked` 右上角绝对定位圆形徽章（`--el-color-primary` 底 + `Check` 图标，@element-plus/icons-vue），模板与片段卡片统一；现有主色边框保留。
-
-### 9.4 P3 · 第三步插槽块化（组装式字段确认）
+### 9.5 P3 · 第三步插槽块化（组装式字段确认）
 
 **数据结构**：
 
 - slot 清单 = 所选模板 njk `slot_*`（`core/slots.ts` 唯一真相源，catalog/`edm-seed` 已算好版本 slot 清单，直接带出）；无 slot 声明时回退 `header/body/footer` 三块。
-- `selectedFragments` → 组装式 placement：`slot = ai.slot || 'body'`、`order` 沿用现有页头→正文→页尾排序；片段行支持拖拽重排（`vue-draggable-plus`，同 ComposeEditor）与「→ slot」跨区移动。
+- `selectedFragments` → 组装式 placement：`slot = 顶层 meta.slot || 'body'`、`order` 沿用页头→正文→页尾排序；片段行支持拖拽重排（`vue-draggable-plus`，同 ComposeEditor）与「→ slot」跨区移动。
 
-**UI（对齐邮件组装「插槽块」截图样式）**：
+**UI（对齐邮件组装「插槽块」样式；拍板⑧，D4 复用 ComposeEditor）**：
 
 | 区 | 内容 |
 |---|---|
 | 插槽块 header | 页头片段行（备注名 + 片段标识 + 「片段数据」展开钮） |
 | 插槽块 body | 正文片段行若干，可拖拽排序、删除；行内展开该片段字段面板 |
 | 插槽块 footer | 页尾片段行 |
-| 模板数据 | 独立折叠分组置顶（对应截图「模板数据」tab 语义） |
+| 模板数据 | 独立折叠分组置顶 |
 | 片段数据面板 | 现第三步按类型渲染的控件（select/image/image-list/textarea/repeater…）整体迁入行内展开面板，不再平铺表格 |
 
-**复用（决策点 D4）**：推荐 **复用 `ComposeEditor.vue`**（加「行内数据面板」模式 prop）——插槽块视觉与邮件组装完全一致、拖拽/移动/删除逻辑零重写；备选 ImportPage 写同款布局独立逻辑（改动面更小但视觉易漂移）。
+**复用方式**：`ComposeEditor.vue` 加「行内数据面板」模式 prop——插槽块视觉与邮件组装完全一致、拖拽/移动/删除逻辑零重写。
 
 **生成链路不变**：确认后仍按 placement → bindings（slot/order/data）→ `mail:save` → `mail:generate`。
 
-### 9.5 P4 · 数据推导与回填口径
+### 9.6 P4 · 数据推导与回填口径
 
-**字段填充优先级（定稿口径）**：
+**权威划分（拍板⑤定稿）**：**效果图 = 结构权威**（品牌、片段、字段与数据的对应关系、填充格式）；**Excel = 文案权威**（字段值取 Excel 原文，Excel 缺失才 OCR 效果图补文字）。
 
 | 对象 | 填充顺序 | 来源标注 |
 |---|---|---|
 | **页头/页尾片段** | **sample.yaml 直填**（固定内容几乎不变，不走 Excel 匹配、不被 AI 覆盖） | `示例数据` |
-| body 片段 + 模板字段 | ① Excel 同名/坐标匹配（`localMatch`）→ ② LLM 按 Excel 逐字段对号入座 → ③ 效果图 OCR 补 Excel 缺失项 → ④ 字段 `default` → ⑤ 留空待人工 | `Excel A1` / `效果图识别` / `字段默认值` / `待填` |
+| body 片段 + 模板字段 | ① Excel 同名/坐标匹配（`localMatch`）→ ② LLM 看效果图决定对应关系、值取 Excel（逐字段对号入座）→ ③ Excel 缺失项从效果图 OCR 补 → ④ 字段 `default` → ⑤ 留空待人工 | `Excel A1` / `效果图识别` / `字段默认值` / `待填` |
 
 - `buildMapping()` 改造：分组时按 slot 区分——header/footer 组直接 `resolveEntitySample()` 填充即返回；LLM 映射仅覆盖 body 片段 + 模板组（省 token、也防 AI 乱改页头页尾固定文案）。
 - 切图 URL 分配（`assignImages`）逻辑保留；image 字段仍从已上传切图挑选。
 
-### 9.6 实施计划（v7，每批 `pnpm verify` 全绿即提交）
+### 9.7 实施计划（v7 定稿，每批 `pnpm verify` 全绿即提交）
 
 | 批次 | 内容 | 涉及 |
 |---|---|---|
-| P1 | sample 截图基建：`edm:genSampleShot` action（单渲+离屏截图+落盘）+ 右键菜单 + 过期角标 + 双查读取 | main/ipc、context-menu-items、ContentManagePage |
-| P2 | 视觉选片：canvas contact sheet + 一次 LLM 调用（品牌/模板/片段）+ `applyAiChoice` 对接 + 卡片对钩 + 本地降级保留 | useImportWizard、ImportPage、import.css |
-| P3 | 第三步插槽块 UI：ComposeEditor 行内数据面板模式 + slot 清单带出 + bindings 口径对齐 | ComposeEditor、ImportPage |
-| P4 | 回填口径：header/footer sample.yaml 直填 + LLM 映射范围收窄到 body+模板 | useImportWizard |
+| **P0** | ai 段删除 + slot/order 顶层化：资产脚本（dry-run→确认→写入）+ 四处代码消费点 + 骨架模板 + 单测同步 | 42 份 meta.yaml、useImportWizard、ImportPage、import-recommend、import-skeleton、相关单测 |
+| **P1** | sample 截图基建：`edm:genSampleShot` action（单渲+离屏截图+落盘）+ 右键菜单 + 双查读取工具 | main/ipc、context-menu-items、ContentManagePage |
+| **P2** | 视觉选片（只比片段、宁缺毋滥、无本地自动选中）+ canvas contact sheet + 卡片对钩；开工前先实测 Agnes data URI 图入 | useImportWizard、ImportPage |
+| **P3** | 第三步插槽块 UI：ComposeEditor 行内数据面板模式 + slot 清单带出 + bindings 口径对齐 | ComposeEditor、ImportPage |
+| **P4** | 回填口径：header/footer sample.yaml 直填 + LLM 映射范围收窄到 body+模板 | useImportWizard |
 
-### 9.7 待拍板决策点
+### 9.8 决策记录（2026-12-04 全部拍板）
 
-| # | 问题 | 我的建议 |
+| # | 问题 | 结论 |
 |---|---|---|
-| D1 | sample.webp 存哪：混合（custom 进版本目录/system 进 userData）vs 统一 userData | 混合——custom 资产拷走自带样图 |
-| D2 | 右键重新生成覆盖旧 sample 图要不要二次确认 | 免确认——派生缓存可随时重生成 |
-| D3 | contact sheet 拼图放 renderer canvas 还是 main 离屏窗口 | renderer canvas——无新 action、实现简单 |
-| D4 | 第三步插槽块复用 ComposeEditor 还是 ImportPage 独立写 | 复用 ComposeEditor（加行内数据面板模式） |
+| D1 | sample.webp 存储位置 | **混合**：custom/dev 进版本目录；build·system 进 `<userData>/edm-samples/` 优先、版本目录回退 |
+| D2 | 重新生成覆盖旧 sample 图要不要二次确认 | **免确认**（派生缓存可随时重生成） |
+| D3 | contact sheet 拼图位置 | **renderer canvas** |
+| D4 | 第三步插槽块实现方式 | **复用 ComposeEditor**（加行内数据面板模式） |
+| 附 | ai 段去留 | **整体删除**；slot/orderHint 平移为顶层 `slot`/`order` |
+| 附 | 本地语义推荐兜底 | **砍掉自动选中**，仅保留候选排序参考（宁缺毋滥） |
+| 附 | 模板视觉比对 | **不做**（模板空壳无参考意义，只有片段比） |
