@@ -91,6 +91,11 @@ export function useImportWizard() {
   const cutScanLoading = ref(false)
   const mappingLoading = ref(false)
 
+  /** AI 推导失败原因（2026-12-04 用户要求区分：配置缺失/模型调用失败(额度/网络/密钥)/返回非 JSON）：
+   *  'warned'=分支内已 warning 不再重复弹；'llm|<原因>'=模型调用失败（透出上游 message，额度用完可辨）；
+   *  'parse'=模型返回非 JSON；''=未失败。原始错误/响应落控制台供排查。 */
+  const refineFailReason = ref('')
+
   // ── 切图上传结果（plans/15 §1.4 #6：成功/跳过/失败汇总，不中断整体导入） ──
   const cutUpload = ref<CutUploadSummary | null>(null)
   const uploadingCuts = ref(false)
@@ -446,6 +451,7 @@ export function useImportWizard() {
    * ③ 一次 LLM 调用：效果图（多张）+ 拼图 → 品牌 + 按组装顺序的片段序号；
    * ④ applyAiChoice 落地（只接受候选内 id，防编造）；失败静默保留本地结果。 */
   async function aiRefine(): Promise<boolean> {
+    refineFailReason.value = ''
     if (!providerId.value || !model.value || !catalog.value) return false
     refining.value = true
     try {
@@ -461,6 +467,7 @@ export function useImportWizard() {
       )
       if (!fragItems.length) {
         ElMessage.warning(`品牌「${brand.name}」下没有任何片段，无法视觉选片；请先在内容管理创建片段`)
+        refineFailReason.value = 'warned'
         return false
       }
       const shots = (await api<{ id: string; dataUrl: string | null }[]>('content:sampleShots', {
@@ -468,6 +475,7 @@ export function useImportWizard() {
       })).filter((s): s is { id: string; dataUrl: string } => Boolean(s.dataUrl))
       if (!shots.length) {
         ElMessage.warning('品牌内还没有任何片段示例截图——请先到内容管理右键版本「生成示例截图」，再重新推导')
+        refineFailReason.value = 'warned'
         return false
       }
       const sheet = await buildContactSheet(shots)
@@ -516,7 +524,15 @@ export function useImportWizard() {
         { model: model.value },
       )
       const raw = res.content.replace(/^```(?:json)?|```$/g, '').trim()
-      const choice = JSON.parse(raw) as AiChoice
+      let choice: AiChoice
+      try {
+        choice = JSON.parse(raw) as AiChoice
+      } catch {
+        // 模型返回非 JSON（输出跑偏/被截断）：原始响应落控制台，与「调用失败」区分
+        console.warn('[edm-import] AI 选片返回非 JSON，原始响应：', raw.slice(0, 2000))
+        refineFailReason.value = 'parse'
+        return false
+      }
       const ok = applyAiChoice(choice)
       if (ok) {
         // AI 漏选头尾时本地按顶层 slot 兜底补齐（结构事实补齐，非语义猜测）
@@ -526,7 +542,10 @@ export function useImportWizard() {
         if (missing.length) ElMessage.warning(`效果图中有 ${missing.length} 个区块未匹配到片段（宁缺毋滥未猜）：${missing.join('、')}；请手动勾选`)
       }
       return ok
-    } catch {
+    } catch (err) {
+      // 模型调用失败（额度用完/网络/密钥/超时等）：透出上游 message 供用户区分，原始错误落控制台
+      console.warn('[edm-import] AI 选片调用失败：', err)
+      refineFailReason.value = `llm|${(err as Error).message || '未知错误'}`
       return false
     } finally {
       refining.value = false
@@ -551,10 +570,23 @@ export function useImportWizard() {
   async function derive(): Promise<void> {
     rederiveLocal()
     if (!catalog.value) return
-    if (providerId.value && model.value) {
-      const ok = await aiRefine()
-      if (ok) ElMessage.success('AI 已按效果图推导品牌与片段（认不出的块留空待人工勾选），请在下方核对与修正')
-      else ElMessage.info('AI 推导不可用，已带出模板；片段请在卡片或「全部片段」中手动勾选')
+    if (!(providerId.value && model.value)) {
+      ElMessage.info('未选择模型厂商/模型，已跳过 AI 推导；模板已带出，片段请在卡片或「全部片段」中手动勾选')
+      return
+    }
+    const ok = await aiRefine()
+    const reason = refineFailReason.value
+    if (ok) {
+      ElMessage.success('AI 已按效果图推导品牌与片段（认不出的块留空待人工勾选），请在下方核对与修正')
+    } else if (reason === 'warned') {
+      /* 分支内已 warning（无片段/无示例截图），不重复弹 */
+    } else if (reason.startsWith('llm|')) {
+      // 上游错误透出：额度用完/欠费/网络/密钥等一看便知，不是模板/片段/提示词的问题
+      ElMessage.error(`AI 模型调用失败：${reason.slice(4)}；已带出模板，片段请在卡片或「全部片段」中手动勾选`)
+    } else if (reason === 'parse') {
+      ElMessage.error('AI 返回内容无法解析为 JSON（模型输出异常，原始响应已落控制台）；已带出模板，片段请手动勾选')
+    } else {
+      ElMessage.info('AI 推导不可用，已带出模板；片段请在卡片或「全部片段」中手动勾选')
     }
   }
 
@@ -760,8 +792,10 @@ export function useImportWizard() {
         }
         ElMessage.success(`AI 已填充 ${filled} 个字段（Excel 为主、效果图识别为辅），请逐组确认`)
       }
-    } catch {
-      ElMessage.warning('AI 映射失败，已保留 Excel 同名匹配结果，请人工校对')
+    } catch (err) {
+      // 失败原因透出（与 AI 推导同口径）：额度用完/网络/密钥/返回非 JSON 一看便知，原始错误落控制台
+      console.warn('[edm-import] AI 字段映射失败：', err)
+      ElMessage.warning(`AI 映射失败（${(err as Error).message || '未知错误'}），已保留 Excel 同名匹配结果，请人工校对`)
     }
   }
 
