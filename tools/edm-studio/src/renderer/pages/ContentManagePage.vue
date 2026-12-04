@@ -355,6 +355,24 @@ async function refreshEditGate(): Promise<void> {
 
 let unsubDeveloperMode: (() => void) | null = null
 
+/* ── 一键生成全部片段示例图（2026-12-04 用户需求，替代逐个右键）：main 批量单渲+截图落盘，单版本失败继续 ── */
+const genAllShots = ref(false)
+async function genAllSampleShots(): Promise<void> {
+  genAllShots.value = true
+  try {
+    const r = await api<{ total: number; ok: number; failed: string[] }>('content:genAllSampleShots', {})
+    if (r.failed.length) {
+      ElMessage.warning(`示例图生成完成：成功 ${r.ok}/${r.total}，失败 ${r.failed.length}（${r.failed[0]}${r.failed.length > 1 ? ` 等 ${r.failed.length} 个` : ''}，详见日志）`)
+    } else {
+      ElMessage.success(`全部片段示例图已生成（${r.ok}/${r.total}）`)
+    }
+  } catch (err) {
+    ElMessage.error(`批量生成示例图失败：${(err as Error).message}`)
+  } finally {
+    genAllShots.value = false
+  }
+}
+
 onMounted(async () => {
   document.addEventListener('mousedown', onDocMouseDown)
   void loadControls()
@@ -381,7 +399,8 @@ onUnmounted(() => {
       </span>
       <div class="head-actions">
         <el-tag :type="canEdit ? 'success' : 'warning'" size="small">{{ canEdit ? '可编辑' : '设计只读' }}</el-tag>
-        <el-button size="small" :loading="loading" @click="load()">刷新</el-button>
+        <el-button size="small" type="success" plain :loading="genAllShots" @click="genAllSampleShots">生成全部示例图</el-button>
+        <el-button size="small" :loading="loading" class="!ml-0" @click="load()">刷新</el-button>
       </div>
     </div>
     <div class="body">

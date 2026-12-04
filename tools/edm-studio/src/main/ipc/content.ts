@@ -325,6 +325,53 @@ export function registerContentActions(ctx: EdmIpcContext, handlers: Map<string,
     return { path: target.abs, bytes: webp.length, inUserData: target.inUserData }
   })
 
+  /**
+   * 一键批量生成全部片段示例图（2026-12-04 用户需求，替代逐个右键）：
+   * system + custom 并集目录的全部片段版本逐个「单渲 → 离屏截图 → webp 落盘」。
+   * 单版本失败继续、汇总 ok/failed 不中断整体（口径同切图上传）；重生成免确认（D2：派生缓存可随时重生成）。
+   */
+  handlers.set('content:genAllSampleShots', async () => {
+    const [sys, cus] = await Promise.all([
+      loadEdmModel(ctx.resolveEdmRoot()),
+      loadEdmModel(ctx.resolveContentRoot('custom')),
+    ])
+    const cat = unionEdmCatalog(sys, cus)
+    const targets: { source: 'system' | 'custom'; sel: SystemSelector }[] = []
+    for (const b of cat.brands) {
+      for (const fam of b.fragments) {
+        for (const v of fam.versions) {
+          targets.push({
+            source: v.origin === 'custom' ? 'custom' : 'system',
+            sel: { brandCode: b.code, kind: 'fragment', familyCode: fam.code, versionDir: v.dir },
+          })
+        }
+      }
+    }
+    let ok = 0
+    const failed: string[] = []
+    for (const t of targets) {
+      try {
+        const html = await renderSingleContent(t.source, t.sel)
+        const webp = await captureHtmlToWebp(html.html)
+        const target = sampleShotWriteTarget({
+          source: t.source,
+          isDev: SSHK_DEV,
+          systemRoot: ctx.resolveEdmRoot(),
+          customRoot: ctx.resolveContentRoot('custom'),
+          samplesRoot: ctx.resolveSamplesRoot(),
+          sel: t.sel,
+        })
+        await fs.mkdir(path.dirname(target.abs), { recursive: true })
+        await fs.writeFile(target.abs, webp)
+        ok++
+      } catch (err) {
+        failed.push(`${t.sel.brandCode}/${t.sel.familyCode}/${t.sel.versionDir || 'default'}：${(err as Error).message}`)
+        console.warn('[edm] 批量生成示例图失败', t.sel, err)
+      }
+    }
+    return { total: targets.length, ok, failed }
+  })
+
   // ── 示例截图批量读取（plans/15 v7 §9.4）：向导视觉选片的 contact sheet 数据源 ──
   // 渲染层不知道三个根的绝对路径，双查收口在 main；无图的版本 dataUrl=null（宁缺毋滥：没图不进比对）
   handlers.set('content:sampleShots', async (data: Payload) => {
