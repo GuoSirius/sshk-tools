@@ -53,9 +53,31 @@
 
 ## 固化位置
 
-- 判据常量与 prompt 文本生成：`tools/edm-studio/src/core/fragment-signatures.ts`（`FRAGMENT_SIGNATURES` / `fragmentSignatureText()` / `excelLabelRules()` / `fieldSplitRules()` / `prototypeSectionText()`）+ 单测；
-- 注入点：`useImportWizard.ts` 选片 prompt（结构签名核对）与回填 prompt（Excel 判读规则 + 片段族签名 + 字段骨架拆分细则 + 规范原型区块结构）。
+- **内置基线判据**：`tools/edm-studio/src/core/fragment-signatures.ts`（`FRAGMENT_SIGNATURES` / `fragmentSignatureText()` / `excelLabelRules()` / `fieldSplitRules()` / `prototypeSectionText()`）+ 单测。8 个内置族精调判据**永远保留为基线**，只增不减。
+- **动态判据层（方案 C）**：`tools/edm-studio/src/core/ai-hint.ts`（`parseAiHint` / `resolveSignatures` / `extraSplitRules` / `AI_HINT_GEN_PROMPT`）+ `import-llm-spec.ts` 的 `fieldSkeletonText()`。族 meta.yaml 的 `aiHint` + 版本 meta.fields 真实骨架合并进 prompt；
+- **注入点**：`useImportWizard.ts` 选片 prompt 与回填 prompt 均改用 `collectHintCandidates()` → `resolveSignatures()` 动态判据（无 aiHint 族 = 内置基线，行为零变化）；
+- **界面入口**：内容管理 → 片段族节点 → 元数据 →「AI 识别提示」（文本框 + 一键复制生成提示词 + YAML 实时校验），保存走族 `meta.yaml` 的 `aiHint` 段。
 
-## 后续维护
+## 新增/修改片段是否需要改提示词？——不需要（方案 C）
 
-新增片段族或字段改名时同步 `FRAGMENT_SIGNATURES`；新类型历史样本累积后补充「命中期数」统计，避免模型再次因先验偏差误判。
+判据的唯一真相源是**片段库自身**（族 `meta.aiHint` + 版本 `meta.fields`），随片段走、随安装分发：
+
+| 场景 | 操作 | 提示词是否要改 |
+|---|---|---|
+| 新增片段族 | 建好族/版本（含 fields），可选填 aiHint | 否，自动进候选判据 |
+| 改字段名/结构 | 改版本 `meta.fields` | 否，字段骨架运行时自动读取 |
+| 修饰某族识别率 | 在族 meta.yaml 填/改 `aiHint` | 否，改片段自身即可 |
+| 开发者发布内置族 | 同普通片段，aiHint 随 meta.yaml 打包 | 否 |
+
+**准确度红线**：内置 8 族基线永不被 aiHint 覆盖——`resolveSignatures()` 把基线的 anchors/avoid/excelLabel 与 aiHint 追加合并（去重），aiHint 只做增强。没写 aiHint 的族输出与改动前逐字一致。
+
+## 使用者操作 SOP：生成高质量 aiHint
+
+1. 内容管理选中**片段族节点** → 元数据 →「AI 识别提示」→ 点「复制生成提示词」；
+2. 把提示词贴给 AI，并附上三样材料：①该片段效果图/示例截图；②版本 `meta.yaml` 的 `fields` 字段清单；③历史 Excel 里属于该区块的若干行（含说明文字与 URL）；
+3. AI 返回一段 YAML，原样粘回文本框（留空 = 沿用内置判据）；红字提示消失即合法，点「保存」写入族 `meta.yaml`；
+4. 下次导入向导的选片/回填自动使用新判据。
+
+生成提示词全文以界面「复制生成提示词」按钮复制的为准（与 `AI_HINT_GEN_PROMPT` 常量同源）：明确要求只输出 YAML、**不写 fields**（字段名以版本 fields 为准、运行时读取，避免改名后过时）、锚点必须效果图上可逐条指认、excelLabel 只匹配制作标签、avoid 写清与易混族的结构差异、splitRules 每行必须是英文 key 的对象且行数由效果图决定。
+
+**注意**：他人安装后自建的片段在自定义内容根（`userData/custom-edm`），meta.yaml 恒可写，aiHint 随片段走——不需要开发者改代码、发版、重装。新类型历史样本累积后补充「命中期数」统计，避免模型再次因先验偏差误判。

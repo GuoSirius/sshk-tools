@@ -44,10 +44,12 @@ export interface NodeDetail {
   sampleMode: Ref<'form' | 'data' | 'design'>
   sampleSchema: Ref<FieldDef[]>
   sampleObj: Ref<Record<string, unknown>>
-  form: Ref<{ name: string; code: string; description: string; favicon: string; tags: string[]; version: number; changelog: string; policyB: string[]; policyW: string[] }>
-  showForm: ComputedRef<{ catBase: boolean; brandBase: boolean; base: boolean; codeReadonly: boolean; favicon: boolean; tags: boolean; policy: boolean; version: boolean }>
+  form: Ref<{ name: string; code: string; description: string; favicon: string; tags: string[]; version: number; changelog: string; policyB: string[]; policyW: string[]; aiHintText: string }>
+  showForm: ComputedRef<{ catBase: boolean; brandBase: boolean; base: boolean; codeReadonly: boolean; favicon: boolean; tags: boolean; policy: boolean; version: boolean; aiHint: boolean }>
   /** favicon 继承提示（版本→族→类型→品牌） */
   faviconHint: ComputedRef<string>
+  /** aiHint YAML 实时校验错误（族节点显示；空串=合法） */
+  aiHintError: ComputedRef<string>
   /** 当前节点真实目录名（code 镜像源） */
   dirNameOf(node: TreeNode): string
   /** 选中节点填充右侧详情（原文 onNode 的读取/回显段；compose 初始化与预览渲染由壳编排，顺序不变） */
@@ -108,7 +110,7 @@ export function useNodeDetail(deps: NodeDetailDeps): NodeDetail {
   const sampleObj = ref<Record<string, unknown>>({})
   const form = ref({
     name: '', code: '', description: '', favicon: '', tags: [] as string[],
-    version: 1, changelog: '', policyB: [] as string[], policyW: [] as string[],
+    version: 1, changelog: '', policyB: [] as string[], policyW: [] as string[], aiHintText: '',
   })
 
   const showForm = computed(() => {
@@ -127,6 +129,21 @@ export function useNodeDetail(deps: NodeDetailDeps): NodeDetail {
       // #213：片段族 type 已取消（片段可放任何位置）；黑白名单片段族与版本都可配（版本在族结果上做增量修正）
       policy: (k === 'family' || k === 'version') && isFragment,
       version: k === 'version',
+      // aiHint（方案 C）：只挂在片段族——它是选片/回填 prompt 的判据真相源
+      aiHint: k === 'family' && isFragment,
+    }
+  })
+
+  /** aiHint 必须是映射对象或空；数组/标量/语法错都拦（前端层，失败不发 IPC） */
+  const aiHintError = computed(() => {
+    const text = form.value.aiHintText.trim()
+    if (!text) return ''
+    try {
+      const parsed = yaml.load(text)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 'aiHint 必须是一段 YAML 映射（name/anchors/excelLabel/avoid/splitRules）'
+      return ''
+    } catch (err) {
+      return `aiHint 不是合法 YAML：${(err as Error).message}`
     }
   })
 
@@ -181,6 +198,7 @@ export function useNodeDetail(deps: NodeDetailDeps): NodeDetail {
       changelog: String(raw.changelog ?? ''),
       policyB: toStringList(policy.blacklist),
       policyW: toStringList(policy.whitelist),
+      aiHintText: raw['aiHint'] ? yaml.dump(raw['aiHint'], { lineWidth: -1 }).trim() : '',
     }
   }
 
@@ -278,6 +296,12 @@ export function useNodeDetail(deps: NodeDetailDeps): NodeDetail {
       patch.version = node ? versionOfDirName(dirNameOf(node)) : form.value.version
       patch.changelog = form.value.changelog.trim() || undefined
     }
+    if (s.aiHint) {
+      // aiHint 映射对象写回；空文本=删除该段（回落内置基线判据）
+      const text = form.value.aiHintText.trim()
+      if (!text) patch.aiHint = undefined
+      else if (!aiHintError.value) patch.aiHint = yaml.load(text)
+    }
     return { ...(metaRaw.value ?? {}), ...patch }
   }
 
@@ -303,6 +327,11 @@ export function useNodeDetail(deps: NodeDetailDeps): NodeDetail {
   async function saveMeta(): Promise<void> {
     const node = deps.selected.value
     if (!node?.data.metaPath) return
+    // 第一层校验（前端）：aiHint 语法/形状错误直接停留，不发 IPC（双层校验铁律）
+    if (showForm.value.aiHint && metaMode.value === 'form' && aiHintError.value) {
+      ElMessage.error(`AI 识别提示未通过：${aiHintError.value}`)
+      return
+    }
     // 第一层校验（前端）：四级元数据 code/name 必填，失败直接停留，不发 IPC
     // 单版本折叠时 meta.yaml 与族共用，identity 属于族，不在版本 tab 校验/覆盖
     const foldedVersion = node.kind === 'version' && !node.data.versionDir
@@ -470,7 +499,7 @@ export function useNodeDetail(deps: NodeDetailDeps): NodeDetail {
 
   return {
     metaRaw, metaMode, metaText, sourceText, sampleText, styleText, previewHtml, previewing,
-    sampleMode, sampleSchema, sampleObj, form, showForm, faviconHint, dirNameOf,
+    sampleMode, sampleSchema, sampleObj, form, showForm, faviconHint, aiHintError, dirNameOf,
     loadNode, renderPreview,
     switchSampleMode, switchMetaMode,
     saveMeta, formatSource, saveSource, formatStyle, saveStyle, saveSample, saveFields,

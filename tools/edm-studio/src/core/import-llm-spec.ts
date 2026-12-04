@@ -42,6 +42,23 @@ export function fieldSpecOf(fields: FieldDef[]): LlmFieldSpec[] {
     }))
 }
 
+/**
+ * 字段骨架文本（aiHint 动态判据用）：FieldDef[] → ["key(type)[sub,…]", …]。
+ * 真相源是版本 meta.fields，改字段名后选片/回填 prompt 自动跟随，无需改提示词代码或发版。
+ */
+export function fieldSkeletonText(fields: FieldDef[]): string[] {
+  return fields
+    .filter((f) => f.key && f.type !== 'section')
+    .map((f) => {
+      const subs = f.itemFields
+        ?.filter((s) => s.key && s.type !== 'section')
+        .map((s) => s.key)
+      const cols = f.columns?.map((c) => c.key)
+      const inner = subs?.length ? subs : cols?.length ? cols : []
+      return inner.length ? `${f.key}(${f.type})[${inner.join(',')}]` : `${f.key}(${f.type})`
+    })
+}
+
 /** Excel 按行组织的行节点（row 1 基，便于模型直接引用 A1 坐标） */
 export interface ExcelRowSpec {
   row: number

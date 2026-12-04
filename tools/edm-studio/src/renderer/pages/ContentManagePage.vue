@@ -23,6 +23,7 @@ import { useDetailTab } from '../composables/useDetailTab'
 import { useContextMenu } from '../composables/useContextMenu'
 import { useSaveAs } from '../composables/useSaveAs'
 import { inheritedFavicon } from '../composables/node-favicon'
+import { AI_HINT_GEN_PROMPT } from '../../core/ai-hint'
 
 /**
  * 系统内容页（R12–R14 效果版）：
@@ -125,7 +126,7 @@ const ctxDomain = useContextMenu({
 /* ── 模板绑定解构 ── */
 const { canEditSystem, canEdit, loading, selected, defaultExpandedKeys, treeReady, stats, allCssDirs, setTreeRef, load, codeNameState, confirmCodeName, cancelCodeName } = treeDomain
 const treeData = treeDomain.tree
-const { metaMode, metaText, sourceText, sampleText, styleText, previewHtml, previewing, sampleMode, sampleSchema, sampleObj, form, showForm, faviconHint, switchSampleMode, switchMetaMode, saveMeta, formatSource, saveSource, formatStyle, saveStyle, saveSample, saveFields } = detail
+const { metaMode, metaText, sourceText, sampleText, styleText, previewHtml, previewing, sampleMode, sampleSchema, sampleObj, form, showForm, faviconHint, aiHintError, switchSampleMode, switchMetaMode, saveMeta, formatSource, saveSource, formatStyle, saveStyle, saveSample, saveFields } = detail
 const { composeTemplate, composePlacements, composeOpen, composeHostLabel, hostTemplateOptions, composeFragmentOptions, composeSlotDefs, onHostTemplateChange, renderComposePreview, closeComposeDialog, placementData, openPlacementData, savePlacementData } = compose
 const { cssTabs, activeCss, openCssTab, onCssEdit, formatCssTab, saveCss, saveAllCss, closeCssTab } = cssTabsDomain
 const { menu, menuItems, onContextMenu, onDocMouseDown, onMenu } = ctxDomain
@@ -321,6 +322,14 @@ async function onSaveSample(): Promise<void> {
   await refreshSampleOverride()
 }
 
+/** 复制「生成 aiHint」提示词（方案 C：使用者贴效果图+字段清单+Excel 给 LLM，粘回文本框即可） */
+async function copyAiHintPrompt(): Promise<void> {
+  try {
+    await osApi().clipboardWrite(AI_HINT_GEN_PROMPT)
+    ElMessage.success('已复制「生成 AI 识别提示」提示词——贴给 AI，附上效果图/字段清单/Excel，把返回的 YAML 粘回下方')
+  } catch (err) { ElMessage.error((err as Error).message) }
+}
+
 /** 统一组装弹框：template/fragment 场景复制/导出当前预览 HTML（#189 设计只读、预览放开） */
 async function onComposeCopy(): Promise<void> {
   if (!previewHtml.value) { ElMessage.warning('当前无预览内容'); return }
@@ -471,6 +480,16 @@ onUnmounted(() => {
                   <el-option v-for="t in form.tags" :key="t" :value="t" :label="t" />
                 </el-select>
                 <FormHint>自由标签，回车新建；写入 meta.yaml 的 tags</FormHint>
+              </el-form-item>
+              <el-form-item v-if="showForm.aiHint" label="AI 识别提示">
+                <div class="ai-hint-box">
+                  <el-button size="small" :icon="MagicStick" :disabled="!canEdit" @click="copyAiHintPrompt">复制生成提示词</el-button>
+                  <span class="ai-hint-tip">贴给 AI + 效果图/字段清单/Excel → 把返回的 YAML 粘到下方；留空则沿用内置判据</span>
+                </div>
+                <el-input v-model="form.aiHintText" type="textarea" :rows="9" :disabled="!canEdit"
+                  placeholder="name: 一句话说清这个片段&#10;anchors:&#10;  - 效果图上能逐字核对的锚点&#10;excelLabel: '制作标签正则|另一个'&#10;avoid: 什么情况不要选本族&#10;splitRules:&#10;  - 复合字段怎么拆" />
+                <div v-if="aiHintError" class="ai-hint-error">{{ aiHintError }}</div>
+                <FormHint>选片/回填判据随片段库走：锚点只写固定结构词，字段名以版本 fields 为准（运行时自动读取）</FormHint>
               </el-form-item>
               <template v-if="showForm.policy">
                 <el-form-item label="黑名单">
@@ -682,6 +701,10 @@ onUnmounted(() => {
 .meta-form { overflow: auto; }
 /* 必填校验提示：与控件同列、红色，校验失败不发 IPC */
 .meta-field-tip { color: var(--el-color-danger); font-size: 12px; line-height: 1.3; }
+/* 方案 C：aiHint 编辑块的按钮行/说明/红 tip */
+.ai-hint-box { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.ai-hint-tip { color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.4; }
+.ai-hint-error { color: var(--el-color-danger); font-size: 12px; line-height: 1.3; }
 /* #2 表单 label 防换行：长 label（如「code（目录名）」）不再折行破坏行对齐 */
 .meta-form :deep(.el-form-item__label) { white-space: nowrap; }
 .sample-wrap { flex: 1; min-height: 0; overflow: auto; padding: 4px 2px; }

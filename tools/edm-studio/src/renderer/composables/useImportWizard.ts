@@ -8,8 +8,9 @@ import { api, llmApi, type LlmProviderLite, type LlmContentPart } from '../tool-
 import { host } from '../host'
 import { applyDefaults, normalizeFields, validateModel, type FieldDef } from '@sshk/form-schema'
 import type { ExcelBook } from '../../core/import-excel'
-import { coerceFieldValueFor, fieldSpecOf, groupExcelRows } from '../../core/import-llm-spec'
+import { coerceFieldValueFor, fieldSkeletonText, fieldSpecOf, groupExcelRows } from '../../core/import-llm-spec'
 import { excelLabelRules, fieldSplitRules, fragmentSignatureText, prototypeSectionText } from '../../core/fragment-signatures'
+import { extraSplitRules, parseAiHint, resolveSignatures, type FragmentHintCandidate } from '../../core/ai-hint'
 import type { EdmCatalog, CatalogVersion, CatalogBrand, CatalogFamily } from '../../core/catalog-union'
 import { recommendFromCatalog, type RecommendResult } from '../../core/import-recommend'
 import { buildContactSheet } from './sample-sheet'
@@ -397,6 +398,25 @@ export function useImportWizard() {
     return true
   }
 
+  /**
+   * 动态判据收集（方案 C，2026-12-04）：从品牌 catalog 提取各族 aiHint + 真实字段骨架，
+   * 经 resolveSignatures 合并内置基线（只增不减）→ prompt 判据随片段库走，新增/改片段零改码。
+   * 字段骨架取该族最新版本 meta.fields；族 meta.fields 兜底（单版本折叠）。
+   */
+  function collectHintCandidates(brand: CatalogBrand): FragmentHintCandidate[] {
+    return brand.fragments.map((fam) => {
+      const version = [...fam.versions].sort((a, b) => b.dir.localeCompare(a.dir))[0]
+      const rawFields = version ? version.meta['fields'] : fam.meta['fields']
+      const skeleton = fieldSkeletonText(normalizeFields(rawFields))
+      return {
+        family: fam.code,
+        name: String(fam.meta['name'] ?? fam.code),
+        skeleton,
+        aiHint: parseAiHint(fam.meta['aiHint']),
+      }
+    })
+  }
+
   /** AI 视觉选片（plans/15 v7 §9.4：效果图是品牌/片段选择的唯一权威；sample.webp 是片段的视觉真相源）：
    * ① 拉所选品牌全部片段版本的 sample.webp（content:sampleShots 双查，无图版本剔除——宁缺毋滥不猜）；
    * ② canvas 拼成带红字序号的 contact sheet（拍板 D3）；
@@ -449,7 +469,7 @@ export function useImportWizard() {
         '② 视觉特征：按钮形状与文案、标签/徽章、边框圆角、配色、分割线；',
         '③ 文字内容特征：区块内出现的具体词句（如栏目标题、按钮文字）是否与效果图一致；',
         '④ 结构签名（最高优先级）：按下面「片段族结构签名」逐族核对效果图区块的字段骨架——有封面图+IF+DOI+产品列表= literature；导语+learn about 要点+单个 CTA= summary；多张并排图文卡= image-card；通栏大图（文案印在图上）= banner。字段骨架对不上就绝不选，哪怕文案主题相似。',
-        `片段族结构签名（62 期历史 EDM 实证，硬判据）：\n${fragmentSignatureText()}`,
+        `片段族结构签名（内置基线 + 片段库自定义 aiHint + 真实字段骨架，硬判据）：\n${fragmentSignatureText(resolveSignatures(collectHintCandidates(brand)))}`,
         '规范原型口径（CoDesign 6 类模板，辅助判断区块类型；候选库没有对应片段族时不要硬选）：Banner 的标题/有效期/CTA 都印在图上（banner 片段无文案字段）；图文卡=图+标题+描述+CTA 同属一张卡；文献=封面+IF/DOI+被引用产品表格。',
         '判定标准：四项细节都吻合才算匹配；只有轮廓相似或文献/文案主题相近但结构签名对不上的，一律不选。',
         '认不出的区块宁缺毋滥放进 missing（输出区块描述），绝不猜一个相近片段凑数；只能从候选 id 中选择，不得编造。',
@@ -616,6 +636,8 @@ export function useImportWizard() {
   async function buildMapping(): Promise<void> {
     const targets = collectTargets()
     if (!targets.length) { ElMessage.warning('请先选择模板版本'); return }
+    const tplBrand = selectedTemplate.value?.brand
+    if (!tplBrand) return
     // 第三步插槽块装配态（uid=版本 path，与 mappingGroups key 对齐）
     buildPlacements()
     const headers = excelBook.value?.sheets.find((s) => s.name === activeSheet.value)?.headers ?? []
@@ -654,8 +676,8 @@ export function useImportWizard() {
         '② 文案以 Excel 为准（效果图 OCR 不准，仅兜底）：Excel 单元格是原始素材，不是直接复制粘贴——必须按片段的表单结构和效果图，把文案整理、拆分后回填到对应控件。',
         `Excel 的真实形态（重要，务必按此理解）：${headers.length ? `首行是表头：${JSON.stringify(headers)}。` : '它没有表头，是一份「按效果图区块组织的制作素材清单」——每行是某个区块的素材说明：可能是图片描述、可能是文案、可能是链接说明；这类独立短语（如「EDM 头部」「EMD 尾部」「banner 图」等区块名/制作说明/格式标注）是给制作者看的边界标签和说明，不是邮件内容，绝不能填进任何字段。'}`,
         `62 期历史 EDM 实证的素材清单判读规则（必须遵守）：\n${excelLabelRules()}`,
-        `片段族结构签名（决定 summary/literature/image-card 的归属，字段骨架对不上不可混填）：\n${fragmentSignatureText()}`,
-        `字段骨架驱动的拆分细则（回填准确性硬约束，必须逐条照做）：\n${fieldSplitRules()}`,
+        `片段族结构签名（内置基线 + 片段库自定义 aiHint + 真实字段骨架，决定 summary/literature/image-card 的归属，字段骨架对不上不可混填）：\n${fragmentSignatureText(resolveSignatures(collectHintCandidates(tplBrand)))}`,
+        `字段骨架驱动的拆分细则（回填准确性硬约束，必须逐条照做）：\n${fieldSplitRules(extraSplitRules(collectHintCandidates(tplBrand)))}`,
         `CoDesign 规范原型的区块结构（识别每块内容属于哪个片段/哪些字段属于同一张卡）：\n${prototypeSectionText()}`,
         '③ 列表类字段（type=repeater/table）必须逐项拆分新增：效果图里有几条记录（几篇文章/几个产品/几行数据），value 就输出几行对象；每行必须是对象且严格按 itemFields/columns 的 key 组键（缺的子键给空字符串），绝不能把整段文本、单个单元格或裸 URL 当作一行。',
         '⚠️ 行对象的键必须是字段清单里列出的 key（通常是英文，如 image/title/description/link/buttonText），绝对不能用中文 label（图片/标题/描述/链接）当键——用了中文键的值全部不会被表单识别，列表会显示为空行。例：itemFields 的 key 为 [image,title,description,link,buttonText] 时，一行 = {"image":"","title":"Free Energy Metabolism Guide","description":"Complete workflows…","link":"https://…","buttonText":"Download"}。',
