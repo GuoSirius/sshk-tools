@@ -11,6 +11,8 @@ export interface ExcelCell {
   row: number
   col: number
   value: string
+  /** 单元格超链接目标（SheetJS cell.l.Target，锚点 # 开头的内部跳转忽略）；纯文本 URL 不在此列 */
+  link?: string
 }
 
 export interface ExcelSheet {
@@ -77,7 +79,14 @@ export function parseExcelBook(raw: RawWorkbook, name: string): ExcelBook {
       if (row < 0 || col < 0) continue
       const text = cellText(v)
       if (!text.trim()) continue
-      cells.push({ ref: key.toUpperCase(), row, col, value: text })
+      // 超链接提取（2026-12-04 用户需求）：SheetJS 把单元格超链接解析到 cell.l.Target；
+      // 锚点 # 开头是表内跳转，不是外链，忽略。链接地址是 EDM 回填（按钮跳转/查看原文）的关键素材。
+      let link: string | undefined
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        const l = (v as Record<string, unknown>)['l'] as Record<string, unknown> | undefined
+        if (l && typeof l['Target'] === 'string' && l['Target'] && !l['Target'].startsWith('#')) link = l['Target']
+      }
+      cells.push(link ? { ref: key.toUpperCase(), row, col, value: text, link } : { ref: key.toUpperCase(), row, col, value: text })
       maxRow = Math.max(maxRow, row)
       maxCol = Math.max(maxCol, col)
     }

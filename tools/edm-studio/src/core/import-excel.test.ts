@@ -51,4 +51,27 @@ describe('parseExcelBook', () => {
     expect(s.cells).toEqual([])
     expect(s.headers).toEqual([])
   })
+
+  it('超链接提取：cell.l.Target 透出到 link，锚点内部跳转忽略（2026-12-04）', () => {
+    const wb: RawWorkbook = {
+      SheetNames: ['S'],
+      Sheets: {
+        'S': {
+          '!ref': 'A1:B3',
+          A1: '标题', B1: '链接',
+          A2: { v: '文献A', l: { Target: 'https://x.test/a' } },
+          B2: 'https://plain.test/b',
+          A3: { v: '锚点', l: { Target: '#Sheet2!A1' } },
+        },
+      },
+    }
+    const s = parseExcelBook(wb, 'x').sheets[0]!
+    const a2 = s.cells.find((c) => c.ref === 'A2')!
+    expect(a2.value).toBe('文献A')
+    expect(a2.link).toBe('https://x.test/a')
+    // 纯文本 URL 不带 link（模型按 value 前缀识别）
+    expect(s.cells.find((c) => c.ref === 'B2')?.link).toBeUndefined()
+    // 表内锚点不算外链
+    expect(s.cells.find((c) => c.ref === 'A3')?.link).toBeUndefined()
+  })
 })

@@ -8,6 +8,7 @@ import { api, llmApi, type LlmProviderLite, type LlmContentPart } from '../tool-
 import { host } from '../host'
 import { applyDefaults, normalizeFields, validateModel, type FieldDef } from '@sshk/form-schema'
 import type { ExcelBook } from '../../core/import-excel'
+import { fieldSpecOf, groupExcelRows } from '../../core/import-llm-spec'
 import type { EdmCatalog, CatalogVersion, CatalogBrand, CatalogFamily } from '../../core/catalog-union'
 import { recommendFromCatalog, type RecommendResult } from '../../core/import-recommend'
 import { buildContactSheet } from './sample-sheet'
@@ -63,6 +64,8 @@ export interface CutUploadSummary {
   failed: number
   /** 上传成功的 URL（按内存 hash 名去重，供后续图片字段分配） */
   urls: string[]
+  /** 文件名 ↔ URL 对（2026-12-04 用户口径：喂给 LLM 按效果图对号入座，name=切图原文件名） */
+  items: { name: string; url: string }[]
 }
 
 /** 注入的上传函数：本地绝对路径 + 展示名 → 远端 URL（页面用 targetLibrary 适配） */
@@ -460,9 +463,14 @@ export function useImportWizard() {
       })
       const sheetNo = shots.map((s, i) => ({ n: i + 1, id: s.id }))
       const text = [
-        '你是 EDM 邮件组装助手。前 1~N 张附图是目标邮件的效果图，最后一张附图是「候选片段示例拼图」（每格左上角红字为序号）。',
+        '你是 EDM 邮件组装助手。前 1~N 张附图是目标邮件的效果图（成品完整视觉稿），最后一张附图是「候选片段示例拼图」（每格左上角红字为序号）。',
         `拼图序号与候选片段的对应关系：${JSON.stringify(sheetNo)}；候选的结构信息（slot=插槽归属，order=同插槽排序）：${JSON.stringify(candMeta)}`,
         '任务：看效果图认出品牌（logo/文案），并从拼图中找出效果图里出现的每个区块对应的片段，按组装顺序（页头→正文→页尾）输出。',
+        '比对方法（必须逐个候选仔细核对细节，不要只看整体轮廓）：对每个候选片段，与效果图中的区块逐项核对——',
+        '① 内部结构：标题/正文的层级与排版、卡片数量与排布方式（几列几行）、列表行结构、图文方位（左图右文/上图下文）；',
+        '② 视觉特征：按钮形状与文案、标签/徽章、边框圆角、配色、分割线；',
+        '③ 文字内容特征：区块内出现的具体词句（如栏目标题、按钮文字）是否与效果图一致。',
+        '判定标准：三项细节都吻合才算匹配；只有轮廓相似但结构/文案对不上的，一律不选。',
         '认不出的区块宁缺毋滥放进 missing（输出区块描述），绝不猜一个相近片段凑数；只能从候选 id 中选择，不得编造。',
         `效果图文件名与 Excel 文案辅助线索：${JSON.stringify({
           excel: [...(excelBook.value?.sheets.find((s) => s.name === activeSheet.value)?.headers ?? []), ...cells.value.slice(0, 20).map((c) => c.value)],
@@ -534,7 +542,7 @@ export function useImportWizard() {
   async function uploadCuts(uploader: CutUploader): Promise<CutUploadSummary> {
     const tgt = uploadTarget.value
     if (!tgt) throw new Error('请先选择切图上传目标')
-    const summary: CutUploadSummary = { ok: 0, skipped: 0, failed: 0, urls: [] }
+    const summary: CutUploadSummary = { ok: 0, skipped: 0, failed: 0, urls: [], items: [] }
     uploadingCuts.value = true
     try {
       for (const rel of cutFiles.value) {
@@ -543,6 +551,7 @@ export function useImportWizard() {
         try {
           const url = await uploader(abs, name)
           summary.urls.push(url)
+          summary.items.push({ name, url })
           summary.ok++
         } catch (err) {
           // B 类去重抛 __skipped__ 视为幂等跳过（host-library 透传标记）；其余计失败并落日志
@@ -644,23 +653,33 @@ export function useImportWizard() {
       return !frag || slotOf(frag.version) === 'body'
     })
     if (!providerId.value || !model.value) return
-    // 第二层：LLM（多模态）——Excel 为主、效果图 OCR 为辅，覆盖 llmGroups 全部 target×字段
+    // 第二层：LLM（多模态）——Excel 为主、效果图 OCR 为辅，覆盖 llmGroups 全部 target×字段；
+    // 2026-12-04 用户口径：Excel 素材需按片段表单结构整理/拆分后逐项回填（repeater/table 逐行新增），
+    // 链接地址对号入座到 url/按钮类字段，切图按效果图对比回填到对应图片字段。
     try {
+      // 字段规格带容器子结构（itemFields/columns）：模型拆分 repeater/table 的唯一结构依据
       const fieldSpec = JSON.stringify(
         llmGroups.map((g) => ({
           target: g.key,
           label: g.label,
-          fields: g.fields.map((f) => ({ key: f.key, label: f.label, type: f.type })),
+          fields: fieldSpecOf(g.fields),
         })),
       )
+      const cutItems = cutUpload.value?.items ?? []
       const prompt = [
-        '你是 EDM 邮件内容填充助手。附图是目标邮件的效果图。任务：为「模板 + 每个正文片段」的全部字段填值。',
-        '对应关系以效果图为准：看效果图判断每个字段应取哪条 Excel 文案（对号入座）；值本身取 Excel 原文（含坐标），Excel 缺失的字段才从效果图中识别对应文字/图片说明填充；两者都没有则留空字符串。',
-        '每个字段的 source 标注来源：Excel 坐标（如 "Excel B3"）/「效果图识别」/空。',
-        `字段清单（target=template 是模板字段，其余为对应片段的字段）：${fieldSpec}`,
+        '你是 EDM 邮件内容填充助手。附图是目标邮件的效果图（成品完整视觉稿），它已经把布局和每块内容展示得很清楚。',
+        '任务：为「模板 + 每个正文片段」的表单字段填值。严格执行以下方法：',
+        '① 对号入座：先在效果图里认出每个片段对应的区块，再判断区块内每个控件对应哪部分内容（标题/段落/列表项/图片/链接按钮）；拿不准就参考该片段的结构信息（字段 label/placeholder）。',
+        '② 文案以 Excel 为准（效果图 OCR 不准，仅兜底）：Excel 单元格是原始素材，不是直接复制粘贴——必须按片段的表单结构和效果图，把文案整理、拆分后回填到对应控件。',
+        '③ 列表类字段（type=repeater/table）必须逐项拆分新增：效果图里有几条记录（几篇文章/几个产品/几行数据），value 就输出几行对象；每行严格按 itemFields/columns 的 key 组对象（缺的子键给空字符串），绝不能把整段文本或多个单元格内容塞进一个控件。',
+        '④ 链接对号入座（三种形态都要识别）：单元格 link=该格超链接地址；value 里 http(s) 开头的纯 URL 文本；以及「说明文字+URL」混合格（如 "banner 加链接：https://…"、"Read the Full Research Insights 按钮加链接：https://…"）——说明文字指明了链接的归属（哪个片段的哪个控件/按钮），要填的值只是其中的 URL，说明文字本身不要填进任何控件。把拆出的 URL 对应到 url 类字段或 repeater 行内的链接子字段（如「查看原文/报名/Download/Learn More」按钮的跳转地址）；同一 URL 被多个控件共用（如"左侧图片和 Download 按钮加链接"）时逐个字段都填上；不要把链接当普通文案填，也不要张冠李戴到别的行。',
+        '⑤ 切图对号入座：切图清单（name=切图文件名，url=上传后地址）来自效果图切分。把每张切图与效果图对比，填到对应片段的 image/image-list 字段或 repeater 行内图片子字段，值必须用清单里的 url 原文；image-list 按效果图顺序组数组。',
+        '⑥ 值与来源标注：值取 Excel 原文（source 填 Excel 坐标如 "Excel B3"，超链接格填 "Excel C4链接"）；Excel 缺失的字段才从效果图 OCR 识别（source 填 "效果图识别"）；切图回填的 source 填 "切图 文件名"；两者都没有则留空字符串。',
+        `字段清单（target=template 是模板字段，其余为对应片段的字段；repeater/table 按 itemFields/columns 组对象）：${fieldSpec}`,
         `Excel 首行表头：${JSON.stringify(headers)}`,
-        `Excel 单元格（前 100 个）：${JSON.stringify(cellList.slice(0, 100).map((c) => ({ ref: c.ref, value: c.value })))}`,
-        '复合字段（type=repeater/table/image-list/checkbox/select-multi）的 value 必须输出 JSON 数组（repeater/table 按 itemFields/columns 的 key 组对象数组），其余字段输出字符串。',
+        `Excel 单元格（按行组织，row 为 1 基行号，link=该格超链接地址；每行通常是一条记录）：${JSON.stringify(groupExcelRows(cellList))}`,
+        cutItems.length ? `切图清单（name=文件名，url=图片地址）：${JSON.stringify(cutItems)}` : '（本次没有已上传切图，图片字段留空）',
+        '复合字段（type=repeater/table/image-list/checkbox/select-multi）的 value 必须输出 JSON 数组，其余字段输出字符串。',
         '只输出 JSON 数组，元素形如 {"target":"template 或 片段path","key":"...","value":"...","source":"..."}，必须覆盖上面列出的全部 target×key。',
       ].join('\n')
       const images = effectImages.value.filter((i) => i.url).slice(0, 3)
