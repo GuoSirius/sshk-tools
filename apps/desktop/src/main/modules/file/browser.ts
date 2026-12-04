@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { BrowserWindow, dialog } from 'electron'
+import { BrowserWindow, app, dialog } from 'electron'
 import iconv from 'iconv-lite'
 import { fsBasename, fsDestPath } from '@sshk/upload-core'
 import {
@@ -26,6 +26,7 @@ import {
 } from '@sshk/shared'
 import type { FsSearchBatchFn } from '@sshk/upload-core'
 import { logger } from '@main/logger'
+import { readLastPickDir, rememberPick } from '@main/last-pick-dir'
 import { migrateAnnotations, readSearchMaxPages, readUploadCap } from './metadata'
 import type { FsCore } from './runtime'
 
@@ -422,9 +423,12 @@ export async function pickUpload(opts?: { type?: 'file' | 'dir' | 'any' }): Prom
     : type === 'any'
       ? ['openFile', 'openDirectory', 'multiSelections'] as const
       : ['openFile', 'multiSelections'] as const
-  const dialogOpts = { properties: [...properties] }
+  // 全局「上次选择停留目录」：起始位置落上次停留处，免逐层点选（成功选择后自动更新）
+  const lastDir = readLastPickDir(app.getPath('userData'))
+  const dialogOpts = { properties: [...properties], ...(lastDir ? { defaultPath: lastDir } : {}) }
   const win = BrowserWindow.getFocusedWindow()
   const result = win ? await dialog.showOpenDialog(win, dialogOpts) : await dialog.showOpenDialog(dialogOpts)
+  if (!result.canceled && result.filePaths.length) rememberPick(app.getPath('userData'), result.filePaths)
   return result.canceled ? [] : result.filePaths
 }
 

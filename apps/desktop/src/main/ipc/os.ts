@@ -1,10 +1,11 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import { AppError, IPC_CHANNELS } from '@sshk/shared'
 import { collectToolHealth } from '../health'
 import { handleOk } from '../ipc-wrap'
 import { logger } from '../logger'
+import { readLastPickDir, rememberPick } from '../last-pick-dir'
 import type { IpcContext } from './context'
 
 /** OS 能力 + 日志 + 工具健康度（P3-1 registerIpc 拆分：os*、logFrontend/logs、toolsHealth） */
@@ -14,20 +15,28 @@ export function registerOsIpc(ctx: IpcContext): void {
     const result = await dialog.showOpenDialog(win!, {
       properties: opts?.multi ? ['openFile', 'multiSelections'] : ['openFile'],
       filters: opts?.filters,
-      ...(opts?.defaultPath ? { defaultPath: opts.defaultPath } : {}),
+      // 起始目录：调用方显式指定优先（局部记忆更具体），否则落「上次选择停留目录」（全局免逐层点选）
+      ...(opts?.defaultPath || readLastPickDir(app.getPath('userData'))
+        ? { defaultPath: opts?.defaultPath || readLastPickDir(app.getPath('userData')) }
+        : {}),
     })
+    if (!result.canceled && result.filePaths.length) rememberPick(app.getPath('userData'), result.filePaths)
     return result.canceled ? [] : result.filePaths
   })
   handleOk(IPC_CHANNELS.osPickSave, async (_event, opts?: { fileName?: string; extensions?: string[]; defaultPath?: string }) => {
     const win = BrowserWindow.fromWebContents(_event.sender) ?? ctx.getMainWindow()
+    const lastDir = readLastPickDir(app.getPath('userData'))
     // defaultPath 优先作为"目录/起始路径"，与 fileName 组合成默认完整路径；仅给 fileName 时退回原行为
     const base = opts?.defaultPath
       ? (opts.fileName ? join(opts.defaultPath, opts.fileName) : opts.defaultPath)
       : opts?.fileName
+        ? (lastDir ? join(lastDir, opts.fileName) : opts.fileName)
+        : lastDir
     const result = await dialog.showSaveDialog(win!, {
       defaultPath: base,
       filters: opts?.extensions ? [{ name: '文件', extensions: opts.extensions }] : undefined,
     })
+    if (!result.canceled && result.filePath) rememberPick(app.getPath('userData'), [result.filePath])
     return result.canceled ? '' : (result.filePath ?? '')
   })
   // 图片应用内预览：仅图片扩展名 + 10MB 上限，返回 data URI
@@ -60,10 +69,12 @@ export function registerOsIpc(ctx: IpcContext): void {
   })
   handleOk(IPC_CHANNELS.osPickDir, async (_event, opts?: { defaultPath?: string }) => {
     const win = BrowserWindow.fromWebContents(_event.sender) ?? ctx.getMainWindow()
+    const lastDir = readLastPickDir(app.getPath('userData'))
     const result = await dialog.showOpenDialog(win!, {
       properties: ['openDirectory', 'createDirectory'],
-      ...(opts?.defaultPath ? { defaultPath: opts.defaultPath } : {}),
+      ...(opts?.defaultPath || lastDir ? { defaultPath: opts?.defaultPath || lastDir } : {}),
     })
+    if (!result.canceled && result.filePaths[0]) rememberPick(app.getPath('userData'), result.filePaths)
     return result.canceled ? '' : (result.filePaths[0] ?? '')
   })
   handleOk(IPC_CHANNELS.osClipboardWrite, (_event, text: string) => {
