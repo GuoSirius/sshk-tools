@@ -11,9 +11,10 @@ import { UploadTargetDialog, createHostImageLibrary } from '@sshk/file-picker'
 import { api } from '../tool-api'
 import { host } from '../host'
 import { useToolId } from '@sshk/ui-kit'
-import { useImportWizard, fieldValueToData, type CutUploader } from '../composables/useImportWizard'
+import { useImportWizard, type CutUploader } from '../composables/useImportWizard'
 import ComposeEditor from '../components/ComposeEditor.vue'
-import ImportGroupTable from '../components/ImportGroupTable.vue'
+import ImportGroupForm from '../components/ImportGroupForm.vue'
+import type { FieldDef } from '@sshk/form-schema'
 import { dataUrlToFile } from '../../core/inline-images'
 import { brandSkeleton, fragmentFamilySkeleton, templateFamilySkeleton, type SkeletonSuggestion } from '../../core/import-skeleton'
 
@@ -111,9 +112,7 @@ const fragPathModel = computed<string[]>({
   set: (paths) => w.setFragmentSelection(paths),
 })
 
-/* ── 第三步插槽块（plans/15 v7 P3）：字段表控件收敛进 ImportGroupTable，宿主只管装配态接线 ── */
-/** 已上传切图 URL 供 image/image-list 字段挑选 */
-const cutUrls = computed(() => w.cutUpload.value?.urls ?? [])
+/* ── 第三步插槽块（plans/15 v7 P3；2026-12-04 用户定版：每组按表单设计原样渲染 ImportGroupForm） ──
 /** 模板字段组（「模板数据」独立分组） */
 const templateGroup = computed(() => w.mappingGroups.value.find((g) => g.key === 'template') ?? null)
 /** 装配行 → 字段组（uid = 片段版本 path） */
@@ -185,24 +184,29 @@ async function generate(): Promise<void> {
     ElMessage.error('本地源仅用于预览，生成邮件前请改选远程/云上传目标并重新上传切图')
     return
   }
+  // 前端校验（校验双层铁律）：逐组 validateModel，失败停留不发 IPC
+  const errs = w.validateGroups()
+  if (errs.length) {
+    ElMessage.error(`字段校验未通过，请修正后再生成：${errs.slice(0, 3).join('；')}${errs.length > 3 ? `（等共 ${errs.length} 项）` : ''}`)
+    return
+  }
   generating.value = true
   try {
-    // 字段值（2026-12-03 定版）：模板组 → mail.data；每个片段组 → bindings[].data；
-    // 复合类型（repeater/多选/图片列表）JSON 字符串还原为数组；切图 URL 按序分配给各组 image 字段
-    const assignImages = (fields: { key: string; label: string; type: string }[], data: Record<string, unknown>, from: number): number => {
-      const imageKeys = fields.filter((m) => /image|img|图片|图/i.test(`${m.key} ${m.label} ${m.type}`)).map((m) => m.key)
-      const urls = w.cutUpload.value?.urls ?? []
-      let k = from
-      for (const key of imageKeys) {
-        if (k >= urls.length) break
-        data[key] = urls[k++]!
+    // 字段值（2026-12-04 定版）：每组 data 即原生表单数据（repeater/图片列表就是数组），
+    // 模板组 → mail.data；每个片段组 → bindings[].data，无 JSON 串中转。
+    // 切图 URL 按序兜底分配给仍为空的 image 字段（用户已在表单选图的不覆盖）。
+    const urls = w.cutUpload.value?.urls ?? []
+    let urlCursor = 0
+    const assignImages = (fields: FieldDef[], data: Record<string, unknown>): void => {
+      for (const f of fields) {
+        if (f.type !== 'image' || data[f.key]) continue
+        if (urlCursor >= urls.length) return
+        data[f.key] = urls[urlCursor++]!
       }
-      return k
     }
     const tplGroup = w.mappingGroups.value.find((g) => g.key === 'template')
-    const data: Record<string, unknown> = {}
-    for (const m of tplGroup?.fields ?? []) data[m.key] = fieldValueToData(m)
-    let urlCursor = assignImages(tplGroup?.fields ?? [], data, 0)
+    const data = { ...(tplGroup?.data ?? {}) }
+    assignImages(tplGroup?.fields ?? [], data)
 
     // plans/15 端到端修复 + v7 P3：
     // - templateVersionId / fragmentVersionId 用 catalog 的确定性 DB id（不是文件路径）；
@@ -210,9 +214,8 @@ async function generate(): Promise<void> {
     // - mail:generate 参数名是 _id（原来写 id → 永远查不到邮件）。
     const bindings = w.placements.value.map((p) => {
       const g = w.mappingGroups.value.find((x) => x.key === p.uid)
-      const fData: Record<string, unknown> = {}
-      for (const m of g?.fields ?? []) fData[m.key] = fieldValueToData(m)
-      urlCursor = assignImages(g?.fields ?? [], fData, urlCursor)
+      const fData = { ...(g?.data ?? {}) }
+      assignImages(g?.fields ?? [], fData)
       return {
         slot: p.slot,
         fragmentVersionId: p.fragmentId,
@@ -402,7 +405,7 @@ async function generate(): Promise<void> {
           title="取值口径：效果图管结构对应（品牌/片段/字段映射），Excel 管文案内容（缺失才 OCR 补齐）；页头/页尾直接使用示例数据。点「片段数据」展开编辑，拖拽 ≡ 区块内排序。"
         />
         <div class="section-title">模板数据</div>
-        <ImportGroupTable v-if="templateGroup" :group="templateGroup" :cut-urls="cutUrls" />
+        <ImportGroupForm v-if="templateGroup" :group="templateGroup" />
         <el-empty v-else description="所选模板没有可填字段" :image-size="60" />
         <div class="section-title">片段装配（页头/正文/页尾按插槽分区；可拖拽排序、跨插槽移动，区块头下拉可就地添加片段）</div>
         <ComposeEditor
@@ -413,7 +416,7 @@ async function generate(): Promise<void> {
           @update:model-value="w.onPlacementsChange"
         >
           <template #data="{ item }">
-            <ImportGroupTable v-if="groupOf(item.uid)" :group="groupOf(item.uid)!" :cut-urls="cutUrls" />
+            <ImportGroupForm v-if="groupOf(item.uid)" :group="groupOf(item.uid)!" />
           </template>
         </ComposeEditor>
         <el-empty v-if="!w.placements.value.length" description="还没有片段——第二步勾选，或点区块头下拉就地添加" :image-size="60" />

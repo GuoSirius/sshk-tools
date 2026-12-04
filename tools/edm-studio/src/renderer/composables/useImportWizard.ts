@@ -6,7 +6,8 @@ import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { api, llmApi, type LlmProviderLite, type LlmContentPart } from '../tool-api'
 import { host } from '../host'
-import type { ExcelBook, ExcelCell } from '../../core/import-excel'
+import { applyDefaults, normalizeFields, validateModel, type FieldDef } from '@sshk/form-schema'
+import type { ExcelBook } from '../../core/import-excel'
 import type { EdmCatalog, CatalogVersion, CatalogBrand, CatalogFamily } from '../../core/catalog-union'
 import { recommendFromCatalog, type RecommendResult } from '../../core/import-recommend'
 import { buildContactSheet } from './sample-sheet'
@@ -16,56 +17,43 @@ import type { SkeletonSuggestion } from '../../core/import-skeleton'
 /** 效果图（仅本地预览留档，不参与上传）。url=dataURL 预览——localres:// 白名单不含任意本地路径，直读必加载失败 */
 export interface WizardImage { path: string; name: string; url: string }
 
-/** meta.yaml fields 原始声明（select/checkbox 的 options、repeater 的 itemFields 等按需透传） */
-export interface RawField {
-  key?: string
-  label?: string
-  type?: string
-  required?: boolean
-  placeholder?: unknown
-  default?: unknown
-  options?: unknown
-  itemFields?: unknown
-  minRows?: unknown
-  maxRows?: unknown
-}
+/** 数组类控件（值 = 数组）：AI 回填/类型清洗按此判断（与 form-schema ARRAY_TYPES 同口径） */
+const ARRAY_FIELD_TYPES: ReadonlySet<string> = new Set(['repeater', 'table', 'image-list', 'select-multi', 'checkbox'])
 
-export interface MappingField {
-  key: string
-  label: string
-  type: string
-  /** 用户确认后的值（可来自 Excel 单元格 / 效果图 OCR / 手填）；复合类型（repeater/多选/图片列表）存 JSON 字符串 */
-  value: string
-  /** 值来源描述：Excel A1 坐标 / 效果图识别 / 手工 */
-  source: string
-  required?: boolean
-  placeholder?: string
-  options?: { label: string; value: string }[]
-  itemFields?: { key: string; label: string; type?: string }[]
-  minRows?: number
-  maxRows?: number
-}
-
-/** 复合类型字段落库口径：JSON 字符串还原为数组，模板渲染（njk 循环）才能吃到结构化数据 */
-export function fieldValueToData(m: MappingField): unknown {
-  if (m.type === 'repeater' || m.type === 'image-list' || m.type === 'checkbox' || m.type === 'select-multi') {
+/** 复合字段值清洗：数组直收；JSON 字符串还原数组；单值包一层数组——杜绝 [object Object] 落库 */
+function coerceArrayValue(v: unknown): unknown[] {
+  if (Array.isArray(v)) return v
+  if (typeof v === 'string' && v.trim()) {
     try {
-      const v = JSON.parse(m.value) as unknown
-      return Array.isArray(v) ? v : v ? [v] : []
-    } catch {
-      return m.value ? [m.value] : []
-    }
+      const p = JSON.parse(v) as unknown
+      if (Array.isArray(p)) return p
+    } catch { /* 非 JSON 串，按单值处理 */ }
+    return [v]
   }
-  return m.value
+  return v == null || v === '' ? [] : [v]
 }
 
-/** 字段映射分组（2026-12-03 用户定版）：模板一组 + 每个选中片段各一组，第三步逐组确认 */
+/** 字段值清洗（LLM 回填用）：数组类走 coerceArrayValue；标量字段拒收对象/数组（防 [object Object]），返回 undefined 表示不可用 */
+function coerceFieldValue(f: FieldDef, v: unknown): unknown {
+  if (ARRAY_FIELD_TYPES.has(f.type)) return coerceArrayValue(v)
+  if (v == null || typeof v === 'object') return undefined
+  return String(v)
+}
+
+/** 字段映射分组（2026-12-03 用户定版）：模板一组 + 每个选中片段各一组，第三步逐组确认。
+ * 2026-12-04 用户定版：每组按表单设计原样渲染（FormFieldRenderer），数据走原生对象——
+ * 复合控件（repeater/image-list 等）直接存数组，渲染与落库（bindings[].data / mail.data）同构，无 JSON 串中转。 */
 export interface MappingGroup {
   /** 'template' 或片段版本 path（family/version dir） */
   key: string
   /** 展示名：「模板字段」/「片段 banner/default」 */
   label: string
-  fields: MappingField[]
+  /** 字段 schema（meta.yaml fields 经 normalizeFields 归一化） */
+  fields: FieldDef[]
+  /** 表单数据（原生类型直存，生成时直接作为 mail.data / bindings[].data） */
+  data: Record<string, unknown>
+  /** 值来源（key → Excel 坐标 / 示例数据 / 字段默认值 / AI 来源），第三步溯源展示 */
+  sources: Record<string, string>
 }
 
 /** 切图上传结果（plans/15 §1.4 #6：成功/跳过/失败汇总，不中断整体导入） */
@@ -328,7 +316,7 @@ export function useImportWizard() {
     mappingGroups.value = targets.map((t) => {
       const exist = mappingGroups.value.find((g) => g.key === t.key)
       if (exist) return exist
-      return { key: t.key, label: t.label, fields: groupFieldsFor(t) }
+      return { key: t.key, label: t.label, fields: t.fields, ...groupDataFor(t) }
     })
   }
 
@@ -574,89 +562,60 @@ export function useImportWizard() {
   }
 
   /** 目标字段清单（2026-12-03 用户定版：模板一组 + 每个选中片段各一组，第三步逐组确认）。
-   * 字段带完整声明（type/options/itemFields/default…），第三步按类型渲染对应控件而非全是文本框。 */
-  function collectTargets(): { key: string; label: string; fields: RawField[] }[] {
+   * 2026-12-04：meta fields 经 normalizeFields 归一化为 FieldDef[]，第三步按表单设计原样渲染。 */
+  function collectTargets(): { key: string; label: string; fields: FieldDef[] }[] {
     const tpl = selectedTemplate.value
     if (!tpl) return []
-    const targets: { key: string; label: string; fields: RawField[] }[] = [
+    const targets: { key: string; label: string; fields: FieldDef[] }[] = [
       {
         key: 'template',
         label: '模板字段',
-        fields: (tpl.version.meta['fields'] as RawField[] | undefined) ?? [],
+        fields: normalizeFields(tpl.version.meta['fields']),
       },
       ...selectedFragments.value.map((f) => ({
         key: f.version.path,
         label: `片段 ${f.family.code}/${f.version.dir}`,
-        fields: (f.version.meta['fields'] as RawField[] | undefined) ?? [],
+        fields: normalizeFields(f.version.meta['fields']),
       })),
     ]
-    return targets.filter((t) => t.fields.some((f) => f.key))
+    return targets.filter((t) => t.fields.some((f) => f.key && f.type !== 'section'))
   }
 
-  /** 字段值兜底：label/同名在 Excel 首行匹配，命中即带 A1 坐标；声明了 default 的先落默认值（按表单设计回显） */
-  function localMatch(fields: RawField[], cellList: ExcelCell[]): MappingField[] {
-    return fields.filter((f) => f.key).map((f) => {
-      const hit = cellList.find((c) => c.row === 0 && (c.value === f.label || c.value === f.key))
-      const hasDefault = f.default != null && String(f.default) !== ''
-      return {
-        key: f.key!, label: f.label ?? f.key!, type: f.type ?? 'input',
-        value: hit?.value ?? (hasDefault ? String(f.default) : ''),
-        source: hit ? `Excel ${hit.ref}` : hasDefault ? '字段默认值' : '待填',
-        required: Boolean(f.required),
-        placeholder: typeof f.placeholder === 'string' ? f.placeholder : undefined,
-        options: Array.isArray(f.options)
-          ? (f.options as { label?: unknown; value?: unknown }[]).map((o) => ({
-              label: String(o.label ?? o.value ?? ''), value: String(o.value ?? o.label ?? ''),
-            }))
-          : undefined,
-        itemFields: Array.isArray(f.itemFields)
-          ? (f.itemFields as RawField[]).filter((s) => s.key).map((s) => ({ key: s.key!, label: s.label ?? s.key!, type: s.type ?? 'input' }))
-          : undefined,
-        minRows: typeof f.minRows === 'number' ? f.minRows : undefined,
-        maxRows: typeof f.maxRows === 'number' ? f.maxRows : undefined,
-      }
-    })
+  /** 非空字段标来源（溯源行展示用） */
+  function markSources(fields: FieldDef[], data: Record<string, unknown>, label: string): Record<string, string> {
+    const out: Record<string, string> = {}
+    for (const f of fields) {
+      const v = data[f.key]
+      if (f.type !== 'section' && v != null && v !== '' && !(Array.isArray(v) && v.length === 0)) out[f.key] = label
+    }
+    return out
   }
 
-  /**
-   * 页头/页尾字段直填（plans/15 v7 §9.6 回填口径定稿）：
-   * 固定内容几乎不变，直接带版本 sample.yaml（CatalogVersion.sample）→ 字段默认值 → 空；
-   * 不走 Excel 匹配、不被 AI 覆盖。复合类型（repeater/image-list）样例值存 JSON 数组。
-   */
-  function fillFromSample(fields: RawField[], sample: Record<string, unknown>): MappingField[] {
-    return fields.filter((f) => f.key).map((f) => {
-      const v = sample[f.key!]
-      const filled = v != null && v !== '' && !(Array.isArray(v) && v.length === 0)
-      const hasDefault = f.default != null && String(f.default) !== ''
-      return {
-        key: f.key!, label: f.label ?? f.key!, type: f.type ?? 'input',
-        value: filled ? (Array.isArray(v) ? JSON.stringify(v) : String(v)) : (hasDefault ? String(f.default) : ''),
-        source: filled ? '示例数据' : hasDefault ? '字段默认值' : '待填',
-        required: Boolean(f.required),
-        placeholder: typeof f.placeholder === 'string' ? f.placeholder : undefined,
-        options: Array.isArray(f.options)
-          ? (f.options as { label?: unknown; value?: unknown }[]).map((o) => ({
-              label: String(o.label ?? o.value ?? ''), value: String(o.value ?? o.label ?? ''),
-            }))
-          : undefined,
-        itemFields: Array.isArray(f.itemFields)
-          ? (f.itemFields as RawField[]).filter((s) => s.key).map((s) => ({ key: s.key!, label: s.label ?? s.key!, type: s.type ?? 'input' }))
-          : undefined,
-        minRows: typeof f.minRows === 'number' ? f.minRows : undefined,
-        maxRows: typeof f.maxRows === 'number' ? f.maxRows : undefined,
-      }
-    })
-  }
-
-  /** 分组建字段初值（统一口径）：模板/正文片段走 Excel 同名匹配；页头/页尾片段 sample.yaml 直填 */
-  function groupFieldsFor(t: { key: string; label: string; fields: RawField[] }): MappingField[] {
+  /** 分组建数据初值（统一口径）：模板/正文片段走 Excel 同名匹配；页头/页尾片段 sample.yaml 直填；默认值经 applyDefaults 回显。
+   * 值一律原生类型（复合字段直接数组），不再走 JSON 串。 */
+  function groupDataFor(t: { key: string; fields: FieldDef[] }): { data: Record<string, unknown>; sources: Record<string, string> } {
     if (t.key !== 'template') {
       const frag = selectedFragments.value.find((f) => f.version.path === t.key)
       if (frag && slotOf(frag.version) !== 'body') {
-        return fillFromSample(t.fields, (frag.version.sample ?? {}) as Record<string, unknown>)
+        const data = applyDefaults(t.fields, { ...(frag.version.sample ?? {}) } as Record<string, unknown>)
+        return { data, sources: markSources(t.fields, data, '示例数据') }
       }
     }
-    return localMatch(t.fields, cells.value)
+    const excelData: Record<string, unknown> = {}
+    const sources: Record<string, string> = {}
+    for (const f of t.fields) {
+      if (f.type === 'section') continue
+      // label/同名在 Excel 首行匹配，命中即带 A1 坐标
+      const hit = cells.value.find((c) => c.row === 0 && (c.value === f.label || c.value === f.key))
+      if (hit) { excelData[f.key] = hit.value; sources[f.key] = `Excel ${hit.ref}` }
+    }
+    const data = applyDefaults(t.fields, excelData)
+    for (const f of t.fields) {
+      if (sources[f.key] || f.type === 'section') continue
+      const v = data[f.key]
+      if (v != null && v !== '' && !(Array.isArray(v) && v.length === 0)) sources[f.key] = '字段默认值'
+    }
+    return { data, sources }
   }
 
   /**
@@ -672,10 +631,9 @@ export function useImportWizard() {
     const headers = excelBook.value?.sheets.find((s) => s.name === activeSheet.value)?.headers ?? []
     const cellList = cells.value
 
-    // 第一层（即时）：按组建初值（页头/页尾 sample 直填，其余 Excel 同名兜底）
+    // 第一层（即时）：按组建初值（页头/页尾 sample 直填，其余 Excel 同名兜底）——原生数据对象
     const groups: MappingGroup[] = targets.map((t) => ({
-      key: t.key, label: t.label,
-      fields: groupFieldsFor(t),
+      key: t.key, label: t.label, fields: t.fields, ...groupDataFor(t),
     }))
     mappingGroups.value = groups
 
@@ -702,7 +660,7 @@ export function useImportWizard() {
         `字段清单（target=template 是模板字段，其余为对应片段的字段）：${fieldSpec}`,
         `Excel 首行表头：${JSON.stringify(headers)}`,
         `Excel 单元格（前 100 个）：${JSON.stringify(cellList.slice(0, 100).map((c) => ({ ref: c.ref, value: c.value })))}`,
-        '复合字段（type=repeater/image-list/checkbox/select-multi）的 value 必须输出 JSON 数组（repeater 按其 itemFields 的 key 组对象数组），其余输出字符串。',
+        '复合字段（type=repeater/table/image-list/checkbox/select-multi）的 value 必须输出 JSON 数组（repeater/table 按 itemFields/columns 的 key 组对象数组），其余字段输出字符串。',
         '只输出 JSON 数组，元素形如 {"target":"template 或 片段path","key":"...","value":"...","source":"..."}，必须覆盖上面列出的全部 target×key。',
       ].join('\n')
       const images = effectImages.value.filter((i) => i.url).slice(0, 3)
@@ -716,17 +674,19 @@ export function useImportWizard() {
       )
       const arr = JSON.parse(res.content.replace(/^```(?:json)?|```$/g, '').trim()) as { target?: string; key?: string; value?: unknown; source?: string }[]
       if (Array.isArray(arr) && arr.length) {
-        // 只接受「已声明 target + 该 target 声明的 key」，防 LLM 自造
+        // 只接受「已声明 target + 该 target 声明的 key」，防 LLM 自造；
+        // 值经 coerceFieldValue 按字段类型清洗（数组类还原数组、标量拒收对象）——杜绝 [object Object] 落库（2026-12-04 用户反馈修复）
         let filled = 0
         for (const g of mappingGroups.value) {
-          const allowed = new Set(g.fields.map((f) => f.key))
+          const allowed = new Set(g.fields.filter((f) => f.type !== 'section').map((f) => f.key))
           for (const m of arr) {
             if (m.target !== g.key || !m.key || !allowed.has(m.key)) continue
             const f = g.fields.find((x) => x.key === m.key)!
-            const v = String(m.value ?? '')
-            if (v && (f.source === '待填' || m.source?.startsWith('Excel'))) {
-              f.value = v
-              f.source = String(m.source ?? 'AI')
+            const v = coerceFieldValue(f, m.value)
+            const empty = v == null || v === '' || (Array.isArray(v) && v.length === 0)
+            if (!empty && (!g.sources[m.key] || m.source?.startsWith('Excel'))) {
+              g.data[m.key] = v
+              g.sources[m.key] = String(m.source ?? 'AI')
               filled++
             }
           }
@@ -736,6 +696,15 @@ export function useImportWizard() {
     } catch {
       ElMessage.warning('AI 映射失败，已保留 Excel 同名匹配结果，请人工校对')
     }
+  }
+
+  /** 生成前前端校验（校验双层铁律）：逐组 validateModel，失败不发 IPC；返回「组名：错误」清单 */
+  function validateGroups(): string[] {
+    const out: string[] = []
+    for (const g of mappingGroups.value) {
+      for (const msg of Object.values(validateModel(g.fields, g.data))) out.push(`${g.label}：${msg}`)
+    }
+    return out
   }
 
   return {
@@ -753,6 +722,6 @@ export function useImportWizard() {
     // 推导（含 AI 升级）
     refining, derive,
     // 动作
-    loadProviders, loadModelsFor, pickExcel, pickEffects, pickCutDir, loadCatalog, refreshRecommend, buildMapping,
+    loadProviders, loadModelsFor, pickExcel, pickEffects, pickCutDir, loadCatalog, refreshRecommend, buildMapping, validateGroups,
   }
 }
