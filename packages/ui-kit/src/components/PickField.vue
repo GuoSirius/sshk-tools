@@ -16,6 +16,8 @@ withDefaults(
     plain?: boolean
     disabled?: boolean
     clearable?: boolean
+    /** pick 动作进行中（按钮转圈，防重复触发；如 Excel 解析/目录扫描耗时） */
+    loading?: boolean
   }>(),
   {
     modelValue: '',
@@ -26,6 +28,7 @@ withDefaults(
     plain: true,
     disabled: false,
     clearable: true,
+    loading: false,
   },
 )
 const emit = defineEmits<{
@@ -44,7 +47,7 @@ const emit = defineEmits<{
       :disabled="disabled"
       @update:model-value="emit('update:modelValue', String($event ?? ''))"
     />
-    <el-button :type="buttonType" :plain="plain" :disabled="disabled" size="small" class="min-w-[96px]" @click="emit('pick')">{{ buttonText }}</el-button>
+    <el-button :type="buttonType" :plain="plain" :disabled="disabled" :loading="loading" size="small" class="min-w-[96px]" @click="emit('pick')">{{ buttonText }}</el-button>
     <slot name="extra" />
   </div>
 </template>

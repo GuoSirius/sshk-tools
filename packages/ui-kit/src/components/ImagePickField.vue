@@ -16,6 +16,8 @@ const props = withDefaults(
     buttonText?: string
     buttonType?: 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'default'
     disabled?: boolean
+    /** pick 动作进行中（按钮转圈防重复触发；如多图 dataURL 转换耗时） */
+    loading?: boolean
   }>(),
   {
     items: () => [],
@@ -23,6 +25,7 @@ const props = withDefaults(
     buttonText: '选择图片',
     buttonType: 'primary',
     disabled: false,
+    loading: false,
   },
 )
 defineEmits<{ (e: 'pick'): void }>()
@@ -54,7 +57,7 @@ const srcList = computed(() => props.items.map((i) => i.src).filter(Boolean))
       </template>
     </el-image>
     <el-input :model-value="summary" readonly :placeholder="placeholder" />
-    <el-button :type="buttonType" plain :disabled="disabled" size="small" class="min-w-[96px]" @click="$emit('pick')">{{ buttonText }}</el-button>
+    <el-button :type="buttonType" plain :disabled="disabled" :loading="loading" size="small" class="min-w-[96px]" @click="$emit('pick')">{{ buttonText }}</el-button>
   </div>
 </template>
 

@@ -85,6 +85,12 @@ export function useImportWizard() {
   // ── 缺失项建议 ──
   const skeletons = ref<SkeletonSuggestion[]>([])
 
+  // ── 异步耗时 loading（2026-12-04 用户要求：全流程可见，防误操作重复点击） ──
+  const excelLoading = ref(false)
+  const effectsLoading = ref(false)
+  const cutScanLoading = ref(false)
+  const mappingLoading = ref(false)
+
   // ── 切图上传结果（plans/15 §1.4 #6：成功/跳过/失败汇总，不中断整体导入） ──
   const cutUpload = ref<CutUploadSummary | null>(null)
   const uploadingCuts = ref(false)
@@ -127,32 +133,49 @@ export function useImportWizard() {
   async function pickExcel(): Promise<void> {
     const paths = await host.os.pickFile({ filters: [{ name: 'Excel', extensions: ['xlsx', 'xls'] }], multi: false }) as string[]
     const file = paths.find((p) => !/\.~?\$/.test(p) && /\.(xlsx|xls)$/i.test(p))
-    if (!file) return
-    excelPath.value = file
-    excelBook.value = await api<ExcelBook>('import:readExcel', { file })
-    activeSheet.value = excelBook.value.sheets[0]?.name ?? ''
+    if (!file || excelLoading.value) return
+    excelLoading.value = true
+    try {
+      excelPath.value = file
+      excelBook.value = await api<ExcelBook>('import:readExcel', { file })
+      activeSheet.value = excelBook.value.sheets[0]?.name ?? ''
+    } finally {
+      excelLoading.value = false
+    }
   }
 
   async function pickEffects(): Promise<void> {
+    if (effectsLoading.value) return
     const paths = await host.os.pickFile({ filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] }], multi: true }) as string[]
     if (!paths.length) return
     // 预览用 dataURL：localres:// 白名单只放行上传目录/媒体临时目录，任意本地路径必然加载失败
-    const items: WizardImage[] = []
-    for (const p of paths) {
-      let url = ''
-      try { url = await host.os.readDataUri(p) as string } catch { /* 读取失败留空 → 缩略图占位 */ }
-      items.push({ path: p, name: p.split(/[\\/]/).pop() ?? p, url })
+    effectsLoading.value = true
+    try {
+      const items: WizardImage[] = []
+      for (const p of paths) {
+        let url = ''
+        try { url = await host.os.readDataUri(p) as string } catch { /* 读取失败留空 → 缩略图占位 */ }
+        items.push({ path: p, name: p.split(/[\\/]/).pop() ?? p, url })
+      }
+      effectImages.value = items
+    } finally {
+      effectsLoading.value = false
     }
-    effectImages.value = items
   }
 
   async function pickCutDir(): Promise<void> {
+    if (cutScanLoading.value) return
     const paths = await host.fs.pickUpload({ type: 'dir' }) as string[]
     if (!paths[0]) return
-    cutDir.value = paths[0]
-    const res = await api<{ root: string; files: string[]; truncated: boolean }>('import:scanCutDir', { dir: paths[0] })
-    cutFiles.value = res.files
-    if (res.truncated) ElMessage.warning('切图数量超过 2000，已截断；请缩小目录范围')
+    cutScanLoading.value = true
+    try {
+      cutDir.value = paths[0]
+      const res = await api<{ root: string; files: string[]; truncated: boolean }>('import:scanCutDir', { dir: paths[0] })
+      cutFiles.value = res.files
+      if (res.truncated) ElMessage.warning('切图数量超过 2000，已截断；请缩小目录范围')
+    } finally {
+      cutScanLoading.value = false
+    }
   }
 
   async function loadCatalog(): Promise<void> {
@@ -634,11 +657,23 @@ export function useImportWizard() {
    * 页头/页尾片段 sample.yaml 直填（固定内容，不走 Excel、不被 AI 覆盖）；Excel 缺失才 OCR 效果图补齐。
    */
   async function buildMapping(): Promise<void> {
+    if (mappingLoading.value) return // 防重入（LLM 回填可达十几秒，期间禁重复触发）
     const targets = collectTargets()
     if (!targets.length) { ElMessage.warning('请先选择模板版本'); return }
     const tplBrand = selectedTemplate.value?.brand
     if (!tplBrand) return
-    // 第三步插槽块装配态（uid=版本 path，与 mappingGroups key 对齐）
+    mappingLoading.value = true
+    try {
+      await buildMappingInner(targets, tplBrand)
+    } finally {
+      mappingLoading.value = false
+    }
+  }
+
+  async function buildMappingInner(
+    targets: { key: string; label: string; fields: FieldDef[] }[],
+    tplBrand: CatalogBrand,
+  ): Promise<void> {
     buildPlacements()
     const headers = excelBook.value?.sheets.find((s) => s.name === activeSheet.value)?.headers ?? []
     const cellList = cells.value
@@ -755,5 +790,7 @@ export function useImportWizard() {
     refining, derive,
     // 动作
     loadProviders, loadModelsFor, pickExcel, pickEffects, pickCutDir, loadCatalog, refreshRecommend, buildMapping, validateGroups,
+    // 异步耗时 loading（2026-12-04 用户要求：所有耗时操作可见、防误操作重复点击）
+    excelLoading, effectsLoading, cutScanLoading, mappingLoading,
   }
 }

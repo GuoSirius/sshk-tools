@@ -83,11 +83,12 @@ function onTargetConfirm(payload: { source: unknown; target: unknown }): void {
   targetOpen.value = false
 }
 
-function nextStep(): void {
-  if (!canNext.value) return
+async function nextStep(): Promise<void> {
+  if (!canNext.value || w.mappingLoading.value || w.refining.value) return // 防误操作：解析/回填/推导进行中禁跳步
   // 进第二步：本地推导 + 自动选中；本地低置信且已配模型时升级 AI 推导（2026-12-03 定版交互）
   if (step.value === 1) void w.derive()
-  if (step.value === 2) void w.buildMapping()
+  // 进第三步：await 回填完成（按钮转圈防重复点击；LLM 回填可达十几秒，完成后才展示数据组）
+  if (step.value === 2) await w.buildMapping()
   step.value = Math.min(4, step.value + 1)
 }
 
@@ -225,9 +226,10 @@ async function refreshPreview(): Promise<void> {
   }
 }
 
-/** 切到预览 tab 自动渲染一次；数据 tab 不清空缓存（来回切换不闪白） */
+/** 切到预览 tab 总是重新渲染（2026-12-04 用户实锤：只判空会在手改数据后展示旧 HTML）；
+ *  数据 tab 不清空缓存（来回切换不闪白）。 */
 function onStep3TabChange(name: string | number): void {
-  if (name === 'preview' && !previewHtml.value) void refreshPreview()
+  if (name === 'preview' && !previewing.value) void refreshPreview()
 }
 
 async function generate(): Promise<void> {
@@ -298,6 +300,7 @@ async function generate(): Promise<void> {
               readonly
               placeholder="未选择"
               button-text="选择 Excel"
+              :loading="w.excelLoading.value"
               @pick="w.pickExcel"
             />
           </el-form-item>
@@ -307,6 +310,7 @@ async function generate(): Promise<void> {
               :items="effectItems"
               placeholder="未选择"
               button-text="选择效果图"
+              :loading="w.effectsLoading.value"
               @pick="w.pickEffects"
             />
           </el-form-item>
@@ -317,6 +321,7 @@ async function generate(): Promise<void> {
               readonly
               placeholder="未选择"
               button-text="选择目录"
+              :loading="w.cutScanLoading.value"
               @pick="w.pickCutDir"
             />
           </el-form-item>
@@ -487,7 +492,7 @@ async function generate(): Promise<void> {
 
     <div class="page-foot">
       <el-button v-if="step > 1" @click="step--">上一步</el-button>
-      <el-button v-if="step < 4" type="primary" :disabled="!canNext" @click="nextStep">下一步</el-button>
+      <el-button v-if="step < 4" type="primary" :disabled="!canNext" :loading="w.mappingLoading.value || w.refining.value" @click="nextStep">下一步</el-button>
       <el-button v-if="step === 4" type="success" :loading="generating" @click="generate">生成邮件</el-button>
     </div>
   </div>
