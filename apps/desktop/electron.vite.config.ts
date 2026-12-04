@@ -9,7 +9,7 @@ const UNO_CONFIG_FILE = fileURLToPath(new URL('./uno.config.ts', import.meta.url
 // Vue DevTools（用户 2026-11-18 需求）：dev 期内置调试面板（组件树/状态/路由/Pinia），
 // Alt+Shift+D 或底栏齿轮唤起；该插件仅在 dev server 下注入，build 产物零影响
 import VueDevTools from 'vite-plugin-vue-devtools'
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -123,6 +123,46 @@ function builtinStubPlugin(excluded: readonly string[]): Plugin {
 }
 
 /**
+ * dev watch 重建产物 GC（2026-12-04 二次迭代，配合主进程 emptyOutDir:false）：
+ * - 重建窗口期保留旧 chunk，修「旧进程懒加载必 ERR_MODULE_NOT_FOUND」竞态（见 main.build 注释）；
+ * - 每轮 closeBundle（新产物已完整落盘，electron-vite 紧随其后杀旧进程拉新进程）3 秒后，
+ *   删除 out/main 中不在本轮 bundle 清单内的残留文件：目录不积累垃圾；若 Windows 下旧进程
+ *   未被杀干净而残留（跑的是旧内存代码），3 秒后其懒加载 chunk 即报错——恢复「响亮失败可
+ *   排查、重启即好」口径，杜绝「静默用旧代码、误以为新功能没实现」的隐蔽问题（用户拍板口径）。
+ * - epoch 守卫：快速连续重建时新一轮已开始则本轮 GC 跳过，由新一轮 closeBundle 重新调度，
+ *   防止误删下一轮刚写出的 chunk。generateBundle/closeBundle 与 electron-vite 自家 bytecode
+ *   插件同款钩子，rolldown-vite 下可用性已验证。
+ */
+function staleChunkGcPlugin(): Plugin {
+  const OUT_DIR = fileURLToPath(new URL('./out/main', import.meta.url))
+  let epoch = 0
+  let keep = new Set<string>()
+  const gc = (dir: string, files: Set<string>): void => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name)
+      if (e.isDirectory()) { gc(p, files); continue }
+      const rel = p.slice(OUT_DIR.length + 1).replace(/\\/g, '/')
+      if (!files.has(rel)) { try { rmSync(p) } catch { /* 被占用等瞬时错误，下轮重建后重试 */ } }
+    }
+  }
+  return {
+    name: 'sshk-dev-stale-chunk-gc',
+    buildStart() { epoch++ },
+    generateBundle(_opts, bundle) {
+      keep = new Set(Object.values(bundle).map((f) => f.fileName))
+    },
+    closeBundle() {
+      const at = epoch
+      const files = keep
+      setTimeout(() => {
+        if (at !== epoch) return
+        try { gc(OUT_DIR, files) } catch { /* 目录不存在/首个构建前，忽略 */ }
+      }, 3000)
+    },
+  }
+}
+
+/**
  * 构建期动态发现 workspace 包：扫描 packages/* 与 tools/* 的 package.json。
  * 新增工具包放进 tools/ 后，别名与 externalize 白名单自动生效，宿主零改动。
  */
@@ -193,7 +233,12 @@ export default defineConfig(({ mode }) => {
   const DEV_DEFINE = sshkDevDefine(mode)
   return {
   main: {
-    plugins: [builtinStubPlugin(BUILTIN.excluded), externalizeDepsPlugin({ exclude: [...WORKSPACE_PKGS, ...BUNDLED_RUNTIME_DEPS] })],
+    plugins: [
+      builtinStubPlugin(BUILTIN.excluded),
+      externalizeDepsPlugin({ exclude: [...WORKSPACE_PKGS, ...BUNDLED_RUNTIME_DEPS] }),
+      // 仅 dev watch 启用：3 秒后 GC 上一轮残留 chunk（见 staleChunkGcPlugin 注释）
+      ...(mode === 'development' ? [staleChunkGcPlugin()] : []),
+    ],
     resolve: { alias: [...sshkAlias, { find: /^cpu-features$/, replacement: cpuFeaturesStub }] },
     define: { ...DEV_DEFINE, ...APP_COMMIT_DEFINE, ...BUILTIN_DEFINE, ...AUTO_UPDATE_DEFINE, ...BAKED_ENV_DEFINE },
     build: {
@@ -201,8 +246,10 @@ export default defineConfig(({ mode }) => {
       // vite:prepare-out-dir 插件在每次 watch 重建的 renderStart 就清空 out/main，重建窗口
       // （本仓主包重建常达数秒）内仍在运行的旧主进程一旦懒加载 chunk（云 SDK import() 等）
       // 必 ERR_MODULE_NOT_FOUND，且旧进程引用的是旧 hash 文件、重试永远等不回来，只能重启。
-      // dev 下改为不清空：新旧 chunk 并存，旧进程懒加载照常可用；electron-vite 在 closeBundle
-      // 后自动重启主进程，新进程读到完整新产物。旧 hash 文件仅 dev 残留，build/preview 会清。
+      // dev 下改为不清空 + staleChunkGcPlugin 在每轮重建完成 3 秒后 GC 非当前产物文件：
+      // 正常流程旧进程已被 electron-vite 重启钩子杀掉、GC 无感；残留旧进程则很快响亮报错，
+      // 不会出现「静默跑旧代码、误以为新功能没实现」的隐蔽问题（2026-12-04 用户二次拍板）。
+      // 旧文件仅存在于重建窗口的数秒内，build/preview 模式保持默认清空。
       emptyOutDir: mode === 'development' ? false : undefined,
       rollupOptions: {
         // 显式声明主进程入口：index 是 Electron 主进程；utility-host-entry 是
