@@ -1,5 +1,14 @@
 code: image-card
 name: 图文卡
+aiHint:
+  name: 图文卡（多张卡片并列，每卡左图右文）
+  anchors:
+    - 两张或以上卡片并列（每张卡：左图 + teal 色小标题 + 黑色大标题 + 描述 + 按钮）
+    - 卡片间有浅灰分隔线，无区块级栏目标题
+  excelLabel: 'ROUTINE PASSAGING|ANIMAL ORIGIN|SENSITIVE CELLS|Build Your Serum|Your Next Research Step'
+  avoid: ' 顶部有橙色竖线全大写栏目标题（如 RECOMMENDED RESOURCES、CELL CULTURE ACADEMY）且只有一张大卡的区块是 recommended-events，不是本族'
+  splitRules:
+    - 'default 版行内子键：application=卡片小标题（teal 色词，如 ANIMAL ORIGIN-FREE）、title=大标题、description 是嵌套 repeater 必须输出 [{"value":"段落1"},{"value":"段落2"}]（描述分几段就几项）'
 policy:
   blacklist: []
   whitelist: []

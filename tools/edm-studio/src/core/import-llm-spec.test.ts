@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FieldDef } from '@sshk/form-schema'
 import type { ExcelCell } from './import-excel.js'
-import { coerceFieldValueFor, fillDeclaredFields, fieldSpecOf, groupExcelRows } from './import-llm-spec.js'
+import { coerceFieldValueFor, fillDeclaredFields, fieldSkeletonText, fieldSpecOf, groupExcelRows } from './import-llm-spec.js'
 
 describe('fieldSpecOf', () => {
   it('普通字段只带 key/label/type；容器字段展开 itemFields/columns 子结构', () => {
@@ -30,10 +30,34 @@ describe('fieldSpecOf', () => {
       { key: 'title', label: '条目标题', type: 'input' },
       { key: 'url', label: '链接', type: 'url' },
     ])
+    // columns 子规格统一为 LlmFieldSpec 形态（type 字段），递归展开可见
     expect(spec[2]!.columns).toEqual([
-      { key: 'name', label: '名称', cellType: 'input' },
-      { key: 'link', label: '链接', cellType: 'url' },
+      { key: 'name', label: '名称', type: 'input' },
+      { key: 'link', label: '链接', type: 'url' },
     ])
+  })
+
+  it('嵌套 repeater 递归展开（procell image-card 描述缺失实锤）：模型能看到子键 value', () => {
+    const fields: FieldDef[] = [
+      {
+        key: 'lists', label: '列表', type: 'repeater',
+        itemFields: [
+          { key: 'title', label: '标题', type: 'input' },
+          { key: 'description', label: '描述', type: 'repeater', itemFields: [{ key: 'value', label: '描述项', type: 'textarea' }] },
+        ],
+      },
+    ]
+    const spec = fieldSpecOf(fields)
+    expect(spec[0]!.itemFields).toEqual([
+      { key: 'title', label: '标题', type: 'input' },
+      {
+        key: 'description', label: '描述', type: 'repeater',
+        itemFields: [{ key: 'value', label: '描述项', type: 'textarea' }],
+      },
+    ])
+    // fieldSkeletonText 同口径递归
+    const skeleton = fieldSkeletonText(fields)
+    expect(skeleton).toEqual(['lists(repeater)[title(input),description(repeater)[value(textarea)]]'])
   })
 
   it('无 itemFields/columns 的字段输出 undefined（不给模型噪音）', () => {
@@ -77,7 +101,7 @@ describe('coerceFieldValueFor', () => {
   const imageList: FieldDef = { key: 'imgs', label: '图集', type: 'image-list' }
   const input: FieldDef = { key: 'title', label: '标题', type: 'input' }
 
-  it('repeater：对象行保留；裸 URL 字符串行丢弃（渲染会取到 String.prototype.link 显示 function link()）', () => {
+  it('repeater：对象行与字符串行混合 → 对象行优先，字符串行丢弃（混入噪音不救）', () => {
     const v = coerceFieldValueFor(repeaterField, [
       { link: 'https://x.test/a' },
       'https://x.test/bad-row',
@@ -87,9 +111,21 @@ describe('coerceFieldValueFor', () => {
     expect(v).toEqual([{ link: 'https://x.test/a' }, { title: 'ok' }])
   })
 
-  it('repeater：全为字符串行 → 空数组（调用方按空值跳过写入，宁缺毋滥）', () => {
-    expect(coerceFieldValueFor(repeaterField, 'https://x.test/only')).toEqual([])
-    expect(coerceFieldValueFor(repeaterField, ['a', 'b'])).toEqual([])
+  it('repeater：全为字符串行且子字段有唯一文本子键 → 包装成对象行（嵌套描述 repeater 救回通道，2026-12-04 描述总是缺失实锤）', () => {
+    expect(coerceFieldValueFor(repeaterField, 'https://x.test/only')).toEqual([{ link: 'https://x.test/only' }])
+    expect(coerceFieldValueFor(repeaterField, ['a', 'b'])).toEqual([{ link: 'a' }, { link: 'b' }])
+  })
+
+  it('repeater：全为字符串行且多字段无唯一文本子键 → 空数组（无法可靠归属，宁缺毋滥）', () => {
+    const cardField: FieldDef = {
+      key: 'lists', label: '列表', type: 'repeater',
+      itemFields: [
+        { key: 'image', label: '图片', type: 'image' },
+        { key: 'title', label: '标题', type: 'input' },
+        { key: 'description', label: '描述', type: 'textarea' },
+      ],
+    }
+    expect(coerceFieldValueFor(cardField, ['一段文字', '另一段'])).toEqual([])
   })
 
   it('repeater：JSON 字符串还原数组后再按行清洗', () => {
@@ -126,6 +162,33 @@ describe('coerceFieldValueFor', () => {
       { image: 'https://x.test/a.png', title: 'Free Energy Metabolism Guide', description: 'Complete workflows', link: 'https://x.test/guide', buttonText: 'Download' },
       { image: 'https://x.test/b.png', title: 'Cell Metabolism', link: 'https://x.test/b', buttonText: 'Read More' },
     ])
+  })
+
+  it('procell image-card 实锤场景：行内 description(repeater)[value] 被模型填成字符串 → 递归清洗包装成 [{value}] 而非丢弃', () => {
+    const procellCard: FieldDef = {
+      key: 'lists', label: '列表', type: 'repeater',
+      itemFields: [
+        { key: 'image', label: '图片', type: 'image' },
+        { key: 'application', label: '应用', type: 'input' },
+        { key: 'title', label: '标题', type: 'input' },
+        { key: 'description', label: '描述', type: 'repeater', itemFields: [{ key: 'value', label: '描述项', type: 'textarea' }] },
+        { key: 'link', label: '链接', type: 'url' },
+        { key: 'buttonText', label: '按钮文本', type: 'input' },
+      ],
+    }
+    const v = coerceFieldValueFor(procellCard, [
+      {
+        image: 'https://x.test/a.png',
+        application: 'ANIMAL ORIGIN-FREE',
+        title: 'Recombinant Trypsin Solutions',
+        description: 'Support your animal origin–free workflow with mild dissociation.',
+        link: 'https://x.test/a',
+        buttonText: 'View More',
+      },
+    ]) as Record<string, unknown>[]
+    expect(v).toHaveLength(1)
+    expect(v[0]!['application']).toBe('ANIMAL ORIGIN-FREE')
+    expect(v[0]!['description']).toEqual([{ value: 'Support your animal origin–free workflow with mild dissociation.' }])
   })
 
   it('repeater 行内子键递归清洗：嵌套 children 对象行保留、标量子键拒收对象', () => {

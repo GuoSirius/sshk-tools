@@ -9,22 +9,26 @@
 import type { FieldDef } from '@sshk/form-schema'
 import type { ExcelCell } from './import-excel.js'
 
-/** LLM 字段规格节点：容器字段带 itemFields/columns 子结构 */
+/** LLM 字段规格节点：容器字段带 itemFields/columns 子结构（嵌套 repeater 递归展开，2026-12-04 实锤：
+ *  procell image-card 的 description 是嵌套 repeater[value]，只展开一层时模型看不到子键、按扁平示例填字符串，
+ *  经清洗全丢 → 描述总是缺失。深度限制 3 层防 token 失控） */
 export interface LlmFieldSpec {
   key: string
   label: string
   type: string
   required?: boolean
   placeholder?: string
-  /** repeater/table 子字段（一层平铺足够；更深层级由模型按同类结构递归理解） */
-  itemFields?: { key: string; label: string; type: string }[]
-  columns?: { key: string; label: string; cellType: string }[]
+  /** repeater/table 子字段（嵌套容器递归展开） */
+  itemFields?: LlmFieldSpec[]
+  columns?: LlmFieldSpec[]
   minRows?: number
   maxRows?: number
 }
 
-/** 字段声明 → LLM 规格（section 分隔条剔除；容器字段展开子结构） */
-export function fieldSpecOf(fields: FieldDef[]): LlmFieldSpec[] {
+const MAX_SPEC_DEPTH = 3
+
+/** 字段声明 → LLM 规格（section 分隔条剔除；容器字段递归展开子结构） */
+export function fieldSpecOf(fields: FieldDef[], depth = 1): LlmFieldSpec[] {
   return fields
     .filter((f) => f.type !== 'section')
     .map((f) => ({
@@ -33,29 +37,34 @@ export function fieldSpecOf(fields: FieldDef[]): LlmFieldSpec[] {
       type: f.type,
       required: f.required || undefined,
       placeholder: f.placeholder || undefined,
-      itemFields: f.itemFields
-        ?.filter((s) => s.type !== 'section')
-        .map((s) => ({ key: s.key, label: s.label, type: s.type })),
-      columns: f.columns?.map((c) => ({ key: c.key, label: c.label, cellType: c.cellType })),
+      itemFields: depth < MAX_SPEC_DEPTH && f.itemFields?.length
+        ? fieldSpecOf(f.itemFields, depth + 1)
+        : undefined,
+      columns: depth < MAX_SPEC_DEPTH && f.columns?.length
+        ? fieldSpecOf(f.columns.map((c) => ({ key: c.key, label: c.label, type: c.cellType ?? 'input' })), depth + 1)
+        : undefined,
       minRows: f.minRows,
       maxRows: f.maxRows,
     }))
 }
 
 /**
- * 字段骨架文本（aiHint 动态判据用）：FieldDef[] → ["key(type)[sub,…]", …]。
+ * 字段骨架文本（aiHint 动态判据用）：FieldDef[] → ["key(type)[sub,…]", …]，嵌套容器递归展开。
  * 真相源是版本 meta.fields，改字段名后选片/回填 prompt 自动跟随，无需改提示词代码或发版。
  */
-export function fieldSkeletonText(fields: FieldDef[]): string[] {
+export function fieldSkeletonText(fields: FieldDef[], depth = 1): string[] {
   return fields
     .filter((f) => f.key && f.type !== 'section')
     .map((f) => {
-      const subs = f.itemFields
-        ?.filter((s) => s.key && s.type !== 'section')
-        .map((s) => s.key)
-      const cols = f.columns?.map((c) => c.key)
-      const inner = subs?.length ? subs : cols?.length ? cols : []
-      return inner.length ? `${f.key}(${f.type})[${inner.join(',')}]` : `${f.key}(${f.type})`
+      const subDefs = f.itemFields?.length
+        ? f.itemFields
+        : f.columns?.length
+          ? f.columns.map((c) => ({ key: c.key, label: c.label, type: c.cellType ?? 'input' }))
+          : []
+      if (depth < MAX_SPEC_DEPTH && subDefs.length) {
+        return `${f.key}(${f.type})[${fieldSkeletonText(subDefs, depth + 1).join(',')}]`
+      }
+      return `${f.key}(${f.type})`
     })
 }
 
@@ -98,9 +107,28 @@ function toArray(v: unknown): unknown[] {
 }
 
 /**
+ * repeater/table 行对象规整：非对象元素尽量包装成行对象而非丢弃（2026-12-04 描述总是缺失实锤）：
+ * - 嵌套 repeater（如 procell image-card 的 description[value]）被模型填成字符串 → toArray 得字符串数组，
+ *   旧逻辑「行必须为对象」直接过滤成 [] → 描述全丢（结构性必丢，非随机）；
+ * - 包装规则：子字段里存在唯一文本子键（优先 key='value'，否则唯一的 input/textarea 子键）时，
+ *   字符串元素包装成 { <子键>: str }；无唯一文本子键的多字段 repeater 仍丢弃（无法可靠归属，宁缺毋滥）。
+ */
+function wrapScalarRows(arr: unknown[], subDefs: FieldDef[]): unknown[] {
+  const textKeys = subDefs
+    .filter((s) => s.key && ['input', 'textarea', 'url', 'number', 'date', 'color'].includes(s.type))
+    .map((s) => s.key)
+  const wrapKey = textKeys.includes('value') ? 'value' : textKeys.length === 1 ? textKeys[0]! : ''
+  if (!wrapKey) return []
+  return arr
+    .filter((x) => x != null && typeof x === 'string' && x.trim())
+    .map((s) => ({ [wrapKey]: s }))
+}
+
+/**
  * LLM 回填值按字段类型清洗（2026-12-04 实锤修复）：
  * - 数组类：repeater/table 的行必须是对象（itemFields/columns 的 key 组行），非对象行（如裸 URL 字符串）
  *   一律丢弃——字符串行进渲染器会取到 String.prototype 同名函数显示成 `function link() { [native code] }`；
+ *   例外：子字段存在唯一文本子键时字符串行包装成对象（见 wrapScalarRows，嵌套描述 repeater 的救回通道）；
  *   全部行非法 → 返回 []（调用方按空值跳过写入，宁缺毋滥）；image-list/checkbox/select-multi 元素是字符串，合法保留；
  * - 标量：拒收对象/数组（防 [object Object]），返回 undefined 表示不可用。
  */
@@ -108,13 +136,13 @@ export function coerceFieldValueFor(f: FieldDef, v: unknown): unknown {
   if (ARRAY_FIELD_TYPES.has(f.type)) {
     const arr = toArray(v)
     if (f.type === 'repeater' || f.type === 'table') {
-      const rows = arr.filter((x) => x != null && typeof x === 'object' && !Array.isArray(x))
-      // 行内子键按 itemFields/columns 类型再清洗一层（2026-12-04 回填双管齐下）：
-      // summaryLists.children 等嵌套数组必须是对象数组、标量子键拒收对象——防嵌套 [object Object]
       const subDefs: FieldDef[] = f.type === 'table'
         ? (f.columns ?? []).map((c) => ({ key: c.key, label: c.label, type: c.cellType ?? 'input' }))
         : (f.itemFields ?? [])
-      if (!subDefs.length) return rows
+      if (!subDefs.length) return arr.filter((x) => x != null && typeof x === 'object' && !Array.isArray(x))
+      // 行对象优先；全是字符串等标量时尝试按唯一文本子键包装（嵌套描述 repeater 的救回通道）
+      const objectRows = arr.filter((x) => x != null && typeof x === 'object' && !Array.isArray(x))
+      const rows = objectRows.length ? objectRows : wrapScalarRows(arr, subDefs)
       return rows.map((raw) => {
         // label→key 容错（2026-12-04 image-card 空行实锤）：旧 prompt 示例用中文 label 当键，
         // 模型照抄输出 {"标题":…} 时表单按英文 key 取值全空。此处按 itemFields 的 label 映射回 key。

@@ -1,5 +1,15 @@
 code: recommended-events
 name: 活动推荐
+aiHint:
+  name: 活动推荐（栏目标题 + 单张左图右文大卡）
+  anchors:
+    - 区块顶部橙色竖线 + 全大写栏目标题（如 PROCELL CELL CULTURE ACADEMY、RECOMMENDED RESOURCES）
+    - 标题下只有一张左图右文卡片（图 + 标题 + 描述段落 + 橙色按钮 Read the Guide / View Data & Read the Guide）
+    - 按钮为橙色圆角矩形
+  excelLabel: 'RECOMMENDED RESOURCES|CELL CULTURE ACADEMY'
+  avoid: ' 多张卡并列、没有此类全大写栏目标题的是 image-card；有期刊/IF/DOI 的是 literature'
+  splitRules:
+    - 'lists 单卡一行：title=大标题、description=描述整段（含句号段落）、link/buttonText=按钮；容器 title=栏目标题（如 RECOMMENDED RESOURCES）'
 fields:
   - type: input
     key: title

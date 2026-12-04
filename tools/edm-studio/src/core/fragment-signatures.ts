@@ -101,16 +101,20 @@ export function fragmentSignatureText(signatures?: readonly FragmentSignature[])
 
 /**
  * 字段骨架驱动的拆分细则：告诉模型每个复合字段「按什么拆、拆成什么」，回填准确率的硬约束。
+ * 2026-12-04 全量核实 17 个片段版本后重写：品牌间同名字段结构不同（image-card 的 description
+ * 在 elabscience 是段落、procell 是嵌套 repeater[value]），细则通用化 + 以运行时字段清单为准。
  * extra 为 aiHint 里各族的补充细则（追加，不删内置）。
  */
 export function fieldSplitRules(extra?: readonly string[]): string {
   return [
-    'summaryLists（摘要信息）：数组每项一个对象 {value,children}——value=一段导语或小标题，children=该段下属要点数组（每项 {value}）。「A study published…」导语=第 1 项 value；「In this research highlight, learn about:」=第 2 项 value；其下 • 要点逐条拆成第 2 项的 children（每条一个 {value}），绝不把整段要点塞进一个字符串。',
-    'literatureProductLists / citedProductLists / recommendedProductLists（文献/被引用/推荐产品）：每个产品一行对象，按 itemFields 的 key（name/catNo/link/image…）逐项取 Excel 与效果图中该产品的值；产品数必须与效果图列出的产品数一致，不合并、不遗漏。',
+    '通用行规则：所有 repeater/table 行数由效果图实际记录数决定（不是由 Excel 单元格数决定）；每行必须是对象且键严格等于字段清单里 itemFields/columns 的 key；缺值给空字符串，不许用「…」占位或编造。',
+    '嵌套 repeater（字段清单里子字段标注为 xxx(repeater)[value] 形态）：其值必须输出对象数组，每段一个对象——如 description(repeater)[value] 输出 [{"value":"第一段"},{"value":"第二段"}]；summaryLists 的 children 也是 repeater，要点逐条 [{"value":"…"}]；绝不能把整段文本或纯字符串填进嵌套 repeater——渲染按子键取值，形状错了显示为空。',
+    '单字段 value 列表（abstractInformation/introductionLists/reserveLists/advantageLists/indicatorLists 等 (repeater)[value] 形态）：每条要点/段落一个 {"value":"…"} 对象，逐条拆分，不合并成一段。',
+    '产品列表类（literatureProductLists / citedProductLists[name,catNo,link] / recommendedProductLists 与 productLists[image,name,link,buttonText]）：每个产品一行对象，按 itemFields 的 key 逐项取 Excel 与效果图中该产品的值；产品数必须与效果图列出的产品数一致，不合并、不遗漏。',
+    '图文卡 lists（image-card / recommended-events）：每张卡片一行对象，行内子键严格按字段清单为准——常见 image/title/description/link/buttonText；若行内还有 application 子键，填卡片小标题（teal 色小字，如 ANIMAL ORIGIN-FREE）；product 版行内是 name/catNo（产品名/货号）而非 title；description 若标注为 (repeater)[value] 按嵌套规则输出 [{"value":…}]；卡片数=效果图卡片数。',
     'detailImageLists（文献详情图）/ image-list（图片列表）：每个 URL/切图一项，顺序与效果图从上到下/从左到右一致。',
-    'lists（图文卡 image-card）：每张卡片一行对象 {image,title,description,link,buttonText}——image 用切图清单对应 URL、title/description 取 Excel 对应文案、link 取该卡「XX 按钮加链接」的 URL、buttonText 取按钮文字（Download/Learn More/Read More）；卡片数=效果图并排卡片数。',
-    '所有 repeater/table：行数由效果图实际记录数决定（不是由 Excel 单元格数决定）；每行必须是对象且键严格等于 itemFields/columns 的 key；缺值给空字符串，不许用「…」占位或编造。',
-    '多段混合格（Excel 单元格内含多段文字，以换行/空行分隔）：逐段识别语义后分别回填，一段都不许丢——栏目标题填容器 title 字段；卡片大标题填行内 title；标题之外的正文段落（通常 1~3 段，可能含「型号 | 说明」行）整段保留换行填入行内 description；只有图/链接的说明文字（配图/加链接）不进 description。图卡素材常见形态「栏目标题⏎卡片标题⏎描述段落⏎⏎另一张卡…」同格混排多张卡时，按空行分界拆成多行，每行各自的标题/描述对号入座。',
+    '多段混合格（Excel 单元格内含多段文字，以换行/空行分隔）：逐段识别语义后分别回填，一段都不许丢——栏目标题填容器 title 字段；卡片大标题填行内 title；小标题词（teal 色，如 ANIMAL ORIGIN-FREE）有 application 子键时填 application、无则并入 title 前缀；标题之外的正文段落按行内 description 的实际类型回填（段落型整段保留换行；(repeater)[value] 分段型每段一个对象）；只有图/链接的说明文字（配图/加链接）不进 description。同格混排多张卡时按空行分界拆成多行，每行各自的标题/描述对号入座。',
+    '同名字段在不同品牌/版本的结构可能不同（如 description 一处是段落、另一处是分段数组）：一律以本次字段清单标注的实际类型和结构为准，不要按惯性或记忆填。',
     ...(extra ?? []),
   ].join('\n')
 }
