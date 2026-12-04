@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.2.1](https://github.com/GuoSirius/sshk-tools/compare/v2.2.0...v2.2.1) (2026-12-05)
+
+### 🚀 新功能 (Features)
+
+* **edm:** 颜色识别 + 局部文字样式回填（含 input/textarea 的 HTML 标签） ([002cb39](https://github.com/GuoSirius/sshk-tools/commit/002cb39f032437ca72f1a8de454fb634ab2c5bd2))
+
+### 🐛 缺陷修复 (Bug Fixes)
+
+* **edm:** 富文本视觉空值统一判空口径，空块不再误渲染 ([c0d4bc6](https://github.com/GuoSirius/sshk-tools/commit/c0d4bc6fed7d2830eff4a623cb703dc5fd2b630b))
+* **edm:** 生成 aiHint 提示词修正契约错误 + 解析器两层容错 ([fe130d6](https://github.com/GuoSirius/sshk-tools/commit/fe130d6388a2a4e3cf34307acd098c3892b83561))
+* **edm:** aiHint 回归族级唯一，撤销版本级并修正范例死配置 ([4d0ff61](https://github.com/GuoSirius/sshk-tools/commit/4d0ff615a2a1141b52e9d9ad99289f06a6b1ffbf))
+* **edm:** aiHint 支持族/版本两级维护，修正版本级范例死配置 ([0e4a62d](https://github.com/GuoSirius/sshk-tools/commit/0e4a62d7afaef6ed01f8381fa5b5f5dd7ca04260))
+
+### 🏠 其他 (Miscellaneous)
+
+* docs+fix(edm): 全链路提示词统一梳理——分阶段权威边界 + 防脱节对照表 ([c7f044a](https://github.com/GuoSirius/sshk-tools/commit/c7f044a6ca974c8346303c2e3f1a46558c42378e))
+
 ## [2.2.0](https://github.com/GuoSirius/sshk-tools/compare/v2.1.0...v2.2.0) (2026-12-04)
 
 ### ♻️ 代码重构 (Refactors)
