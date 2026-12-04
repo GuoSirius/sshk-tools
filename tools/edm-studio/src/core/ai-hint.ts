@@ -5,7 +5,8 @@
  * 新增片段或改字段名必须改代码+发版；他人安装后自建片段更无法识别。
  *
  * 本模块让判据「随片段库走」：
- * - 族 meta.yaml 可选写 aiHint（锚点/Excel 标签/易混排除/拆分细则）；
+ * - 族 meta.yaml 可选写 aiHint（锚点/Excel 标签/易混排除/通用拆分/样式细则，选片+回填均用）；
+ * - 版本 meta.yaml 可选写 aiHint（该版本特有的拆分/样式细则，仅参与回填、不参与选片）；
  * - 字段骨架从版本 meta.fields 动态提取（改字段名自动跟随，零改码）；
  * - 内置 8 族硬编码判据**永远作为基线保留**，aiHint 只做追加/增强，不替换不删减——
  *   准确率只升不降（用户红线）；没写 aiHint 的族行为与改动前完全一致。
@@ -14,7 +15,7 @@
  */
 import { FRAGMENT_SIGNATURES, type FragmentSignature } from './fragment-signatures.js'
 
-/** 族 meta.yaml 里的 aiHint 段（全部可选；只写与你族相关的判据即可） */
+/** 族/版本 meta.yaml 里的 aiHint 段（全部可选；族级=通用判据，版本级=该版本特有回填细则） */
 export interface AiHint {
   /** 族的精准说明（替换签名里的默认展示名，让模型一眼认出） */
   name?: string
@@ -141,7 +142,8 @@ export function extraStyleRules(candidates: FragmentHintCandidate[]): string[] {
 /**
  * 给使用者的「生成 aiHint」提示词模板（界面一键复制 + 文档附录同源）。
  * 使用者贴入：①片段效果图/示例截图 ②版本 meta.fields 字段清单 ③该族 Excel 素材片段，
- * LLM 输出严格 YAML（只输出 aiHint 段），粘回族 meta.yaml 的 aiHint 即可生效。
+ * LLM 输出严格 YAML（只输出 aiHint 段），粘回族/版本 meta.yaml 的 aiHint 即可生效：
+ * 族级用于选片+通用回填，版本级只写该版本特有拆分/样式细则（仅回填）。
  */
 export const AI_HINT_GEN_PROMPT = `你是 EDM 片段库的「AI 识别判据」编写助手。我会给你三份材料：①该片段的效果图或示例截图；②该片段版本 meta.yaml 的 fields 字段清单；③历史 Excel 里属于这个区块的素材片段。请生成一段标准、高质量的 aiHint，让 AI 在「看效果图选片段」和「按 Excel 回填字段」时能准确认出这个片段、并正确拆分它的字段。
 
@@ -162,7 +164,8 @@ styleRules:
 5. avoid 要写清与最容易混淆的那个族的结构差异（有/没有封面图、IF、DOI、产品列表、多张并排卡片等），不要只说「注意区分」。
 6. splitRules 每行必须是对象且键=fields 里的英文 key；说明行数由效果图实际记录数决定、缺值给空字符串、图片用切图 URL、链接填到 url 类字段。
 7. styleRules 只写本族特有的颜色/样式对应关系（如「词云 wordCloudLists 每行 color 取效果图该词字色」「abstractInformation 里数字加粗标红、®/™ 用 <sup> 上标」）；通用 HTML 标签规则已内置公用提示词，不要重复写；没有颜色/富文本样式的族整段省略。
-8. 全部内容用中文（字段名、按钮原文、锚点英文词句保留原文）。
+8. 落点选择：族级 aiHint 写族共有的 anchors/excelLabel/avoid/通用 splitRules/styleRules（选片与回填都读）；版本级 aiHint 只写该版本特有的 splitRules/styleRules（如同族多版本同名字段结构不同），不要写 anchors/excelLabel/avoid——版本级不参与选片，留空则只沿用族级规则。
+9. 全部内容用中文（字段名、按钮原文、锚点英文词句保留原文）。
 
 材料：
 【字段清单 fields】

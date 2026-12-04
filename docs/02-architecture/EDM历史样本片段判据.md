@@ -54,22 +54,23 @@
 ## 固化位置
 
 - **内置基线判据**：`tools/edm-studio/src/core/fragment-signatures.ts`（`FRAGMENT_SIGNATURES` / `fragmentSignatureText()` / `excelLabelRules()` / `fieldSplitRules()` / `prototypeSectionText()`）+ 单测。8 个内置族精调判据**永远保留为基线**，只增不减。
-- **动态判据层（方案 C）**：`tools/edm-studio/src/core/ai-hint.ts`（`parseAiHint` / `resolveSignatures` / `extraSplitRules` / `AI_HINT_GEN_PROMPT`）+ `import-llm-spec.ts` 的 `fieldSkeletonText()`。族 meta.yaml 的 `aiHint` + 版本 meta.fields 真实骨架合并进 prompt；
-- **注入点**：`useImportWizard.ts` 选片 prompt 与回填 prompt 均改用 `collectHintCandidates()` → `resolveSignatures()` 动态判据（无 aiHint 族 = 内置基线，行为零变化）；
-- **界面入口**：内容管理 → 片段族节点 → 元数据 →「AI 识别提示」（文本框 + 一键复制生成提示词 + YAML 实时校验），保存走族 `meta.yaml` 的 `aiHint` 段。
+- **动态判据层（方案 C）**：`tools/edm-studio/src/core/ai-hint.ts`（`parseAiHint` / `resolveSignatures` / `extraSplitRules` / `extraStyleRules` / `AI_HINT_GEN_PROMPT`）+ `import-llm-spec.ts` 的 `fieldSkeletonText()`。族 meta.yaml 的 `aiHint`（选片 + 通用回填）、版本 meta.yaml 的 `aiHint`（该版本特有的拆分/样式细则，仅回填）、版本 meta.fields 真实骨架合并进 prompt；
+- **注入点**：`useImportWizard.ts` 选片 prompt 用 `collectHintCandidates()` → `resolveSignatures()`（**只读族级 aiHint**，版本级不进选片，避免同族多版本规则互相矛盾）；回填 prompt 在族级基础上追加**当前选中版本**的 `aiHint` 到 `extraSplitRules` / `extraStyleRules`（标「族/版本」前缀）。无 aiHint = 内置基线，行为零变化；
+- **界面入口**：内容管理 → 片段族 / 版本节点 → 元数据 →「AI 识别提示」（文本框 + 一键复制生成提示词 + YAML 实时校验），分别保存到对应层级 `meta.yaml` 的 `aiHint` 段；单版本折叠时版本与族共用 meta.yaml，版本 tab 不显示该控件以免覆盖族级配置。
 
 ## 新增/修改片段是否需要改提示词？——不需要（方案 C）
 
-判据的唯一真相源是**片段库自身**（族 `meta.aiHint` + 版本 `meta.fields`），随片段走、随安装分发：
+判据的唯一真相源是**片段库自身**（族 `meta.aiHint` + 版本 `meta.aiHint` + 版本 `meta.fields`），随片段走、随安装分发：
 
 | 场景 | 操作 | 提示词是否要改 |
 |---|---|---|
 | 新增片段族 | 建好族/版本（含 fields），可选填 aiHint | 否，自动进候选判据 |
 | 改字段名/结构 | 改版本 `meta.fields` | 否，字段骨架运行时自动读取 |
 | 修饰某族识别率 | 在族 meta.yaml 填/改 `aiHint` | 否，改片段自身即可 |
+| 同族多版本结构差异大 | 在版本 meta.yaml 填该版本特有的 `splitRules`/`styleRules` | 否，只影响该版本回填，不动选片 |
 | 开发者发布内置族 | 同普通片段，aiHint 随 meta.yaml 打包 | 否 |
 
-**准确度红线**：内置 8 族基线永不被 aiHint 覆盖——`resolveSignatures()` 把基线的 anchors/avoid/excelLabel 与 aiHint 追加合并（去重），aiHint 只做增强。没写 aiHint 的族输出与改动前逐字一致。
+**准确度红线**：内置 8 族基线永不被 aiHint 覆盖——`resolveSignatures()` 把基线的 anchors/avoid/excelLabel 与**族级** aiHint 追加合并（去重），aiHint 只做增强；版本级 aiHint 不进选片判据，只在回填阶段追加拆分/样式细则。没写 aiHint 的族输出与改动前逐字一致。
 
 ## 使用者操作 SOP：生成高质量 aiHint
 

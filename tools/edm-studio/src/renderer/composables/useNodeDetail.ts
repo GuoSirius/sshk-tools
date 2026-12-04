@@ -48,7 +48,9 @@ export interface NodeDetail {
   showForm: ComputedRef<{ catBase: boolean; brandBase: boolean; base: boolean; codeReadonly: boolean; favicon: boolean; tags: boolean; policy: boolean; version: boolean; aiHint: boolean }>
   /** favicon 继承提示（版本→族→类型→品牌） */
   faviconHint: ComputedRef<string>
-  /** aiHint YAML 实时校验错误（族节点显示；空串=合法） */
+  /** aiHint 当前落点：family=通用判据（选片+回填），version=该版本特有细则（仅回填） */
+  aiHintScope: ComputedRef<'family' | 'version' | ''>
+  /** aiHint YAML 实时校验错误（族/版本片段节点显示；空串=合法） */
   aiHintError: ComputedRef<string>
   /** 当前节点真实目录名（code 镜像源） */
   dirNameOf(node: TreeNode): string
@@ -129,8 +131,10 @@ export function useNodeDetail(deps: NodeDetailDeps): NodeDetail {
       // #213：片段族 type 已取消（片段可放任何位置）；黑白名单片段族与版本都可配（版本在族结果上做增量修正）
       policy: (k === 'family' || k === 'version') && isFragment,
       version: k === 'version',
-      // aiHint（方案 C）：只挂在片段族——它是选片/回填 prompt 的判据真相源
-      aiHint: k === 'family' && isFragment,
+      // aiHint（方案 C + 2026-12-04 两级扩展）：片段族配通用选片/回填判据；
+      // 版本配该版本特有的拆分/样式细则（只参与回填，不参与选片，避免同族多版本规则互相矛盾）。
+      // 单版本折叠时版本 meta.yaml 就是族 meta.yaml，禁止在版本 tab 显示控件覆盖族级配置。
+      aiHint: isFragment && (k === 'family' || (k === 'version' && Boolean(deps.selected.value?.data.versionDir))),
     }
   })
 
@@ -140,11 +144,17 @@ export function useNodeDetail(deps: NodeDetailDeps): NodeDetail {
     if (!text) return ''
     try {
       const parsed = yaml.load(text)
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 'aiHint 必须是一段 YAML 映射（name/anchors/excelLabel/avoid/splitRules）'
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 'aiHint 必须是一段 YAML 映射（name/anchors/excelLabel/avoid/splitRules/styleRules）'
       return ''
     } catch (err) {
       return `aiHint 不是合法 YAML：${(err as Error).message}`
     }
+  })
+
+  /** aiHint 当前落点：family=通用判据（选片+回填）；version=该版本特有细则（仅回填） */
+  const aiHintScope = computed<'family' | 'version' | ''>(() => {
+    if (!showForm.value.aiHint) return ''
+    return deps.selected.value?.kind === 'version' ? 'version' : 'family'
   })
 
   const faviconHint = computed(() => {
@@ -499,7 +509,7 @@ export function useNodeDetail(deps: NodeDetailDeps): NodeDetail {
 
   return {
     metaRaw, metaMode, metaText, sourceText, sampleText, styleText, previewHtml, previewing,
-    sampleMode, sampleSchema, sampleObj, form, showForm, faviconHint, aiHintError, dirNameOf,
+    sampleMode, sampleSchema, sampleObj, form, showForm, faviconHint, aiHintScope, aiHintError, dirNameOf,
     loadNode, renderPreview,
     switchSampleMode, switchMetaMode,
     saveMeta, formatSource, saveSource, formatStyle, saveStyle, saveSample, saveFields,
