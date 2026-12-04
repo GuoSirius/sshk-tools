@@ -9,7 +9,7 @@ import { host } from '../host'
 import { applyDefaults, normalizeFields, validateModel, type FieldDef } from '@sshk/form-schema'
 import type { ExcelBook } from '../../core/import-excel'
 import { coerceFieldValueFor, fieldSpecOf, groupExcelRows } from '../../core/import-llm-spec'
-import { excelLabelRules, fieldSplitRules, fragmentSignatureText } from '../../core/fragment-signatures'
+import { excelLabelRules, fieldSplitRules, fragmentSignatureText, prototypeSectionText } from '../../core/fragment-signatures'
 import type { EdmCatalog, CatalogVersion, CatalogBrand, CatalogFamily } from '../../core/catalog-union'
 import { recommendFromCatalog, type RecommendResult } from '../../core/import-recommend'
 import { buildContactSheet } from './sample-sheet'
@@ -450,6 +450,7 @@ export function useImportWizard() {
         '③ 文字内容特征：区块内出现的具体词句（如栏目标题、按钮文字）是否与效果图一致；',
         '④ 结构签名（最高优先级）：按下面「片段族结构签名」逐族核对效果图区块的字段骨架——有封面图+IF+DOI+产品列表= literature；导语+learn about 要点+单个 CTA= summary；多张并排图文卡= image-card；通栏大图（文案印在图上）= banner。字段骨架对不上就绝不选，哪怕文案主题相似。',
         `片段族结构签名（62 期历史 EDM 实证，硬判据）：\n${fragmentSignatureText()}`,
+        '规范原型口径（CoDesign 6 类模板，辅助判断区块类型；候选库没有对应片段族时不要硬选）：Banner 的标题/有效期/CTA 都印在图上（banner 片段无文案字段）；图文卡=图+标题+描述+CTA 同属一张卡；文献=封面+IF/DOI+被引用产品表格。',
         '判定标准：四项细节都吻合才算匹配；只有轮廓相似或文献/文案主题相近但结构签名对不上的，一律不选。',
         '认不出的区块宁缺毋滥放进 missing（输出区块描述），绝不猜一个相近片段凑数；只能从候选 id 中选择，不得编造。',
         `效果图文件名与 Excel 文案辅助线索：${JSON.stringify({
@@ -655,7 +656,9 @@ export function useImportWizard() {
         `62 期历史 EDM 实证的素材清单判读规则（必须遵守）：\n${excelLabelRules()}`,
         `片段族结构签名（决定 summary/literature/image-card 的归属，字段骨架对不上不可混填）：\n${fragmentSignatureText()}`,
         `字段骨架驱动的拆分细则（回填准确性硬约束，必须逐条照做）：\n${fieldSplitRules()}`,
-        '③ 列表类字段（type=repeater/table）必须逐项拆分新增：效果图里有几条记录（几篇文章/几个产品/几行数据），value 就输出几行对象；每行必须是对象且严格按 itemFields/columns 的 key 组键（缺的子键给空字符串），绝不能把整段文本、单个单元格或裸 URL 当作一行。例：itemFields=[图片,标题,描述,链接,按钮文本] 时，一行 = {"图片":"","标题":"Free Energy Metabolism Guide","描述":"Complete workflows…","链接":"https://…","按钮文本":"Download"}。',
+        `CoDesign 规范原型的区块结构（识别每块内容属于哪个片段/哪些字段属于同一张卡）：\n${prototypeSectionText()}`,
+        '③ 列表类字段（type=repeater/table）必须逐项拆分新增：效果图里有几条记录（几篇文章/几个产品/几行数据），value 就输出几行对象；每行必须是对象且严格按 itemFields/columns 的 key 组键（缺的子键给空字符串），绝不能把整段文本、单个单元格或裸 URL 当作一行。',
+        '⚠️ 行对象的键必须是字段清单里列出的 key（通常是英文，如 image/title/description/link/buttonText），绝对不能用中文 label（图片/标题/描述/链接）当键——用了中文键的值全部不会被表单识别，列表会显示为空行。例：itemFields 的 key 为 [image,title,description,link,buttonText] 时，一行 = {"image":"","title":"Free Energy Metabolism Guide","description":"Complete workflows…","link":"https://…","buttonText":"Download"}。',
         '④ 链接对号入座（三种形态都要识别）：单元格 link=该格超链接地址；value 里 http(s) 开头的纯 URL 文本；以及「说明文字+URL」混合格（如 "banner 加链接：https://…"、"左侧图片和 Download 按钮加链接：https://…"）——说明文字指明了链接的归属（哪个片段的哪个控件/按钮），要填的值只是其中的 URL，说明文字本身不要填进任何控件。把拆出的 URL 对应到 url 类字段或 repeater 行内的链接子字段（如「查看原文/报名/Download/Learn More」按钮的跳转地址）；同一 URL 被多个控件共用（如"左侧图片和 Download 按钮加链接"）时逐个字段都填上；不要把链接当普通文案填，也不要张冠李戴到别的行。',
         '⑤ 切图对号入座：切图清单（name=切图文件名，url=上传后地址）来自效果图切分。把每张切图与效果图对比，填到对应片段的 image/image-list 字段或 repeater 行内图片子字段，值必须用清单里的 url 原文；image-list 按效果图顺序组数组。',
         '⑥ 值与来源标注：值取 Excel 原文（source 填 Excel 坐标如 "Excel B3"，超链接格填 "Excel C4链接"）；Excel 缺失的字段才从效果图 OCR 识别文字内容（source 填 "效果图识别"）；切图回填的 source 填 "切图 文件名"；两者都没有则留空字符串。效果图中看不清或不带精确数值的字段（如百分比、像素、间距类），一律留空字符串——不许猜测编造数值。',

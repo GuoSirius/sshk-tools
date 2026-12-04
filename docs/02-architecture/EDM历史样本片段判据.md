@@ -36,10 +36,25 @@
 - 「banner 图（元素：…）banner 文案：…」同一格混写：`元素：…` 是给设计的素材清单（不填表单），`banner 文案：` 后的标题才计入 banner 区块（且印在图上，不写入表单）；
 - 链接常以「说明文字 + URL」或另格 `https://` 出现，须对号入座到 url/按钮类字段，说明文字不填。
 
+## CoDesign 规范原型（未来片段库的结构真相源，2026-12-04 逐页核对）
+
+用户提供的规范稿 `https://codesign.qq.com/app/s/740487950990142`（密码 a2ni）共 6 类模板。这是**未来片段库的规范结构**，不代表当前候选库已实现全部类型；用于让模型按「区块结构」而非文案量识别效果图中每块内容，并指导复合字段的拆分方式。
+
+| 规范模板 | 区块结构（自上而下） | 对应当前片段族 / 回填要点 |
+|---|---|---|
+| 活动 EDM | 促销 Banner（活动标题 + Valid until + CTA）→ 活动概述 → 产品分类 1~N（图 + 标题 + 描述 + CTA）→ Featured Products（图 + 产品名 + 货号 + 价格） | Banner 文案印图（不填字段）；产品分类卡 = image-card 的 `lists` 逐卡拆行；Featured Products 按产品逐行 |
+| 文献 EDM | 文献封面 + 论文标题 / Publication Date / Journal / Impact Factor / DOI → Product Cited in This Literature 表格（Product Name / Cat. No.）→ Keywords → 详情图 | 对应 literature 的 `coverImage`/`journal`/`impactFactor`/`doi`/`literatureProductLists`/`detailImageLists`；产品表格按行拆对象 |
+| Webinars EDM | 栏目标签 Webinar → 标题 → 日期时间 → View Webinar Details → 概述 → 「In this webinar, you will learn」要点 → Speaker（姓名/职位）→ Register Now → P.S. | 「概述 + learn 要点 + 单 CTA」与 summary 的 `summaryLists(value/children)` 同构；Speaker/时间是 webinar 专属（当前库未实现） |
+| 产品上新 EDM | Banner（新品标题）→ Product Features（要点列表 + CTA）→ New Products（产品卡或 Product Name/Size 表格）→ Data Demonstration 图 | 要点列表按 bullet 逐条拆；产品表格按行拆；演示图归 image-list |
+| 产品组合推广 EDM | Banner（推广主题 + 副标）→ 活动概述 → 产品分类 1~N（图 + 标题 + 描述 + Get More Details）→ Featured Products | 与活动 EDM 同骨架，CTA 文案不同；图片/标题/描述/链接属于同一张卡 |
+| 册子推广 EDM | Banner（推广主题 + 副标 + Download now）→ 概述 → 分类标题 → 图文卡（图 + 标题 + 描述 + Download now） | **image-card 的规范形态**：每张卡 = 图 + 标题 + 描述 + 下载按钮，必须逐卡拆成一行对象 |
+
+**关键约束**：规范里「Banner」的标题/有效期/按钮都印在 Banner 图上，当前 `banner` 片段只有 `image` + `link` 两个字段，这些文案**不写入表单**；「产品分类/图文卡」的图、标题、描述、按钮链接属于**同一张卡**，拆成 repeater 的一行对象，不能把标题塞进一个控件、链接塞进另一个控件而丢掉卡与卡的对应关系。
+
 ## 固化位置
 
-- 判据常量与 prompt 文本生成：`tools/edm-studio/src/core/fragment-signatures.ts`（`FRAGMENT_SIGNATURES` / `fragmentSignatureText()` / `excelLabelRules()`）+ 单测；
-- 注入点：`useImportWizard.ts` 选片 prompt（新增④结构签名核对）与回填 prompt（Excel 判读规则 + 片段族签名）。
+- 判据常量与 prompt 文本生成：`tools/edm-studio/src/core/fragment-signatures.ts`（`FRAGMENT_SIGNATURES` / `fragmentSignatureText()` / `excelLabelRules()` / `fieldSplitRules()` / `prototypeSectionText()`）+ 单测；
+- 注入点：`useImportWizard.ts` 选片 prompt（结构签名核对）与回填 prompt（Excel 判读规则 + 片段族签名 + 字段骨架拆分细则 + 规范原型区块结构）。
 
 ## 后续维护
 

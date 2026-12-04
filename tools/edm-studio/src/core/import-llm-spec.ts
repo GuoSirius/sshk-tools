@@ -99,7 +99,15 @@ export function coerceFieldValueFor(f: FieldDef, v: unknown): unknown {
         : (f.itemFields ?? [])
       if (!subDefs.length) return rows
       return rows.map((raw) => {
-        const row = raw as Record<string, unknown>
+        // label→key 容错（2026-12-04 image-card 空行实锤）：旧 prompt 示例用中文 label 当键，
+        // 模型照抄输出 {"标题":…} 时表单按英文 key 取值全空。此处按 itemFields 的 label 映射回 key。
+        const row: Record<string, unknown> = { ...(raw as Record<string, unknown>) }
+        for (const sub of subDefs) {
+          if (!sub.key || !sub.label || sub.label === sub.key || row[sub.key] !== undefined) continue
+          if (row[sub.label] === undefined) continue
+          row[sub.key] = row[sub.label]
+          delete row[sub.label]
+        }
         const out: Record<string, unknown> = { ...row }
         for (const sub of subDefs) {
           if (!sub.key || sub.type === 'section' || out[sub.key] === undefined) continue

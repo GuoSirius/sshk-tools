@@ -177,6 +177,59 @@ function suggestMissing(): void {
   if (!out.length) ElMessage.info('现有候选已覆盖需求，无需新建骨架')
 }
 
+/** 第三步数据装配：生成与预览共用同一份口径（模板组→data，片段组→bindings，切图兜底空 image 字段） */
+function buildDraft(): { templateVersionId: string; data: Record<string, unknown>; bindings: { slot: string; fragmentVersionId: string; order: number; data: Record<string, unknown> }[] } {
+  const tpl = w.selectedTemplate.value
+  if (!tpl) throw new Error('请先选择模板版本')
+  const urls = w.cutUpload.value?.urls ?? []
+  let urlCursor = 0
+  const assignImages = (fields: FieldDef[], data: Record<string, unknown>): void => {
+    for (const f of fields) {
+      if (f.type !== 'image' || data[f.key]) continue
+      if (urlCursor >= urls.length) return
+      data[f.key] = urls[urlCursor++]!
+    }
+  }
+  const tplGroup = w.mappingGroups.value.find((g) => g.key === 'template')
+  const data = fillDeclaredFields(tplGroup?.fields, { ...(tplGroup?.data ?? {}) })
+  assignImages(tplGroup?.fields ?? [], data)
+  const bindings = w.placements.value.map((p) => {
+    const g = w.mappingGroups.value.find((x) => x.key === p.uid)
+    const fData = fillDeclaredFields(g?.fields, { ...(g?.data ?? {}) })
+    assignImages(g?.fields ?? [], fData)
+    return { slot: p.slot, fragmentVersionId: p.fragmentId, order: p.order, data: fData }
+  })
+  return { templateVersionId: tpl.version.entityId, data, bindings }
+}
+
+/** 第三步「效果预览」tab：复用 mail:preview 草稿组合渲染（不落库），随数据修改手动刷新 */
+const step3Tab = ref('data')
+const previewHtml = ref('')
+const previewing = ref(false)
+async function refreshPreview(): Promise<void> {
+  if (!w.selectedTemplate.value) { ElMessage.warning('请先选择模板版本'); return }
+  previewing.value = true
+  try {
+    const draft = buildDraft()
+    const res = await api<{ html: string }>('mail:preview', {
+      templateVersionId: draft.templateVersionId,
+      placements: draft.bindings,
+      mailData: draft.data,
+    })
+    previewHtml.value = res.html
+  } catch (err) {
+    previewHtml.value = ''
+    ElMessage.error(`预览失败：${(err as Error).message}`)
+  } finally {
+    previewing.value = false
+  }
+}
+
+/** 切到预览 tab 自动渲染一次；数据 tab 不清空缓存（来回切换不闪白） */
+function onStep3TabChange(name: string | number): void {
+  if (name === 'preview' && !previewHtml.value) void refreshPreview()
+}
+
 async function generate(): Promise<void> {
   const tpl = w.selectedTemplate.value
   if (!tpl) { ElMessage.warning('请先选择模板版本'); return }
@@ -194,43 +247,12 @@ async function generate(): Promise<void> {
   }
   generating.value = true
   try {
-    // 字段值（2026-12-04 定版）：每组 data 即原生表单数据（repeater/图片列表就是数组），
-    // 模板组 → mail.data；每个片段组 → bindings[].data，无 JSON 串中转。
-    // 切图 URL 按序兜底分配给仍为空的 image 字段（用户已在表单选图的不覆盖）。
-    const urls = w.cutUpload.value?.urls ?? []
-    let urlCursor = 0
-    const assignImages = (fields: FieldDef[], data: Record<string, unknown>): void => {
-      for (const f of fields) {
-        if (f.type !== 'image' || data[f.key]) continue
-        if (urlCursor >= urls.length) return
-        data[f.key] = urls[urlCursor++]!
-      }
-    }
-    const tplGroup = w.mappingGroups.value.find((g) => g.key === 'template')
-    // strict 渲染兜底：按字段声明补齐未填 key（空串/空数组），否则模板 `{{ subject }}` 输出 undefined
-    // 直接抛 "attempted to output null or undefined value"（2026-12-04 生成失败实锤）
-    const data = fillDeclaredFields(tplGroup?.fields, { ...(tplGroup?.data ?? {}) })
-    assignImages(tplGroup?.fields ?? [], data)
-
-    // plans/15 端到端修复 + v7 P3：
-    // - templateVersionId / fragmentVersionId 用 catalog 的确定性 DB id（不是文件路径）；
-    // - bindings 来自第三步装配态 placements（插槽块编辑的 slot/order 即最终产物顺序）；
-    // - mail:generate 参数名是 _id（原来写 id → 永远查不到邮件）。
-    const bindings = w.placements.value.map((p) => {
-      const g = w.mappingGroups.value.find((x) => x.key === p.uid)
-      const fData = fillDeclaredFields(g?.fields, { ...(g?.data ?? {}) })
-      assignImages(g?.fields ?? [], fData)
-      return {
-        slot: p.slot,
-        fragmentVersionId: p.fragmentId,
-        order: p.order,
-        data: fData,
-      }
-    })
+    // 模板组/片段组数据装配与「效果预览」共用 buildDraft（避免两处口径漂移）
+    const { templateVersionId, data, bindings } = buildDraft()
     const mail = await api<{ _id: string }>('mail:save', {
       name: `${w.excelBook.value?.name ?? '导入邮件'}-${Date.now()}`,
       brandId: tpl.brand.id,
-      templateVersionId: tpl.version.entityId,
+      templateVersionId,
       bindings,
       data,
     })
@@ -413,27 +435,39 @@ async function generate(): Promise<void> {
 
       <!-- 第三步：字段确认（plans/15 v7 P3：插槽块化——模板数据独立分组，片段按插槽划区组织、行内「片段数据」展开编辑） -->
       <section v-show="step === 3" class="wizard-section">
-        <el-alert
-          type="info" show-icon :closable="false"
-          title="取值口径：效果图管结构对应（品牌/片段/字段映射），Excel 管文案内容（缺失才 OCR 补齐）；页头/页尾直接使用示例数据。点「片段数据」展开编辑，拖拽 ≡ 区块内排序。"
-        />
-        <div class="section-title">模板数据</div>
-        <ImportGroupForm v-if="templateGroup" :group="templateGroup" />
-        <el-empty v-else description="所选模板没有可填字段" :image-size="60" />
-        <div class="section-title">片段装配（页头/正文/页尾按插槽分区；可拖拽排序、跨插槽移动，区块头下拉可就地添加片段）</div>
-        <ComposeEditor
-          :model-value="w.placements.value"
-          :slots="w.slotDefs.value"
-          :fragment-options="w.fragmentBoardOptions.value"
-          inline-data
-          @update:model-value="w.onPlacementsChange"
-        >
-          <template #data="{ item }">
-            <ImportGroupForm v-if="groupOf(item.uid)" :group="groupOf(item.uid)!" />
-          </template>
-        </ComposeEditor>
-        <el-empty v-if="!w.placements.value.length" description="还没有片段——第二步勾选，或点区块头下拉就地添加" :image-size="60" />
-        <el-button type="primary" plain @click="w.buildMapping()">重新映射</el-button>
+        <el-tabs v-model="step3Tab" @tab-change="onStep3TabChange">
+          <el-tab-pane label="数据与顺序" name="data">
+            <el-alert
+              type="info" show-icon :closable="false"
+              title="取值口径：效果图管结构对应（品牌/片段/字段映射），Excel 管文案内容（缺失才 OCR 补齐）；页头/页尾直接使用示例数据。点「片段数据」展开编辑，拖拽 ≡ 区块内排序。"
+            />
+            <div class="section-title">模板数据</div>
+            <ImportGroupForm v-if="templateGroup" :group="templateGroup" />
+            <el-empty v-else description="所选模板没有可填字段" :image-size="60" />
+            <div class="section-title">片段装配（页头/正文/页尾按插槽分区；可拖拽排序、跨插槽移动，区块头下拉可就地添加片段）</div>
+            <ComposeEditor
+              :model-value="w.placements.value"
+              :slots="w.slotDefs.value"
+              :fragment-options="w.fragmentBoardOptions.value"
+              inline-data
+              @update:model-value="w.onPlacementsChange"
+            >
+              <template #data="{ item }">
+                <ImportGroupForm v-if="groupOf(item.uid)" :group="groupOf(item.uid)!" />
+              </template>
+            </ComposeEditor>
+            <el-empty v-if="!w.placements.value.length" description="还没有片段——第二步勾选，或点区块头下拉就地添加" :image-size="60" />
+            <el-button type="primary" plain @click="w.buildMapping()">重新映射</el-button>
+          </el-tab-pane>
+          <el-tab-pane label="效果预览" name="preview">
+            <div class="step3-preview-bar">
+              <el-alert type="info" show-icon :closable="false" title="按当前表单数据与片段顺序渲染（不落库）。修改数据或顺序后点刷新，确认无误再生成。" />
+              <el-button type="primary" plain :loading="previewing" @click="refreshPreview">刷新预览</el-button>
+            </div>
+            <iframe v-if="previewHtml" class="step3-preview" :srcdoc="previewHtml" />
+            <el-empty v-else description="点「刷新预览」查看当前组装效果" :image-size="60" />
+          </el-tab-pane>
+        </el-tabs>
       </section>
 
       <!-- 第四步：生成 -->
@@ -494,5 +528,9 @@ async function generate(): Promise<void> {
 .wizard-section :deep(.compose) { height: auto; }
 .wizard-section :deep(.blocks) { overflow: visible; flex: none; }
 /* 重新映射按钮与装配区留间距 */
-.wizard-section > .el-button { margin-top: var(--sshk-gap-sm); }
+.wizard-section .el-tab-pane > .el-button { margin-top: var(--sshk-gap-sm); }
+/* 第三步效果预览：草稿组合渲染（不落库），iframe 白底还原邮件真实观感 */
+.step3-preview-bar { display: flex; align-items: center; gap: var(--sshk-gap-md); margin-bottom: var(--sshk-gap-md); }
+.step3-preview-bar .el-alert { flex: 1; }
+.step3-preview { display: block; width: 100%; min-height: 520px; background: #fff; border: 1px solid var(--el-border-color); border-radius: 4px; }
 </style>

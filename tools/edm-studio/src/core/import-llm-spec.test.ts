@@ -108,6 +108,26 @@ describe('coerceFieldValueFor', () => {
     expect(coerceFieldValueFor(input, '标题文本')).toBe('标题文本')
   })
 
+  it('repeater：模型用中文 label 当键（image-card 实测空行根因）→ 映射回 itemFields 的 key', () => {
+    const cardField: FieldDef = {
+      key: 'lists', label: '列表', type: 'repeater',
+      itemFields: [
+        { key: 'image', label: '图片', type: 'image' },
+        { key: 'title', label: '标题', type: 'input' },
+        { key: 'description', label: '描述', type: 'textarea' },
+        { key: 'link', label: '链接', type: 'url' },
+        { key: 'buttonText', label: '按钮文本', type: 'input' },
+      ],
+    }
+    expect(coerceFieldValueFor(cardField, [
+      { '图片': 'https://x.test/a.png', '标题': 'Free Energy Metabolism Guide', '描述': 'Complete workflows', '链接': 'https://x.test/guide', '按钮文本': 'Download' },
+      { image: 'https://x.test/b.png', title: 'Cell Metabolism', link: 'https://x.test/b', buttonText: 'Read More' },
+    ])).toEqual([
+      { image: 'https://x.test/a.png', title: 'Free Energy Metabolism Guide', description: 'Complete workflows', link: 'https://x.test/guide', buttonText: 'Download' },
+      { image: 'https://x.test/b.png', title: 'Cell Metabolism', link: 'https://x.test/b', buttonText: 'Read More' },
+    ])
+  })
+
   it('repeater 行内子键递归清洗：嵌套 children 对象行保留、标量子键拒收对象', () => {
     const summaryField: FieldDef = {
       key: 'summaryLists', label: '摘要列表', type: 'repeater',

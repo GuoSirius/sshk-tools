@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FRAGMENT_SIGNATURES, excelLabelRules, fieldSplitRules, fragmentSignatureText } from './fragment-signatures'
+import { FRAGMENT_SIGNATURES, excelLabelRules, fieldSplitRules, fragmentSignatureText, prototypeSectionText } from './fragment-signatures'
 
 describe('FRAGMENT_SIGNATURES', () => {
   it('覆盖四类易混片段且字段结构不同', () => {
@@ -51,5 +51,14 @@ describe('prompt 文本生成', () => {
     expect(text).toContain('detailImageLists')
     expect(text).toContain('buttonText')
     expect(text).toMatch(/行数由效果图实际记录数决定/)
+  })
+
+  it('规范原型覆盖 6 类模板，明确 Banner 文案印图与同一张卡不可拆散', () => {
+    const text = prototypeSectionText()
+    for (const name of ['活动 EDM', '文献 EDM', 'Webinars', '产品上新', '产品组合推广', '册子推广']) {
+      expect(text).toContain(name)
+    }
+    expect(text).toContain('不写入表单')
+    expect(text).toContain('不可拆散')
   })
 })

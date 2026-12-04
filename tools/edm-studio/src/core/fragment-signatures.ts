@@ -105,6 +105,23 @@ export function fieldSplitRules(): string {
   ].join('\n')
 }
 
+/**
+ * CoDesign 规范原型（6 类模板）的区块结构——未来片段库的结构真相源（2026-12-04 逐页核对）。
+ * 只作结构参考：候选库没有对应片段族时不要硬选；Banner 文案印图不写表单；
+ * 同一张卡的图/标题/描述/链接必须作为 repeater 的一行对象。
+ */
+export function prototypeSectionText(): string {
+  return [
+    '活动 EDM：Banner（标题+有效期+CTA，文案印图）→ 概述 → 产品分类卡（图+标题+描述+CTA）→ Featured Products（产品名/货号/价格）。',
+    '文献 EDM：封面+标题/日期/期刊/IF/DOI → 被引用产品表格（产品名/货号）→ Keywords → 详情图。',
+    'Webinars：栏目标签+标题+时间+CTA → 概述 → learn 要点 → Speaker → Register Now → P.S.。',
+    '产品上新：Banner → Product Features 要点+CTA → New Products（产品卡或产品名/Size 表格）→ 演示图。',
+    '产品组合推广：Banner（主题+副标）→ 概述 → 产品分类卡（图+标题+描述+Get More Details）→ Featured Products。',
+    '册子推广：Banner（主题+副标+Download now）→ 概述 → 分类标题 → 图文卡（图+标题+描述+Download now）。',
+    '规范仅作结构参考，候选库没有对应片段族时不要硬选；Banner 上的标题/有效期/按钮文案都印在图上，不写入表单；同一张卡的图/标题/描述/链接是 repeater 的一行，不可拆散到不同控件。',
+  ].join('\n')
+}
+
 /** 给回填 prompt 的 Excel 标签判据（哪些标签是制作说明、哪些是区块边界） */
 export function excelLabelRules(): string {
   return [
