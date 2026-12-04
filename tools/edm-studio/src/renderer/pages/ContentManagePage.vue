@@ -489,7 +489,7 @@ onUnmounted(() => {
                 <el-input v-model="form.aiHintText" type="textarea" :rows="9" :disabled="!canEdit"
                   placeholder="name: 一句话说清这个片段&#10;anchors:&#10;  - 效果图上能逐字核对的锚点&#10;excelLabel: '制作标签正则|另一个'&#10;avoid: 什么情况不要选本族&#10;splitRules:&#10;  - 复合字段怎么拆" />
                 <div v-if="aiHintError" class="ai-hint-error">{{ aiHintError }}</div>
-                <FormHint>选片/回填判据随片段库走：锚点只写固定结构词，字段名以版本 fields 为准（运行时自动读取）</FormHint>
+                <FormHint>族级配置，族下所有版本共用，新建版本无需重填；字段名以版本 fields 为准（运行时自动读取最新版本）</FormHint>
               </el-form-item>
               <template v-if="showForm.policy">
                 <el-form-item label="黑名单">
