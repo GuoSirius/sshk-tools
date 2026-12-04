@@ -44,7 +44,7 @@ const emit = defineEmits<{
       :disabled="disabled"
       @update:model-value="emit('update:modelValue', String($event ?? ''))"
     />
-    <el-button :type="buttonType" :plain="plain" :disabled="disabled" @click="emit('pick')">{{ buttonText }}</el-button>
+    <el-button :type="buttonType" :plain="plain" :disabled="disabled" size="small" class="min-w-[96px]" @click="emit('pick')">{{ buttonText }}</el-button>
     <slot name="extra" />
   </div>
 </template>

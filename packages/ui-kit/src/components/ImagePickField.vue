@@ -54,7 +54,7 @@ const srcList = computed(() => props.items.map((i) => i.src).filter(Boolean))
       </template>
     </el-image>
     <el-input :model-value="summary" readonly :placeholder="placeholder" />
-    <el-button :type="buttonType" plain :disabled="disabled" @click="$emit('pick')">{{ buttonText }}</el-button>
+    <el-button :type="buttonType" plain :disabled="disabled" size="small" class="min-w-[96px]" @click="$emit('pick')">{{ buttonText }}</el-button>
   </div>
 </template>
 
