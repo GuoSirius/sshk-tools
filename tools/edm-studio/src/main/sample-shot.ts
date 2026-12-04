@@ -8,12 +8,19 @@ import { AppError } from '@sshk/shared'
  * plans/15 v7 §9.3：sample.webp 离屏截图（主进程，依赖 GUI，无法单测——真机走查项）。
  *
  * 链路：单渲 HTML → 隐藏窗口加载（临时 HTML 落 os.tmpdir()/sshk-media，与 localres 白名单对齐）→
- * 量取内容高度 → setContentSize → capturePage → 借同窗口 canvas 转 webp（NativeImage 无 webp 编码，
+ * 等字体/图片就绪 → 高度收敛 → capturePage → 借同窗口 canvas 转 webp（NativeImage 无 webp 编码，
  * Chromium canvas 原生支持）→ Buffer。用完即删临时文件。
+ *
+ * 首版两处缺陷（2026-12-04 实机截图走查实锤）：
+ * ① 截图早于远程图片/字体加载 → 布局塌陷、底部截断、出现滚动条；
+ * ② 初始视口 1000px 高：scrollHeight = max(内容高, 视口高)，短片段被撑出大片空白。
+ * 修复：资源就绪等待 + 小初始视口（100px）+ 高度收敛循环 + 隐藏滚动条。
  */
 
 /** 邮件标准宽度（与 EDM 预览一致） */
 const CAPTURE_WIDTH = 680
+/** 初始视口高度必须足够小：scrollHeight 含视口高度，视口大则短内容被撑出空白 */
+const INITIAL_HEIGHT = 100
 /** 高度上限防异常页面（20000px ≈ 28 张 720p） */
 const MAX_HEIGHT = 20000
 
@@ -31,20 +38,42 @@ export async function captureHtmlToWebp(html: string): Promise<Buffer> {
   const win = new BrowserWindow({
     show: false,
     width: CAPTURE_WIDTH,
-    height: 1000,
+    height: INITIAL_HEIGHT,
     webPreferences: { backgroundThrottling: false },
   })
   try {
     await win.loadFile(tmpFile)
-    // 两轮 rAF：确保样式计算与图片布局完成
-    await win.webContents.executeJavaScript(
-      'new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))',
-    )
-    const height = await win.webContents.executeJavaScript(
-      'Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)',
-    )
+    // ① 等资源就绪：字体（3s 上限）+ 全部图片 complete（10s 上限兜底，防单图挂起拖死）；
+    // 截图早于远程图片加载是首版「效果与预览不一致」的根因
+    await win.webContents.executeJavaScript(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+      try { await Promise.race([document.fonts.ready, wait(3000)]) } catch {}
+      const deadline = Date.now() + 10000
+      while (Date.now() < deadline) {
+        const imgs = Array.from(document.images)
+        if (imgs.every((i) => i.complete)) break
+        await wait(120)
+      }
+      // ② 隐藏滚动条：布局宽度不被滚动条挤压（与应用预览同宽）；不用 overflow:hidden——会干扰 scrollHeight 语义
+      const style = document.createElement('style')
+      style.textContent = '::-webkit-scrollbar{width:0!important;height:0!important}'
+      if (document.head) document.head.appendChild(style)
+      else document.documentElement.appendChild(style)
+      return true
+    })()`)
+    // ③ 高度收敛循环：图片加载/布局变动后再测，连续两次一致才认为收敛
+    let prev = -1
+    let height = 0
+    for (let i = 0; i < 30; i++) {
+      height = await win.webContents.executeJavaScript(
+        'Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)',
+      )
+      if (height === prev && height > 0) break
+      prev = height
+      await win.webContents.executeJavaScript('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))')
+    }
     win.setContentSize(CAPTURE_WIDTH, Math.min(Math.max(height, 100), MAX_HEIGHT))
-    await delay(120) // 等重排完成
+    await delay(150) // 等重排完成
     const image = await win.webContents.capturePage()
     const png = image.toDataURL()
     // NativeImage 只能编码 png/jpeg；借页面内 canvas 转 webp（Chromium 原生支持，质量 0.9）
