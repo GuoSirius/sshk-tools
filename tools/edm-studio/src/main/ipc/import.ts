@@ -1,7 +1,8 @@
 /**
  * plans/15 §六 P1-6：EDM 文件导入的 main 侧 action（只做本地读取/解析，不上传）。
  * - import:readExcel：主进程 xlsx 解析整本工作簿 → 全单元格 + A1 坐标；
- * - import:scanCutDir：递归扫目录下所有图片（白名单 isKindFileName('image')），保留相对路径；
+ * - import:scanCutDir：扫目录下图片（白名单 isKindFileName('image')），保留相对路径；
+ *   深度口径 2026-12-04 用户定版=本级 + 一级子目录，递归一级即止（更深不扫）；
  * - import:writeSkeleton：把缺失项建议的骨架文件写入 custom-edm 根（危险操作由 UI 二次确认）。
  * 选择文件/目录走宿主 fs:pickUpload（host.ts），不在本模块重复实现。
  */
@@ -10,6 +11,7 @@ import { promises as fs } from 'node:fs'
 import { AppError, isKindFileName } from '@sshk/shared'
 import * as XLSX from 'xlsx'
 import { parseExcelBook, type RawWorkbook } from '../../core/import-excel.js'
+import { cutDepthAllowed } from '../../core/import-cut.js'
 import type { SkeletonFile } from '../../core/import-skeleton.js'
 import { seedCustomContent } from '../edm-seed.js'
 import type { ActionHandler, EdmIpcContext, Payload } from './context.js'
@@ -35,7 +37,9 @@ export function registerImportActions(ctx: EdmIpcContext, handlers: Map<string, 
     }
   })
 
-  /** 递归扫切图目录：只收图片，保留相对路径（POSIX 分隔），单目录上限防卡死 */
+  /** 扫切图目录：只收图片，保留相对路径（POSIX 分隔），单目录上限防卡死。
+   * 深度口径（2026-12-04 用户定版）：本级 + 一级子目录，递归一级即止，再深不扫；
+   * 由 core/import-cut 的 cutDepthAllowed 统一判定（纯函数可单测，与 UI 提示同源）。 */
   handlers.set('import:scanCutDir', async (data: Payload) => {
     const dir = ctx.str(data, 'dir')
     if (!dir) throw new AppError('切图目录必填', 'validation')
@@ -47,8 +51,8 @@ export function registerImportActions(ctx: EdmIpcContext, handlers: Map<string, 
     }
     const out: string[] = []
     const MAX = 2000
-    const walk = async (cur: string, rel: string): Promise<void> => {
-      if (out.length >= MAX) return
+    const walk = async (cur: string, rel: string, depth: number): Promise<void> => {
+      if (out.length >= MAX || !cutDepthAllowed(depth)) return
       let list: import('node:fs').Dirent[]
       try {
         list = await fs.readdir(cur, { withFileTypes: true })
@@ -59,11 +63,15 @@ export function registerImportActions(ctx: EdmIpcContext, handlers: Map<string, 
         if (out.length >= MAX) break
         const abs = path.join(cur, e.name)
         const relPath = rel ? `${rel}/${e.name}` : e.name
-        if (e.isDirectory()) await walk(abs, relPath)
-        else if (e.isFile() && isKindFileName('image', e.name)) out.push(relPath)
+        if (e.isDirectory()) {
+          // 只递归一级：depth=0 根目录 → 子目录 depth=1 进入；depth=1 内的子目录 depth=2 不进入
+          if (cutDepthAllowed(depth + 1)) await walk(abs, relPath, depth + 1)
+        } else if (e.isFile() && isKindFileName('image', e.name)) {
+          out.push(relPath)
+        }
       }
     }
-    await walk(dir, '')
+    await walk(dir, '', 0)
     return { root: dir, files: out.sort((a, b) => a.localeCompare(b)), truncated: out.length >= MAX }
   })
 

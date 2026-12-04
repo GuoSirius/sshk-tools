@@ -68,6 +68,56 @@ export function fieldSkeletonText(fields: FieldDef[], depth = 1): string[] {
     })
 }
 
+/** 同族多版本骨架输入（族 code + 该族每个版本的骨架文本） */
+export interface VersionSkeletonInput {
+  family: string
+  versions: { dir: string; skeleton: string[] }[]
+}
+
+/** 骨架条目 `key(type)[sub…]` → key 与 type（用于跨版本比对同名字段结构） */
+function keyTypeOf(entry: string): { key: string; type: string } | null {
+  const m = /^([^()[\]]+)\(([^)]+)\)/.exec(String(entry ?? ''))
+  return m ? { key: m[1]!.trim(), type: m[2]!.trim() } : null
+}
+
+/**
+ * 同族多版本字段骨架差异文本（2026-12-04 用户补充要求：族/版本命名可能不规范，
+ * 判据要通用——靠示例图 + 字段结构，不靠名字；尤其注意「同族多版本」与「同名字段不同结构」）。
+ *
+ * - 单版本族：一行骨架；
+ * - 多版本族：逐版本列出骨架，并显式标注「同名字段跨版本类型不同」（如 description 一处 input 字符串、
+ *   一处 repeater 复合数组），提醒按本次 target 字段清单的实际类型回填，不可混用。
+ * 供选片/回填两处 prompt 共用，纯函数无 DOM。
+ */
+export function versionSkeletonText(inputs: VersionSkeletonInput[]): string {
+  const lines: string[] = []
+  for (const fam of inputs) {
+    const versions = fam.versions.filter((v) => v.skeleton.length)
+    if (!versions.length) continue
+    if (versions.length === 1) {
+      lines.push(`族 ${fam.family}：字段骨架=[${versions[0]!.skeleton.join(', ')}]`)
+      continue
+    }
+    lines.push(`族 ${fam.family} 共 ${versions.length} 个版本（版本名/族名可能不规范，务必按各自实际字段清单判断）：`)
+    for (const v of versions) lines.push(`  · 版本 ${v.dir}：骨架=[${v.skeleton.join(', ')}]`)
+    const byKey = new Map<string, { dir: string; type: string }[]>()
+    for (const v of versions) {
+      for (const entry of v.skeleton) {
+        const kt = keyTypeOf(entry)
+        if (!kt) continue
+        const arr = byKey.get(kt.key) ?? []
+        arr.push({ dir: v.dir, type: kt.type })
+        byKey.set(kt.key, arr)
+      }
+    }
+    for (const [key, list] of byKey) {
+      if (new Set(list.map((x) => x.type)).size < 2) continue
+      lines.push(`  ⚠️ 同名字段「${key}」跨版本结构不同：${list.map((x) => `${x.dir}=${x.type}`).join('、')}——按本次字段清单的实际类型回填（字符串/复合数组不可混用）`)
+    }
+  }
+  return lines.join('\n')
+}
+
 /** Excel 按行组织的行节点（row 1 基，便于模型直接引用 A1 坐标） */
 export interface ExcelRowSpec {
   row: number

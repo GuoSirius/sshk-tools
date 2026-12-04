@@ -18,6 +18,7 @@ import type { FieldDef } from '@sshk/form-schema'
 import { dataUrlToFile } from '../../core/inline-images'
 import { brandSkeleton, fragmentFamilySkeleton, templateFamilySkeleton, type SkeletonSuggestion } from '../../core/import-skeleton'
 import { fillDeclaredFields } from '../../core/import-llm-spec'
+import { deriveCutTarget } from '../../core/import-cut'
 
 const w = useImportWizard()
 const toolId = useToolId()
@@ -46,26 +47,45 @@ const targetText = computed(() => {
  * 切图上传器（plans/15 §2.3）：本地绝对路径 → os.readDataUri → File → B 类统一 library.upload。
  * 上传目标来自 UploadTargetDialog 的 {source,target}；改名/判重/失败由 host-library 统一兜底。
  */
-const uploadCut: CutUploader = async (absPath, name) => {
+const uploadCut: CutUploader = async (absPath, name, subDir) => {
   const dataUrl = await host.os.readDataUri(absPath) as string
   if (!dataUrl) throw new Error('读取切图失败')
   const mime = dataUrl.slice(dataUrl.indexOf(':') + 1, dataUrl.indexOf(';')) || 'application/octet-stream'
   const file = dataUrlToFile(dataUrl, name, mime)
   const tgt = w.uploadTarget.value!
-  return targetLibrary.upload(file, tgt.source as never, tgt.target as never)
+  const source = tgt.source as { type?: 'local' | 'remote' | 'cloud' }
+  // 一级子目录内的切图 → 在选定目标下建同名子目录再上传；本级切图 → 目标根（2026-12-04 用户要求）
+  const derived = deriveCutTarget(tgt.target as never, subDir, source.type ?? 'cloud')
+  return targetLibrary.upload(file, source as never, derived as never)
 }
 
-async function doUploadCuts(): Promise<void> {
-  if (!w.uploadTarget.value) { ElMessage.warning('请先选择切图上传目标'); return }
-  if (!w.cutFiles.value.length) { ElMessage.warning('请先选择切图目录'); return }
+/**
+ * 当前扫描结果的指纹（目录 + 文件数 + 首末文件名）：用于判断「本次进下一步前是否已为当前扫描结果上传过」。
+ * 重新选目录/重新扫描后指纹变化 → 必须重新上传（防止旧上传结果被误用，导致切图清单缺图、AI 编造 URL）。
+ */
+const cutScanSignature = computed(() => {
+  const files = w.cutFiles.value
+  return `${w.cutDir.value}|${files.length}|${files[0] ?? ''}|${files[files.length - 1] ?? ''}`
+})
+/** 已完成上传对应的扫描指纹；空 = 尚未为当前扫描结果上传 */
+const cutUploadedSignature = ref('')
+
+/** 上传切图（手动按钮 / 进下一步自动触发共用）；返回是否真正执行了上传（异常返回 false 阻断跳步） */
+async function doUploadCuts(): Promise<boolean> {
+  if (w.uploadingCuts.value) return false // 防重入（上传中重复点击不重复上传）
+  if (!w.uploadTarget.value) { ElMessage.warning('请先选择切图上传目标'); return false }
+  if (!w.cutFiles.value.length) { ElMessage.warning('切图目录未扫描到图片，无需上传'); return false }
   try {
     const r = await w.uploadCuts(uploadCut)
+    cutUploadedSignature.value = cutScanSignature.value // 标记本次扫描结果已上传完成
     const parts = [`成功 ${r.ok} 张`]
     if (r.skipped) parts.push(`跳过重复 ${r.skipped} 张`)
     if (r.failed) parts.push(`失败 ${r.failed} 张（见日志）`)
     ElMessage.success(`切图上传完成：${parts.join('、')}`)
+    return true
   } catch (err) {
     ElMessage.error(`切图上传失败：${(err as Error).message}`)
+    return false
   }
 }
 
@@ -79,14 +99,36 @@ const canNext = computed(() => {
 onMounted(() => { void w.loadCatalog() })
 
 function onTargetConfirm(payload: { source: unknown; target: unknown }): void {
+  const prev = w.uploadTarget.value
   w.uploadTarget.value = payload
+  // 换了上传目标 → 强制重新上传（旧 URL 指向旧位置，不能沿用；清空指纹使进下一步必须先重传）
+  if (JSON.stringify(prev) !== JSON.stringify(payload)) cutUploadedSignature.value = ''
   targetOpen.value = false
 }
 
 async function nextStep(): Promise<void> {
-  if (!canNext.value || w.refining.value) return // 防误操作：AI 推导进行中禁跳步
-  // 进第二步：开始推导品牌/片段（不符合可点「重新推导」重试，2026-12-04 用户定版时机口径）
-  if (step.value === 1) void w.derive()
+  if (!canNext.value || w.refining.value || w.uploadingCuts.value) return // 防误操作：AI 推导/切图上传进行中禁跳步
+
+  // 第一步 → 第二步：切图上传门控（2026-12-04 用户定版）
+  // 选了切图目录且扫描到图片：必须先选定上传目标 + 上传完成（等待）才能进下一步；
+  // 扫描为空：跳过上传直接进；重新扫描/换目录后指纹变化，需重新上传。
+  if (step.value === 1) {
+    const hasCuts = w.cutFiles.value.length > 0
+    if (hasCuts) {
+      if (!w.uploadTarget.value) {
+        ElMessage.warning('已扫描到切图，请先选择切图上传目标并上传完成，再进入下一步')
+        return
+      }
+      if (cutUploadedSignature.value !== cutScanSignature.value) {
+        const uploaded = await doUploadCuts()
+        if (!uploaded) return // 上传未执行/异常 → 不放行
+      }
+    } else if (w.cutDir.value) {
+      ElMessage.info('切图目录未扫描到图片，已跳过上传')
+    }
+    // 推导品牌/片段（不符合可点「重新推导」重试，2026-12-04 用户定版时机口径）
+    void w.derive()
+  }
   // 进第三步：跳步即返回，数据解析/回填由「进入第三步」的 watch 触发（阶段归属正确：解析回填属于第三步，
   // 不理想时点第三步内「重新解析回填」重试，无需返回上级再进）
   step.value = Math.min(4, step.value + 1)
@@ -321,7 +363,7 @@ async function generate(): Promise<void> {
             />
           </el-form-item>
           <el-form-item>
-            <template #label>切图目录<LabelHint detail="仅扫描目录内图片（≤2000 张）；图片经下方目标上传后进邮件" /></template>
+            <template #label>切图目录<LabelHint detail="扫描本目录及第一级子目录内的图片（≤2000 张，更深层级不扫）；上传时一级子目录图片在目标下建同名子目录；有切图时进下一步前必须选定目标并上传完成" /></template>
             <PickField
               :model-value="w.cutDir.value"
               readonly
@@ -332,7 +374,7 @@ async function generate(): Promise<void> {
             />
           </el-form-item>
           <el-form-item>
-            <template #label>切图上传目标<LabelHint detail="重复文件跳过、失败提示，均不中断；本地源仅可预览，不能生成邮件" /></template>
+            <template #label>切图上传目标<LabelHint detail="有切图时进下一步前必选；重复文件跳过、失败提示均不中断；本地源仅可预览，不能生成邮件" /></template>
             <PickField
               :model-value="targetText"
               readonly
@@ -457,7 +499,7 @@ async function generate(): Promise<void> {
           <el-tab-pane label="数据与顺序" name="data">
             <el-alert
               type="info" show-icon :closable="false"
-              title="取值口径：效果图管结构对应（品牌/片段/字段映射），Excel 管文案内容（缺失才 OCR 补齐）；页头/页尾直接使用示例数据。点「片段数据」展开编辑，拖拽 ≡ 区块内排序。"
+              title="取值口径：Excel 为主（文案/链接/数值取原文），效果图 OCR 为辅（仅 Excel 缺失时补齐）；效果图同时用于结构对应，页头/页尾直接使用示例数据。点「片段数据」展开编辑，拖拽 ≡ 区块内排序。"
             />
             <div class="section-title">模板数据</div>
             <ImportGroupForm v-if="templateGroup" :group="templateGroup" />
@@ -506,7 +548,8 @@ async function generate(): Promise<void> {
     <div class="page-foot">
       <el-button v-if="step > 1" :disabled="generating || w.mappingLoading.value || w.refining.value" @click="step--">上一步</el-button>
       <!-- 等待表达由 step 区域遮罩承担；页脚在遮罩外，等待期间一律 disabled（loading 分场合规范） -->
-      <el-button v-if="step < 4" type="primary" :disabled="!canNext || w.mappingLoading.value || w.refining.value" @click="nextStep">下一步</el-button>
+      <el-button v-if="step < 4" type="primary" :loading="step === 1 && w.uploadingCuts.value"
+                 :disabled="!canNext || w.mappingLoading.value || w.refining.value || w.uploadingCuts.value" @click="nextStep">下一步</el-button>
       <el-button v-if="step === 4" type="success" :disabled="generating" @click="generate">生成邮件</el-button>
     </div>
   </div>

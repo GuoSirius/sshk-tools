@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FieldDef } from '@sshk/form-schema'
 import type { ExcelCell } from './import-excel.js'
-import { coerceFieldValueFor, fillDeclaredFields, fieldSkeletonText, fieldSpecOf, groupExcelRows, stripUnknownImageUrls } from './import-llm-spec.js'
+import { coerceFieldValueFor, fillDeclaredFields, fieldSkeletonText, fieldSpecOf, groupExcelRows, stripUnknownImageUrls, versionSkeletonText } from './import-llm-spec.js'
 
 describe('fieldSpecOf', () => {
   it('普通字段只带 key/label/type；容器字段展开 itemFields/columns 子结构', () => {
@@ -289,5 +289,54 @@ describe('stripUnknownImageUrls（切图 URL 硬校验，2026-12-04 编造地址
     const f: FieldDef = { key: 'url', label: '链接', type: 'url' }
     expect(stripUnknownImageUrls(f, 'https://anywhere.com/page', allowed))
       .toEqual({ value: 'https://anywhere.com/page', stripped: 0 })
+  })
+})
+
+describe('versionSkeletonText（同族多版本 + 同名字段不同结构，2026-12-04 用户补充）', () => {
+  it('单版本族一行骨架；空骨架族不输出', () => {
+    const text = versionSkeletonText([
+      { family: 'header', versions: [{ dir: 'default', skeleton: ['logo(image)', 'nav(repeater)[label,url]'] }] },
+      { family: 'empty', versions: [{ dir: 'v1', skeleton: [] }] },
+    ])
+    expect(text).toBe('族 header：字段骨架=[logo(image), nav(repeater)[label,url]]')
+    expect(text).not.toContain('empty')
+  })
+
+  it('多版本族逐版本列骨架，突出同名字段跨版本类型不同', () => {
+    const text = versionSkeletonText([
+      {
+        family: 'image-card',
+        versions: [
+          { dir: 'v1', skeleton: ['title(input)', 'description(input)', 'lists(repeater)[image,title]'] },
+          { dir: 'v2', skeleton: ['title(input)', 'description(repeater)[value]', 'lists(repeater)[image,title,description]'] },
+        ],
+      },
+    ])
+    expect(text).toContain('族 image-card 共 2 个版本')
+    expect(text).toContain('· 版本 v1：骨架=[')
+    expect(text).toContain('· 版本 v2：骨架=[')
+    expect(text).toContain('⚠️ 同名字段「description」跨版本结构不同')
+    expect(text).toContain('v1=input、v2=repeater')
+    expect(text).toContain('字符串/复合数组不可混用')
+    // title 两版本都是 input，不应报警
+    expect(text).not.toContain('同名字段「title」')
+  })
+
+  it('三版本同名字段结构各异全部列全', () => {
+    const text = versionSkeletonText([
+      {
+        family: 'mixed',
+        versions: [
+          { dir: 'a', skeleton: ['body(input)'] },
+          { dir: 'b', skeleton: ['body(repeater)[value]'] },
+          { dir: 'c', skeleton: ['body(table)[text]'] },
+        ],
+      },
+    ])
+    expect(text).toContain('a=input、b=repeater、c=table')
+  })
+
+  it('输入为空返回空串', () => {
+    expect(versionSkeletonText([])).toBe('')
   })
 })

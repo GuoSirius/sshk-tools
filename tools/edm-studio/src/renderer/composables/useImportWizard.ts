@@ -8,7 +8,8 @@ import { api, llmApi, type LlmProviderLite, type LlmContentPart } from '../tool-
 import { host } from '../host'
 import { applyDefaults, normalizeFields, validateModel, type FieldDef } from '@sshk/form-schema'
 import type { ExcelBook } from '../../core/import-excel'
-import { coerceFieldValueFor, fieldSkeletonText, fieldSpecOf, groupExcelRows, stripUnknownImageUrls } from '../../core/import-llm-spec'
+import { cutFirstSubDir } from '../../core/import-cut'
+import { coerceFieldValueFor, fieldSkeletonText, fieldSpecOf, groupExcelRows, stripUnknownImageUrls, versionSkeletonText } from '../../core/import-llm-spec'
 import { excelLabelRules, fieldSplitRules, fragmentSignatureText, prototypeSectionText } from '../../core/fragment-signatures'
 import { extraSplitRules, parseAiHint, resolveSignatures, type FragmentHintCandidate } from '../../core/ai-hint'
 import type { EdmCatalog, CatalogVersion, CatalogBrand, CatalogFamily } from '../../core/catalog-union'
@@ -47,8 +48,8 @@ export interface CutUploadSummary {
   items: { name: string; url: string }[]
 }
 
-/** 注入的上传函数：本地绝对路径 + 展示名 → 远端 URL（页面用 targetLibrary 适配） */
-export type CutUploader = (absPath: string, name: string) => Promise<string>
+/** 注入的上传函数：本地绝对路径 + 展示名 + 一级子目录名（空=本级）→ 远端 URL（页面用 targetLibrary 适配） */
+export type CutUploader = (absPath: string, name: string, subDir: string) => Promise<string>
 
 /**
  * 切图绝对路径拼接（平台中立）：cutDir 来自主进程 pickUpload 的本地路径（Windows 反斜杠 /
@@ -400,7 +401,7 @@ export function useImportWizard() {
    * true=按已选品牌/模板只推片段。只作用于「重新推导」按钮，首次进第二步固定全量 derive()。 */
   const rederiveFragmentsOnly = ref(false)
 
-  interface AiChoice { brand?: string; fragments?: string[]; missing?: string[] }
+  interface AiChoice { brand?: string; fragments?: string[]; missing?: string[]; brandMismatch?: string }
 
   /** 把 LLM 选择应用回向导（只接受 catalog 里真实存在的 id，防编造）；失败返回 false 保留本地结果。
    * v7 口径：AI 只出品牌 + 片段；模板保持当前选择（同品牌）或回落品牌内第一个模板。
@@ -453,6 +454,37 @@ export function useImportWizard() {
         skeleton,
         aiHint: parseAiHint(fam.meta['aiHint']),
       }
+    })
+  }
+
+  /**
+   * 同族多版本字段骨架差异（2026-12-04 用户补充：族/版本命名可能不规范，判据靠示例图 + 字段结构，
+   * 尤其注意「同族多版本」与「同名字段不同结构」）。collectHintCandidates 只看最新版本，选片时
+   * 候选却是族内全部版本——这里逐版本收集骨架，highlight 同名字跨版本类型变化，供 prompt 通用判据。
+   */
+  function collectVersionSkeletons(brand: CatalogBrand): string {
+    return versionSkeletonText(brand.fragments.map((fam) => ({
+      family: fam.code,
+      versions: fam.versions.map((v) => ({
+        dir: v.dir,
+        skeleton: fieldSkeletonText(normalizeFields(v.meta['fields'])),
+      })),
+    })))
+  }
+
+  /** Excel 结构分析（第二步辅助判据，2026-12-04 用户补充：可选 Excel 结构/截图辅助提升准确率）：
+   * 输出 sheet 名、规模、表头、样例行——结构证据（区块顺序/卡片数/列表结构）比零散文案更能佐证选片；
+   * 明确「辅助」，主判据始终效果图 + 示例图。纯本地已解析数据，不再读盘。 */
+  function excelStructureHint(): string {
+    const book = excelBook.value
+    if (!book) return '（未提供 Excel）'
+    const sheet = book.sheets.find((s) => s.name === activeSheet.value) ?? book.sheets[0]
+    if (!sheet) return '（Excel 无工作表）'
+    return JSON.stringify({
+      sheet: sheet.name,
+      range: sheet.ref || `${sheet.rows} 行 × ${sheet.cols} 列`,
+      headers: sheet.headers,
+      sampleRows: groupExcelRows(cells.value, 12).slice(0, 6),
     })
   }
 
@@ -510,23 +542,23 @@ export function useImportWizard() {
         `拼图序号与候选片段的对应关系：${JSON.stringify(sheetNo)}；候选的结构信息（slot=插槽归属，order=同插槽排序）：${JSON.stringify(candMeta)}`,
         opts.fixedBrand
           ? '任务：品牌与模板已由用户选定，不要改品牌；只从拼图中找出效果图里出现的每个区块对应的片段，按组装顺序（页头→正文→页尾）输出。'
-          : '任务：看效果图认出品牌（logo/文案），并从拼图中找出效果图里出现的每个区块对应的片段，按组装顺序（页头→正文→页尾）输出。',
-        '比对方法（必须逐个候选仔细核对细节，不要只看整体轮廓）：对每个候选片段，与效果图中的区块逐项核对——',
+          : `任务：看效果图认出品牌（logo/文案），并从拼图中找出效果图里出现的每个区块对应的片段，按组装顺序（页头→正文→页尾）输出。注意：拼图只来自候选品牌「${brand.name}」（code=${brand.code}）——若效果图上的 logo/品牌文案明显不是这个品牌，把观察到的品牌特征写进 brandMismatch 字段提醒人工换品牌；仍能认区块就照常输出 fragments。`,
+        '判据优先级（务必遵守）：① 首选效果图与候选示例图的视觉比对（谁长得像就选谁，这是唯一权威）；② 再看字段结构骨架是否吻合（区块内有哪些控件、几行几列、复合数组还是字符串）；③ Excel 只作辅助佐证（区块顺序/卡片数/列表结构/固定文案），不可仅凭 Excel 文案相似就选某个片段；④ 族名/版本名仅供参考——命名往往不规范，绝不可按名字望文生义，名字对不上但视觉与结构吻合照样选。',
+        '比对方法（逐个候选仔细核对，不要只看整体轮廓）：对每个候选片段，与效果图中的区块逐项核对——',
         '① 内部结构：标题/正文的层级与排版、卡片数量与排布方式（几列几行）、列表行结构、图文方位（左图右文/上图下文）；',
         '② 视觉特征：按钮形状与文案、标签/徽章、边框圆角、配色、分割线；',
         '③ 文字内容特征：区块内出现的具体词句（如栏目标题、按钮文字）是否与效果图一致；',
-        '④ 结构签名（最高优先级）：按下面「片段族结构签名」逐族核对效果图区块的字段骨架——有封面图+IF+DOI+产品列表= literature；导语+learn about 要点+单个 CTA= summary；多张并排图文卡= image-card；通栏大图（文案印在图上）= banner。字段骨架对不上就绝不选，哪怕文案主题相似。',
-        `片段族结构签名（内置基线 + 片段库自定义 aiHint + 真实字段骨架，硬判据）：\n${fragmentSignatureText(resolveSignatures(collectHintCandidates(brand)))}`,
-        '规范原型口径（CoDesign 6 类模板，辅助判断区块类型；候选库没有对应片段族时不要硬选）：Banner 的标题/有效期/CTA 都印在图上（banner 片段无文案字段）；图文卡=图+标题+描述+CTA 同属一张卡；文献=封面+IF/DOI+被引用产品表格。',
-        '判定标准：四项细节都吻合才算匹配；只有轮廓相似或文献/文案主题相近但结构签名对不上的，一律不选。',
+        '④ 字段结构：对照下方「同族多版本字段骨架」与「片段族结构签名」，核对区块的字段构成——尤其同族有多个版本时，以示例图对应版本的骨架为准；同名字段在不同版本可能是字符串或复合数组，选错版本会导致后续回填错位。',
+        `片段族结构签名（内置基线 + 片段库自定义 aiHint + 真实字段骨架，供参考的结构判据；族名不规范时以视觉与骨架为准）：\n${fragmentSignatureText(resolveSignatures(collectHintCandidates(brand)))}`,
+        `同族多版本字段骨架差异（选片要选到与示例图一致的具体版本，注意同名字段跨版本结构不同）：\n${collectVersionSkeletons(brand)}`,
+        '规范原型口径（CoDesign 6 类模板，仅作区块类型参考，候选库没有对应片段时不要硬选）：Banner 的标题/有效期/CTA 都印在图上；图文卡=图+标题+描述+CTA 同属一张卡；文献=封面+IF/DOI+被引用产品表格。命名或原型不完全一致时以示例图为准。',
+        '判定标准：视觉与字段结构综合吻合才算匹配；轮廓或文案主题相似但结构明显对不上的不选；某族 compare 时拿不准就对照该族 aiHint 的专属说明（若有）——aiHint 是片段作者给出的最贴合本库的判据，优先采纳。',
         '认不出的区块宁缺毋滥放进 missing（输出区块描述），绝不猜一个相近片段凑数；只能从候选 id 中选择，不得编造。',
-        `效果图文件名与 Excel 文案辅助线索：${JSON.stringify({
-          excel: [...(excelBook.value?.sheets.find((s) => s.name === activeSheet.value)?.headers ?? []), ...cells.value.slice(0, 20).map((c) => c.value)],
-          effectImageNames: effectImages.value.map((i) => i.name),
-        })}`,
+        `Excel 结构分析（辅助佐证，非主判据）：\n${excelStructureHint()}`,
+        `效果图文件名辅助线索：${JSON.stringify(effectImages.value.map((i) => i.name))}`,
         opts.fixedBrand
           ? '只输出 JSON：{"fragments":["片段id", ...按组装顺序],"missing":["..."]}；不要输出 brand 字段（品牌已固定）'
-          : '只输出 JSON：{"brand":"品牌code","fragments":["片段id", ...按组装顺序],"missing":["..."]}',
+          : '只输出 JSON：{"brand":"品牌code","fragments":["片段id", ...按组装顺序],"missing":["..."],"brandMismatch":"品牌不符时的观察，符合则空字符串"}',
       ].join('\n')
       const effect = effectImages.value.filter((i) => i.url).slice(0, 3)
       const userContent: string | LlmContentPart[] = effect.length
@@ -558,6 +590,10 @@ export function useImportWizard() {
         sortFragmentsBySlot()
         const missing = Array.isArray(choice.missing) ? choice.missing.filter(Boolean) : []
         if (missing.length) ElMessage.warning(`效果图中有 ${missing.length} 个区块未匹配到片段（宁缺毋滥未猜）：${missing.join('、')}；请手动勾选`)
+        // 品牌视觉核对（2026-12-04 用户补充：效果图优先，拼图只来自预选品牌——logo/文案明显不符时提醒人工换品牌）
+        if (choice.brandMismatch && typeof choice.brandMismatch === 'string' && choice.brandMismatch.trim()) {
+          ElMessage.warning(`效果图品牌特征与预选品牌「${brand.name}」不符（${choice.brandMismatch.trim()}）；请核对第二步品牌选择`)
+        }
       }
       return ok
     } catch (err) {
@@ -654,8 +690,10 @@ export function useImportWizard() {
       for (const rel of cutFiles.value) {
         const abs = joinCutPath(cutDir.value, rel)
         const name = rel.split(/[\\/]/).pop() ?? rel
+        // 一级子目录：子目录内的切图上传到「目标下同名子目录」，本级切图走目标根（2026-12-04 用户要求）
+        const subDir = cutFirstSubDir(rel)
         try {
-          const url = await uploader(abs, name)
+          const url = await uploader(abs, name, subDir)
           summary.urls.push(url)
           summary.items.push({ name, url })
           summary.ok++
@@ -790,11 +828,12 @@ export function useImportWizard() {
         '你是 EDM 邮件内容填充助手。附图是目标邮件的效果图（成品完整视觉稿），它已经把布局和每块内容展示得很清楚。',
         '任务：为「模板 + 每个正文片段」的表单字段填值。严格执行以下方法：',
         '① 对号入座：先在效果图里认出每个片段对应的区块，再判断区块内每个控件对应哪部分内容（标题/段落/列表项/图片/链接按钮）；拿不准就参考该片段的结构信息（字段 label/placeholder）。每个字段只填进 target 与它匹配的那一组；归属判断不清的字段一律留空字符串，宁缺毋滥，绝不把别区块的内容塞进来。',
-        '② 文案以 Excel 为准（效果图 OCR 不准，仅兜底）：Excel 单元格是原始素材，不是直接复制粘贴——必须按片段的表单结构和效果图，把文案整理、拆分后回填到对应控件。',
+        '② 取数优先级（2026-12-04 用户定版）：Excel 为主，效果图 OCR 为辅。文案、链接、数值一律优先取 Excel 单元格原文；只有 Excel 里确实没有、而效果图上清晰可读的内容，才用效果图 OCR 识别补齐。效果图仅作结构对应与缺漏兜底，不得用它覆盖 Excel 里已有的值。族名/版本名/字段名可能不规范，不要按名字猜结构，一律以本次「字段清单」的实际类型与层级为准。',
         `Excel 的真实形态（重要，务必按此理解）：${headers.length ? `首行是表头：${JSON.stringify(headers)}。` : '它没有表头，是一份「按效果图区块组织的制作素材清单」——每行是某个区块的素材说明：可能是图片描述、可能是文案、可能是链接说明；这类独立短语（如「EDM 头部」「EMD 尾部」「banner 图」等区块名/制作说明/格式标注）是给制作者看的边界标签和说明，不是邮件内容，绝不能填进任何字段。'}`,
         `62 期历史 EDM 实证的素材清单判读规则（必须遵守）：\n${excelLabelRules()}`,
-        `片段族结构签名（内置基线 + 片段库自定义 aiHint + 真实字段骨架，决定 summary/literature/image-card 的归属，字段骨架对不上不可混填）：\n${fragmentSignatureText(resolveSignatures(collectHintCandidates(tplBrand)))}`,
-        `字段骨架驱动的拆分细则（回填准确性硬约束，必须逐条照做）：\n${fieldSplitRules(extraSplitRules(collectHintCandidates(tplBrand)))}`,
+        `片段族结构签名（内置基线 + 片段库自定义 aiHint + 真实字段骨架，供识别区块归属参考；族名不规范时以字段结构与示例图为准，不按名字硬套）：\n${fragmentSignatureText(resolveSignatures(collectHintCandidates(tplBrand)))}`,
+        `同族多版本字段骨架差异（同名字段在不同版本可能是字符串或复合数组，务必按本次 target 字段清单的实际结构回填，不可混用）：\n${collectVersionSkeletons(tplBrand)}`,
+        `字段骨架驱动的拆分细则（回填准确性约束；字段命名不规范时以本次字段清单实际类型为准，拿不准参考该族 aiHint 补充说明）：\n${fieldSplitRules(extraSplitRules(collectHintCandidates(tplBrand)))}`,
         `CoDesign 规范原型的区块结构（识别每块内容属于哪个片段/哪些字段属于同一张卡）：\n${prototypeSectionText()}`,
         '③ 列表类字段（type=repeater/table）必须逐项拆分新增：效果图里有几条记录（几篇文章/几个产品/几行数据），value 就输出几行对象；每行必须是对象且严格按 itemFields/columns 的 key 组键（缺的子键给空字符串），绝不能把整段文本、单个单元格或裸 URL 当作一行。',
         '⚠️ 行对象的键必须是字段清单里列出的 key（通常是英文，如 image/title/description/link/buttonText），绝对不能用中文 label（图片/标题/描述/链接）当键——用了中文键的值全部不会被表单识别，列表会显示为空行。例：itemFields 的 key 为 [image,title,description,link,buttonText] 时，一行 = {"image":"","title":"Free Energy Metabolism Guide","description":"Complete workflows…","link":"https://…","buttonText":"Download"}。若字段清单里某子键标注了 (repeater)（如 description(repeater)[value]），该子键的值是对象数组 [{"value":"段落"}] 而不是字符串；行内子键是否还有更深层结构，一律以字段清单的嵌套标注为准。',
