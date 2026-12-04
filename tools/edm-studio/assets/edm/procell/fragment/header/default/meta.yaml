@@ -5,19 +5,16 @@ fields:
   - type: image
     key: logoImage
     label: 品牌 Logo
-    group: logo
     required: true
     default: https://pri-cella.oss-ap-southeast-1.aliyuncs.com/edm/header.webp
   - type: input
     key: logoAlt
     label: Logo 替代文字
-    group: logo
     required: false
     default: Procell
   - type: url
     key: logoLink
     label: Logo 链接
-    group: logo
     required: false
     default: https://www.procellsystem.com/
   - type: repeater
@@ -40,3 +37,4 @@ policy:
   whitelist: []
 slot: header
 order: 0
+

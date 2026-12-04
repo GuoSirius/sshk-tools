@@ -5,19 +5,16 @@ fields:
   - type: image
     key: logoImage
     label: 品牌 Logo
-    group: logo
     required: true
     default: https://elabcomfile.oss-us-west-1.aliyuncs.com/edm/header.webp
   - type: input
     key: logoAlt
     label: Logo 替代文字
-    group: logo
     required: false
     default: Elabscience
   - type: url
     key: logoLink
     label: Logo 链接
-    group: logo
     required: false
     default: https://www.elabscience.com/
   - type: repeater
@@ -41,3 +38,4 @@ policy:
 description: 页头：品牌 logo + 三栏导航
 slot: header
 order: 0
+
