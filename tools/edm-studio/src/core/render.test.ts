@@ -42,6 +42,25 @@ describe('三阶段渲染管线（数据契约 §7）', () => {
     ).rejects.toThrow()
   })
 
+  it('strict 错误带模板名/行号/字段名（2026-12-04 用户：所有渲染点可定位）', async () => {
+    const tpl = Array.from({ length: 21 }, (_, i) => (i === 20 ? '<title>{{ subject }}</title>' : `line${i + 1}`)).join('\n')
+    await expect(
+      renderMail({
+        templateHtml: tpl, bindings: {}, data: {},
+        render: { strict: true, autoEscape: true },
+        label: '标准默认骨架', fields: [{ key: 'subject', label: '邮件主题' }],
+      }),
+    ).rejects.toThrow('模板「标准默认骨架」第 21 行字段「subject / 邮件主题」未填或缺失声明')
+  })
+
+  it('片段 strict 错误带片段名/字段名', async () => {
+    expect(() => renderFragmentHtml({
+      html: '<p>{{ title }}</p>', data: {},
+      render: { strict: true, autoEscape: true },
+      label: 'image-card（body）', fields: [{ key: 'title', label: '标题' }],
+    })).toThrow('片段「image-card（body）」第 1 行字段「title / 标题」未填或缺失声明')
+  })
+
   it('补齐字段声明后 strict 渲染通过（2026-12-04 导入向导生成失败回归）', async () => {
     const fields = [{ key: 'subject', type: 'input' }, { key: 'lists', type: 'repeater' }]
     const data = fillDeclaredFields(fields, {})

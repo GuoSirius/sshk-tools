@@ -9,6 +9,7 @@ import { host } from '../host'
 import { applyDefaults, normalizeFields, validateModel, type FieldDef } from '@sshk/form-schema'
 import type { ExcelBook } from '../../core/import-excel'
 import { coerceFieldValueFor, fieldSpecOf, groupExcelRows } from '../../core/import-llm-spec'
+import { excelLabelRules, fragmentSignatureText } from '../../core/fragment-signatures'
 import type { EdmCatalog, CatalogVersion, CatalogBrand, CatalogFamily } from '../../core/catalog-union'
 import { recommendFromCatalog, type RecommendResult } from '../../core/import-recommend'
 import { buildContactSheet } from './sample-sheet'
@@ -446,8 +447,10 @@ export function useImportWizard() {
         '比对方法（必须逐个候选仔细核对细节，不要只看整体轮廓）：对每个候选片段，与效果图中的区块逐项核对——',
         '① 内部结构：标题/正文的层级与排版、卡片数量与排布方式（几列几行）、列表行结构、图文方位（左图右文/上图下文）；',
         '② 视觉特征：按钮形状与文案、标签/徽章、边框圆角、配色、分割线；',
-        '③ 文字内容特征：区块内出现的具体词句（如栏目标题、按钮文字）是否与效果图一致。',
-        '判定标准：三项细节都吻合才算匹配；只有轮廓相似但结构/文案对不上的，一律不选。',
+        '③ 文字内容特征：区块内出现的具体词句（如栏目标题、按钮文字）是否与效果图一致；',
+        '④ 结构签名（最高优先级）：按下面「片段族结构签名」逐族核对效果图区块的字段骨架——有封面图+IF+DOI+产品列表= literature；导语+learn about 要点+单个 CTA= summary；多张并排图文卡= image-card；通栏大图（文案印在图上）= banner。字段骨架对不上就绝不选，哪怕文案主题相似。',
+        `片段族结构签名（62 期历史 EDM 实证，硬判据）：\n${fragmentSignatureText()}`,
+        '判定标准：四项细节都吻合才算匹配；只有轮廓相似或文献/文案主题相近但结构签名对不上的，一律不选。',
         '认不出的区块宁缺毋滥放进 missing（输出区块描述），绝不猜一个相近片段凑数；只能从候选 id 中选择，不得编造。',
         `效果图文件名与 Excel 文案辅助线索：${JSON.stringify({
           excel: [...(excelBook.value?.sheets.find((s) => s.name === activeSheet.value)?.headers ?? []), ...cells.value.slice(0, 20).map((c) => c.value)],
@@ -649,6 +652,8 @@ export function useImportWizard() {
         '① 对号入座：先在效果图里认出每个片段对应的区块，再判断区块内每个控件对应哪部分内容（标题/段落/列表项/图片/链接按钮）；拿不准就参考该片段的结构信息（字段 label/placeholder）。每个字段只填进 target 与它匹配的那一组；归属判断不清的字段一律留空字符串，宁缺毋滥，绝不把别区块的内容塞进来。',
         '② 文案以 Excel 为准（效果图 OCR 不准，仅兜底）：Excel 单元格是原始素材，不是直接复制粘贴——必须按片段的表单结构和效果图，把文案整理、拆分后回填到对应控件。',
         `Excel 的真实形态（重要，务必按此理解）：${headers.length ? `首行是表头：${JSON.stringify(headers)}。` : '它没有表头，是一份「按效果图区块组织的制作素材清单」——每行是某个区块的素材说明：可能是图片描述、可能是文案、可能是链接说明；这类独立短语（如「EDM 头部」「EMD 尾部」「banner 图」等区块名/制作说明/格式标注）是给制作者看的边界标签和说明，不是邮件内容，绝不能填进任何字段。'}`,
+        `62 期历史 EDM 实证的素材清单判读规则（必须遵守）：\n${excelLabelRules()}`,
+        `片段族结构签名（决定 summary/literature/image-card 的归属，字段骨架对不上不可混填）：\n${fragmentSignatureText()}`,
         '③ 列表类字段（type=repeater/table）必须逐项拆分新增：效果图里有几条记录（几篇文章/几个产品/几行数据），value 就输出几行对象；每行必须是对象且严格按 itemFields/columns 的 key 组键（缺的子键给空字符串），绝不能把整段文本、单个单元格或裸 URL 当作一行。例：itemFields=[图片,标题,描述,链接,按钮文本] 时，一行 = {"图片":"","标题":"Free Energy Metabolism Guide","描述":"Complete workflows…","链接":"https://…","按钮文本":"Download"}。',
         '④ 链接对号入座（三种形态都要识别）：单元格 link=该格超链接地址；value 里 http(s) 开头的纯 URL 文本；以及「说明文字+URL」混合格（如 "banner 加链接：https://…"、"左侧图片和 Download 按钮加链接：https://…"）——说明文字指明了链接的归属（哪个片段的哪个控件/按钮），要填的值只是其中的 URL，说明文字本身不要填进任何控件。把拆出的 URL 对应到 url 类字段或 repeater 行内的链接子字段（如「查看原文/报名/Download/Learn More」按钮的跳转地址）；同一 URL 被多个控件共用（如"左侧图片和 Download 按钮加链接"）时逐个字段都填上；不要把链接当普通文案填，也不要张冠李戴到别的行。',
         '⑤ 切图对号入座：切图清单（name=切图文件名，url=上传后地址）来自效果图切分。把每张切图与效果图对比，填到对应片段的 image/image-list 字段或 repeater 行内图片子字段，值必须用清单里的 url 原文；image-list 按效果图顺序组数组。',
