@@ -328,7 +328,7 @@ export function useImportWizard() {
     mappingGroups.value = targets.map((t) => {
       const exist = mappingGroups.value.find((g) => g.key === t.key)
       if (exist) return exist
-      return { key: t.key, label: t.label, fields: localMatch(t.fields, cells.value) }
+      return { key: t.key, label: t.label, fields: groupFieldsFor(t) }
     })
   }
 
@@ -619,9 +619,50 @@ export function useImportWizard() {
   }
 
   /**
-   * 生成字段映射（2026-12-03 用户拍板口径）：
-   * 数据推导/填写以 Excel 为主；Excel 缺失的字段用效果图 OCR 文字补齐（多模态）；
-   * 覆盖模板 + 每个选中片段的所有声明字段，第三步逐组人工确认。
+   * 页头/页尾字段直填（plans/15 v7 §9.6 回填口径定稿）：
+   * 固定内容几乎不变，直接带版本 sample.yaml（CatalogVersion.sample）→ 字段默认值 → 空；
+   * 不走 Excel 匹配、不被 AI 覆盖。复合类型（repeater/image-list）样例值存 JSON 数组。
+   */
+  function fillFromSample(fields: RawField[], sample: Record<string, unknown>): MappingField[] {
+    return fields.filter((f) => f.key).map((f) => {
+      const v = sample[f.key!]
+      const filled = v != null && v !== '' && !(Array.isArray(v) && v.length === 0)
+      const hasDefault = f.default != null && String(f.default) !== ''
+      return {
+        key: f.key!, label: f.label ?? f.key!, type: f.type ?? 'input',
+        value: filled ? (Array.isArray(v) ? JSON.stringify(v) : String(v)) : (hasDefault ? String(f.default) : ''),
+        source: filled ? '示例数据' : hasDefault ? '字段默认值' : '待填',
+        required: Boolean(f.required),
+        placeholder: typeof f.placeholder === 'string' ? f.placeholder : undefined,
+        options: Array.isArray(f.options)
+          ? (f.options as { label?: unknown; value?: unknown }[]).map((o) => ({
+              label: String(o.label ?? o.value ?? ''), value: String(o.value ?? o.label ?? ''),
+            }))
+          : undefined,
+        itemFields: Array.isArray(f.itemFields)
+          ? (f.itemFields as RawField[]).filter((s) => s.key).map((s) => ({ key: s.key!, label: s.label ?? s.key!, type: s.type ?? 'input' }))
+          : undefined,
+        minRows: typeof f.minRows === 'number' ? f.minRows : undefined,
+        maxRows: typeof f.maxRows === 'number' ? f.maxRows : undefined,
+      }
+    })
+  }
+
+  /** 分组建字段初值（统一口径）：模板/正文片段走 Excel 同名匹配；页头/页尾片段 sample.yaml 直填 */
+  function groupFieldsFor(t: { key: string; label: string; fields: RawField[] }): MappingField[] {
+    if (t.key !== 'template') {
+      const frag = selectedFragments.value.find((f) => f.version.path === t.key)
+      if (frag && slotOf(frag.version) !== 'body') {
+        return fillFromSample(t.fields, (frag.version.sample ?? {}) as Record<string, unknown>)
+      }
+    }
+    return localMatch(t.fields, cells.value)
+  }
+
+  /**
+   * 生成字段映射（plans/15 v7 §9.6 权威口径）：
+   * 效果图管结构对应（LLM 决定字段与数据的对应关系）；Excel 管文案内容（值取 Excel 原文）；
+   * 页头/页尾片段 sample.yaml 直填（固定内容，不走 Excel、不被 AI 覆盖）；Excel 缺失才 OCR 效果图补齐。
    */
   async function buildMapping(): Promise<void> {
     const targets = collectTargets()
@@ -631,26 +672,32 @@ export function useImportWizard() {
     const headers = excelBook.value?.sheets.find((s) => s.name === activeSheet.value)?.headers ?? []
     const cellList = cells.value
 
-    // 第一层（即时）：Excel 表头同名兜底，逐组建组
+    // 第一层（即时）：按组建初值（页头/页尾 sample 直填，其余 Excel 同名兜底）
     const groups: MappingGroup[] = targets.map((t) => ({
       key: t.key, label: t.label,
-      fields: localMatch(t.fields, cellList),
+      fields: groupFieldsFor(t),
     }))
     mappingGroups.value = groups
 
+    // 第二层 LLM 只覆盖「模板 + body 片段」：页头/页尾固定文案不让 AI 碰（防乱改 + 省 token）
+    const llmGroups = groups.filter((g) => {
+      if (g.key === 'template') return true
+      const frag = selectedFragments.value.find((f) => f.version.path === g.key)
+      return !frag || slotOf(frag.version) === 'body'
+    })
     if (!providerId.value || !model.value) return
-    // 第二层：LLM（多模态）——Excel 为主、效果图 OCR 为辅，覆盖全部 target×字段
+    // 第二层：LLM（多模态）——Excel 为主、效果图 OCR 为辅，覆盖 llmGroups 全部 target×字段
     try {
       const fieldSpec = JSON.stringify(
-        targets.map((t) => ({
-          target: t.key,
-          label: t.label,
-          fields: t.fields.map((f) => ({ key: f.key, label: f.label, type: f.type })),
+        llmGroups.map((g) => ({
+          target: g.key,
+          label: g.label,
+          fields: g.fields.map((f) => ({ key: f.key, label: f.label, type: f.type })),
         })),
       )
       const prompt = [
-        '你是 EDM 邮件内容填充助手。附图是目标邮件的效果图。任务：为「模板 + 每个片段」的全部字段填值。',
-        '取值口径：数据与文案尽量以 Excel 内容为准（含坐标）；Excel 缺失的字段，从效果图中识别对应文字/图片说明填充；两者都没有则留空字符串。',
+        '你是 EDM 邮件内容填充助手。附图是目标邮件的效果图。任务：为「模板 + 每个正文片段」的全部字段填值。',
+        '对应关系以效果图为准：看效果图判断每个字段应取哪条 Excel 文案（对号入座）；值本身取 Excel 原文（含坐标），Excel 缺失的字段才从效果图中识别对应文字/图片说明填充；两者都没有则留空字符串。',
         '每个字段的 source 标注来源：Excel 坐标（如 "Excel B3"）/「效果图识别」/空。',
         `字段清单（target=template 是模板字段，其余为对应片段的字段）：${fieldSpec}`,
         `Excel 首行表头：${JSON.stringify(headers)}`,
