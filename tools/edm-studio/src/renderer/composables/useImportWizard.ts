@@ -396,15 +396,21 @@ export function useImportWizard() {
 
   // ── AI 推导（2026-12-03 用户拍板：模板/片段选择以效果图为主、Excel 为辅；尽量用模型）──
   const refining = ref(false)
+  /** 重新推导范围（2026-12-04 用户定版）：false=全量（品牌/模板/片段，同首次进第二步）；
+   * true=按已选品牌/模板只推片段。只作用于「重新推导」按钮，首次进第二步固定全量 derive()。 */
+  const rederiveFragmentsOnly = ref(false)
 
   interface AiChoice { brand?: string; fragments?: string[]; missing?: string[] }
 
   /** 把 LLM 选择应用回向导（只接受 catalog 里真实存在的 id，防编造）；失败返回 false 保留本地结果。
-   * v7 口径：AI 只出品牌 + 片段；模板保持当前选择（同品牌）或回落品牌内第一个模板。 */
-  function applyAiChoice(choice: AiChoice): boolean {
+   * v7 口径：AI 只出品牌 + 片段；模板保持当前选择（同品牌）或回落品牌内第一个模板。
+   * keepBrandTemplate=true（局部推导）：品牌/模板由用户选定，AI 只落地片段，不碰品牌/模板。 */
+  function applyAiChoice(choice: AiChoice, keepBrandTemplate = false): boolean {
     const cat = catalog.value
     if (!cat) return false
-    const brand = cat.brands.find((b) => b.code === choice.brand)
+    const brand = keepBrandTemplate
+      ? (selectedTemplate.value?.brand ?? cat.brands.find((b) => b.code === selectedBrand.value))
+      : cat.brands.find((b) => b.code === choice.brand)
     if (!brand) return false
     const find = (kind: 'templates' | 'fragments', id: string) => {
       const [fc, vd] = id.split('/')
@@ -412,14 +418,19 @@ export function useImportWizard() {
       const ver = fam?.versions.find((v) => v.dir === vd)
       return fam && ver ? { brand, family: fam, version: ver } : null
     }
-    brandTouched.value = true // AI 选定的品牌不随后续推导漂移（等同手动选择）
-    selectedBrand.value = brand.code
-    recommend.value = runRecommend(brand.code) // 卡片列表与 AI 品牌对齐（不走 autoSelect，防覆盖 AI 片段选择）
+    if (!keepBrandTemplate) {
+      brandTouched.value = true // AI 选定的品牌不随后续推导漂移（等同手动选择）
+      selectedBrand.value = brand.code
+    }
+    recommend.value = runRecommend(brand.code) // 卡片列表与品牌对齐（不走 autoSelect，防覆盖 AI 片段选择）
     // 模板：AI 不参与选择（空壳无参考意义）——同品牌保持现状，跨品牌回落品牌内第一个模板
-    const tpl = selectedTemplate.value?.brand === brand
-      ? selectedTemplate.value
-      : brand.templates.flatMap((f) => f.versions.map((v) => ({ brand, family: f, version: v })))[0]
-    if (tpl) setTemplateSilent(tpl)
+    // 局部推导模式下品牌/模板均已由用户选定，原样保留
+    if (!keepBrandTemplate) {
+      const tpl = selectedTemplate.value?.brand === brand
+        ? selectedTemplate.value
+        : brand.templates.flatMap((f) => f.versions.map((v) => ({ brand, family: f, version: v })))[0]
+      if (tpl) setTemplateSilent(tpl)
+    }
     selectedFragments.value = (choice.fragments ?? [])
       .map((id) => find('fragments', id))
       .filter((x): x is NonNullable<typeof x> => Boolean(x))
@@ -449,14 +460,17 @@ export function useImportWizard() {
    * ① 拉所选品牌全部片段版本的 sample.webp（content:sampleShots 双查，无图版本剔除——宁缺毋滥不猜）；
    * ② canvas 拼成带红字序号的 contact sheet（拍板 D3）；
    * ③ 一次 LLM 调用：效果图（多张）+ 拼图 → 品牌 + 按组装顺序的片段序号；
-   * ④ applyAiChoice 落地（只接受候选内 id，防编造）；失败静默保留本地结果。 */
-  async function aiRefine(): Promise<boolean> {
+   * ④ applyAiChoice 落地（只接受候选内 id，防编造）；失败静默保留本地结果。
+   * fixedBrand（2026-12-04 局部推导）：品牌由用户选定并锁定，模型只出片段、不输出/不应用品牌。 */
+  async function aiRefine(opts: { fixedBrand?: string } = {}): Promise<boolean> {
     refineFailReason.value = ''
     if (!providerId.value || !model.value || !catalog.value) return false
     refining.value = true
     try {
-      // 候选只给「当前品牌」（候选面越小识别越准）
-      const brand = selectedTemplate.value?.brand ?? catalog.value.brands.find((b) => b.code === selectedBrand.value)
+      // 候选只给「当前品牌」（候选面越小识别越准）；局部推导锁用户已选品牌
+      const brand = opts.fixedBrand
+        ? catalog.value.brands.find((b) => b.code === opts.fixedBrand)
+        : (selectedTemplate.value?.brand ?? catalog.value.brands.find((b) => b.code === selectedBrand.value))
       if (!brand) return false
       const fragItems = brand.fragments.flatMap((fam) =>
         fam.versions.map((v) => ({
@@ -494,7 +508,9 @@ export function useImportWizard() {
       const text = [
         '你是 EDM 邮件组装助手。前 1~N 张附图是目标邮件的效果图（成品完整视觉稿），最后一张附图是「候选片段示例拼图」（每格左上角红字为序号）。',
         `拼图序号与候选片段的对应关系：${JSON.stringify(sheetNo)}；候选的结构信息（slot=插槽归属，order=同插槽排序）：${JSON.stringify(candMeta)}`,
-        '任务：看效果图认出品牌（logo/文案），并从拼图中找出效果图里出现的每个区块对应的片段，按组装顺序（页头→正文→页尾）输出。',
+        opts.fixedBrand
+          ? '任务：品牌与模板已由用户选定，不要改品牌；只从拼图中找出效果图里出现的每个区块对应的片段，按组装顺序（页头→正文→页尾）输出。'
+          : '任务：看效果图认出品牌（logo/文案），并从拼图中找出效果图里出现的每个区块对应的片段，按组装顺序（页头→正文→页尾）输出。',
         '比对方法（必须逐个候选仔细核对细节，不要只看整体轮廓）：对每个候选片段，与效果图中的区块逐项核对——',
         '① 内部结构：标题/正文的层级与排版、卡片数量与排布方式（几列几行）、列表行结构、图文方位（左图右文/上图下文）；',
         '② 视觉特征：按钮形状与文案、标签/徽章、边框圆角、配色、分割线；',
@@ -508,7 +524,9 @@ export function useImportWizard() {
           excel: [...(excelBook.value?.sheets.find((s) => s.name === activeSheet.value)?.headers ?? []), ...cells.value.slice(0, 20).map((c) => c.value)],
           effectImageNames: effectImages.value.map((i) => i.name),
         })}`,
-        '只输出 JSON：{"brand":"品牌code","fragments":["片段id", ...按组装顺序],"missing":["..."]}',
+        opts.fixedBrand
+          ? '只输出 JSON：{"fragments":["片段id", ...按组装顺序],"missing":["..."]}；不要输出 brand 字段（品牌已固定）'
+          : '只输出 JSON：{"brand":"品牌code","fragments":["片段id", ...按组装顺序],"missing":["..."]}',
       ].join('\n')
       const effect = effectImages.value.filter((i) => i.url).slice(0, 3)
       const userContent: string | LlmContentPart[] = effect.length
@@ -533,7 +551,7 @@ export function useImportWizard() {
         refineFailReason.value = 'parse'
         return false
       }
-      const ok = applyAiChoice(choice)
+      const ok = applyAiChoice(choice, Boolean(opts.fixedBrand))
       if (ok) {
         // AI 漏选头尾时本地按顶层 slot 兜底补齐（结构事实补齐，非语义猜测）
         ensureHeaderFooter()
@@ -566,7 +584,26 @@ export function useImportWizard() {
     }
   }
 
-  /** 推导总入口（进第二步 / 「重新推导」按钮）：本地只带出模板；已配模型时 AI 看效果图推导品牌与片段 */
+  /** 推导结果统一提示（全量/局部只差文案范围，错误原因分类口径不变） */
+  function reportRefineResult(ok: boolean, partial: boolean): void {
+    const reason = refineFailReason.value
+    const scope = partial ? '片段（品牌/模板保持不变）' : '品牌与片段'
+    const keep = partial ? '已保留当前品牌/模板' : '已带出模板'
+    if (ok) {
+      ElMessage.success(`AI 已按效果图推导${scope}（认不出的块留空待人工勾选），请在下方核对与修正`)
+    } else if (reason === 'warned') {
+      /* 分支内已 warning（无片段/无示例截图），不重复弹 */
+    } else if (reason.startsWith('llm|')) {
+      // 上游错误透出：额度用完/欠费/网络/密钥等一看便知，不是模板/片段/提示词的问题
+      ElMessage.error(`AI 模型调用失败：${reason.slice(4)}；${keep}，片段请在卡片或「全部片段」中手动勾选`)
+    } else if (reason === 'parse') {
+      ElMessage.error(`AI 返回内容无法解析为 JSON（模型输出异常，原始响应已落控制台）；${keep}，片段请手动勾选`)
+    } else {
+      ElMessage.info(`${keep}；片段请在卡片或「全部片段」中手动勾选`)
+    }
+  }
+
+  /** 推导总入口（首次进第二步）：本地只带出模板；已配模型时 AI 看效果图推导品牌与片段 */
   async function derive(): Promise<void> {
     rederiveLocal()
     if (!catalog.value) return
@@ -575,19 +612,32 @@ export function useImportWizard() {
       return
     }
     const ok = await aiRefine()
-    const reason = refineFailReason.value
-    if (ok) {
-      ElMessage.success('AI 已按效果图推导品牌与片段（认不出的块留空待人工勾选），请在下方核对与修正')
-    } else if (reason === 'warned') {
-      /* 分支内已 warning（无片段/无示例截图），不重复弹 */
-    } else if (reason.startsWith('llm|')) {
-      // 上游错误透出：额度用完/欠费/网络/密钥等一看便知，不是模板/片段/提示词的问题
-      ElMessage.error(`AI 模型调用失败：${reason.slice(4)}；已带出模板，片段请在卡片或「全部片段」中手动勾选`)
-    } else if (reason === 'parse') {
-      ElMessage.error('AI 返回内容无法解析为 JSON（模型输出异常，原始响应已落控制台）；已带出模板，片段请手动勾选')
-    } else {
-      ElMessage.info('AI 推导不可用，已带出模板；片段请在卡片或「全部片段」中手动勾选')
+    reportRefineResult(ok, false)
+  }
+
+  /** 局部推导（2026-12-04 用户定版）：按用户已选品牌/模板只重推片段——品牌/模板不动，
+   * AI 候选面锁在该品牌、prompt 明确「只输出片段」。与全量 derive() 分开，
+   * 避免 AI 反复误判品牌/模板时无法继续（用户手选后局部重试即可）。 */
+  async function deriveFragments(): Promise<void> {
+    if (refining.value) return
+    if (!(providerId.value && model.value)) {
+      ElMessage.info('未选择模型厂商/模型，无法推导片段；请在第一步先选模型')
+      return
     }
+    const brandCode = selectedBrand.value
+    const tpl = selectedTemplate.value
+    if (!brandCode || !tpl || tpl.brand.code !== brandCode) {
+      ElMessage.warning('请先手动选择品牌和模板，再按已选品牌/模板推导片段')
+      return
+    }
+    const ok = await aiRefine({ fixedBrand: brandCode })
+    reportRefineResult(ok, true)
+  }
+
+  /** 「重新推导」按钮分派：复选框未勾=全量（同首次）；勾选=按已选品牌/模板只推片段 */
+  function rederive(): void {
+    if (rederiveFragmentsOnly.value) void deriveFragments()
+    else void derive()
   }
 
   /**
@@ -846,8 +896,8 @@ export function useImportWizard() {
     slotDefs, placements, onPlacementsChange, fragmentBoardOptions,
     // 切图上传
     cutUpload, uploadingCuts, uploadCuts,
-    // 推导（含 AI 升级）
-    refining, derive,
+    // 推导（含重新推导局部模式）
+    refining, derive, rederive, deriveFragments, rederiveFragmentsOnly,
     // 动作
     loadProviders, loadModelsFor, pickExcel, pickEffects, pickCutDir, loadCatalog, refreshRecommend, buildMapping, validateGroups,
     // 异步耗时 loading（2026-12-04 用户要求：所有耗时操作可见、防误操作重复点击）

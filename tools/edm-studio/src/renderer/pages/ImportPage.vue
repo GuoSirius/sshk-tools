@@ -396,7 +396,9 @@ async function generate(): Promise<void> {
                   :value="b.code"
                 />
               </el-select>
-              <el-button plain type="primary" @click="w.derive()">重新推导</el-button>
+              <el-button plain type="primary" @click="w.rederive()">重新推导</el-button>
+              <el-checkbox v-model="w.rederiveFragmentsOnly.value">仅重推片段</el-checkbox>
+              <LabelHint detail="勾选：保持当前品牌/模板，只用效果图重新推导片段；不勾选：品牌/模板/片段全部重新推导（首次进入第二步固定全量）" />
             </div>
             <div v-if="brandReason" class="muted brand-reason">{{ brandReason }}</div>
           </el-form-item>
@@ -526,6 +528,7 @@ async function generate(): Promise<void> {
 .brand-row { display: flex; align-items: center; gap: 8px; width: 100%; }
 .brand-row .el-select { flex: 1; min-width: 0; }
 .brand-row .el-button { flex: none; }
+.brand-row .el-checkbox { flex: none; white-space: nowrap; }
 .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sshk-gap-md); }
 .pick-card { cursor: pointer; position: relative; }
 .pick-card.picked { border-color: var(--el-color-primary); }
