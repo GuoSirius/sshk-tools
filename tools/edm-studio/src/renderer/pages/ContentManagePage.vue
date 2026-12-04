@@ -126,7 +126,7 @@ const ctxDomain = useContextMenu({
 /* ── 模板绑定解构 ── */
 const { canEditSystem, canEdit, loading, selected, defaultExpandedKeys, treeReady, stats, allCssDirs, setTreeRef, load, codeNameState, confirmCodeName, cancelCodeName } = treeDomain
 const treeData = treeDomain.tree
-const { metaMode, metaText, sourceText, sampleText, styleText, previewHtml, previewing, sampleMode, sampleSchema, sampleObj, form, showForm, faviconHint, aiHintScope, aiHintError, switchSampleMode, switchMetaMode, saveMeta, formatSource, saveSource, formatStyle, saveStyle, saveSample, saveFields } = detail
+const { metaMode, metaText, sourceText, sampleText, styleText, previewHtml, previewing, sampleMode, sampleSchema, sampleObj, form, showForm, faviconHint, aiHintError, switchSampleMode, switchMetaMode, saveMeta, formatSource, saveSource, formatStyle, saveStyle, saveSample, saveFields } = detail
 const { composeTemplate, composePlacements, composeOpen, composeHostLabel, hostTemplateOptions, composeFragmentOptions, composeSlotDefs, onHostTemplateChange, renderComposePreview, closeComposeDialog, placementData, openPlacementData, savePlacementData } = compose
 const { cssTabs, activeCss, openCssTab, onCssEdit, formatCssTab, saveCss, saveAllCss, closeCssTab } = cssTabsDomain
 const { menu, menuItems, onContextMenu, onDocMouseDown, onMenu } = ctxDomain
@@ -487,10 +487,9 @@ onUnmounted(() => {
                   <span class="ai-hint-tip">贴给 AI + 效果图/字段清单/Excel → 把返回的 YAML 粘到下方；留空则沿用内置判据</span>
                 </div>
                 <el-input v-model="form.aiHintText" type="textarea" :rows="9" :disabled="!canEdit"
-                  placeholder="name: 一句话说清这个片段&#10;anchors:&#10;  - 效果图上能逐字核对的锚点&#10;excelLabel: '制作标签正则|另一个'&#10;avoid: 什么情况不要选本族&#10;splitRules:&#10;  - 复合字段怎么拆&#10;styleRules:&#10;  - 颜色/局部加粗上标怎么还原" />
+                  placeholder="name: 一句话说清这个片段&#10;anchors:&#10;  - 效果图上能逐字核对的锚点&#10;excelLabel: '制作标签正则|另一个'&#10;avoid: 什么情况不要选本族&#10;splitRules:&#10;  - 复合字段怎么拆" />
                 <div v-if="aiHintError" class="ai-hint-error">{{ aiHintError }}</div>
-                <FormHint v-if="aiHintScope === 'family'">族级配置：选片判据 + 通用拆分/样式，族下所有版本共用，新建版本无需重填；字段名以版本 fields 为准（运行时自动读取）</FormHint>
-                <FormHint v-else>版本级配置：只写本版本特有的拆分/样式细则（如同族多版本同名字段结构不同），仅参与第三步回填、不参与选片；留空则只沿用族级规则</FormHint>
+                <FormHint>族级配置，族下所有版本共用，新建版本无需重填；字段名以版本 fields 为准（运行时自动读取最新版本）。版本差异由示例图承担，不写版本级规则；差异大到分不清时请拆成两个族</FormHint>
               </el-form-item>
               <template v-if="showForm.policy">
                 <el-form-item label="黑名单">

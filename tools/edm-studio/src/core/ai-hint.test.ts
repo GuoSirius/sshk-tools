@@ -131,23 +131,10 @@ describe('aiHint.styleRules（族特定样式还原细则，2026-12-04 用户补
     expect(out).toContain('summary：词云 color 逐词取色') // 不同族前缀是不同规则，不去重
     expect(out).toHaveLength(3)
   })
-  it('生成模板含 styleRules 引导与两级落点说明', () => {
+  it('生成模板含 styleRules 引导与族级唯一的多版本口径', () => {
     expect(AI_HINT_GEN_PROMPT).toContain('styleRules:')
     expect(AI_HINT_GEN_PROMPT).toContain('<sup>')
-    expect(AI_HINT_GEN_PROMPT).toContain('版本级 aiHint')
-  })
-  it('版本级 aiHint 以「族/版本」前缀追加进回填细则，但不进选片判据', () => {
-    const family = cand('summary', { aiHint: { styleRules: ['族通用：数字标红'] } })
-    const version = cand('summary/v2', { aiHint: {
-      styleRules: ['v2 特有：summaryLists 结构不同'],
-      splitRules: ['v2 按 children 拆'],
-    } })
-    expect(extraStyleRules([family, version])).toContain('summary：族通用：数字标红')
-    expect(extraStyleRules([family, version])).toContain('summary/v2：v2 特有：summaryLists 结构不同')
-    expect(extraSplitRules([family, version])).toContain('summary/v2：v2 按 children 拆')
-    // 选片侧只传族候选——版本级细则不会变成新族签名干扰选片
-    const sig = resolveSignatures([family])
-    expect(sig).toHaveLength(1)
-    expect(sig[0]!.family).toBe('summary')
+    expect(AI_HINT_GEN_PROMPT).toContain('多版本只生成')
+    expect(AI_HINT_GEN_PROMPT).toContain('只负责认族')
   })
 })

@@ -827,19 +827,6 @@ export function useImportWizard() {
       // 族特定样式细则（aiHint.styleRules）：通用 HTML/颜色规则讲不清的对应关系，
       // 如「词云每行 color 取该词字色」「abstractInformation 里 300+ 标红加粗」。无则空串。
       const hintCandidates = collectHintCandidates(tplBrand)
-      // 版本级 aiHint（2026-12-04 两级扩展）：取本次选中的**片段版本**（styleRules 就写在片段
-      // 版本 meta.yaml 上，不是模板版本），标「族/版本」前缀便于模型对号入座；不进 resolveSignatures
-      // （那是选片判据），避免同族多版本规则互相矛盾。族级在前、版本级在后。
-      for (const frag of selectedFragments.value) {
-        const versionHint = parseAiHint(frag.version.meta['aiHint'])
-        if (!versionHint) continue
-        hintCandidates.push({
-          family: `${frag.family.code}/${frag.version.dir}`,
-          name: String(frag.version.meta['name'] ?? frag.version.dir),
-          skeleton: fieldSkeletonText(normalizeFields(frag.version.meta['fields'])),
-          aiHint: versionHint,
-        })
-      }
       const styleRules = extraStyleRules(hintCandidates)
       const styleRuleHint = styleRules.length
         ? `本库片段的样式还原细则（aiHint，最贴合本库，优先采纳）：\n${styleRules.join('\n')}`
@@ -853,7 +840,7 @@ export function useImportWizard() {
         `62 期历史 EDM 实证的素材清单判读规则（必须遵守）：\n${excelLabelRules()}`,
         `片段族结构签名（内置基线 + 片段库自定义 aiHint + 真实字段骨架，供识别区块归属参考；族名不规范时以字段结构与示例图为准，不按名字硬套）：\n${fragmentSignatureText(resolveSignatures(collectHintCandidates(tplBrand)))}`,
         `同族多版本字段骨架差异（同名字段在不同版本可能是字符串或复合数组，务必按本次 target 字段清单的实际结构回填，不可混用）：\n${collectVersionSkeletons(tplBrand)}`,
-        `字段骨架驱动的拆分细则（回填准确性约束；字段命名不规范时以本次字段清单实际类型为准，拿不准参考族/版本 aiHint 补充说明）：\n${fieldSplitRules(extraSplitRules(hintCandidates))}`,
+        `字段骨架驱动的拆分细则（回填准确性约束；字段命名不规范时以本次字段清单实际类型为准，拿不准参考该族 aiHint 补充说明）：\n${fieldSplitRules(extraSplitRules(collectHintCandidates(tplBrand)))}`,
         `CoDesign 规范原型的区块结构（识别每块内容属于哪个片段/哪些字段属于同一张卡）：\n${prototypeSectionText()}`,
         '③ 列表类字段（type=repeater/table）必须逐项拆分新增：效果图里有几条记录（几篇文章/几个产品/几行数据），value 就输出几行对象；每行必须是对象且严格按 itemFields/columns 的 key 组键（缺的子键给空字符串），绝不能把整段文本、单个单元格或裸 URL 当作一行。',
         '⚠️ 行对象的键必须是字段清单里列出的 key（通常是英文，如 image/title/description/link/buttonText），绝对不能用中文 label（图片/标题/描述/链接）当键——用了中文键的值全部不会被表单识别，列表会显示为空行。例：itemFields 的 key 为 [image,title,description,link,buttonText] 时，一行 = {"image":"","title":"Free Energy Metabolism Guide","description":"Complete workflows…","link":"https://…","buttonText":"Download"}。若字段清单里某子键标注了 (repeater)（如 description(repeater)[value]），该子键的值是对象数组 [{"value":"段落"}] 而不是字符串；行内子键是否还有更深层结构，一律以字段清单的嵌套标注为准。',

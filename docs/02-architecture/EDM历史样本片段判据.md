@@ -54,23 +54,22 @@
 ## 固化位置
 
 - **内置基线判据**：`tools/edm-studio/src/core/fragment-signatures.ts`（`FRAGMENT_SIGNATURES` / `fragmentSignatureText()` / `excelLabelRules()` / `fieldSplitRules()` / `prototypeSectionText()`）+ 单测。8 个内置族精调判据**永远保留为基线**，只增不减。
-- **动态判据层（方案 C）**：`tools/edm-studio/src/core/ai-hint.ts`（`parseAiHint` / `resolveSignatures` / `extraSplitRules` / `extraStyleRules` / `AI_HINT_GEN_PROMPT`）+ `import-llm-spec.ts` 的 `fieldSkeletonText()`。族 meta.yaml 的 `aiHint`（选片 + 通用回填）、版本 meta.yaml 的 `aiHint`（该版本特有的拆分/样式细则，仅回填）、版本 meta.fields 真实骨架合并进 prompt；
-- **注入点**：`useImportWizard.ts` 选片 prompt 用 `collectHintCandidates()` → `resolveSignatures()`（**只读族级 aiHint**，版本级不进选片，避免同族多版本规则互相矛盾）；回填 prompt 在族级基础上追加**当前选中版本**的 `aiHint` 到 `extraSplitRules` / `extraStyleRules`（标「族/版本」前缀）。无 aiHint = 内置基线，行为零变化；
-- **界面入口**：内容管理 → 片段族 / 版本节点 → 元数据 →「AI 识别提示」（文本框 + 一键复制生成提示词 + YAML 实时校验），分别保存到对应层级 `meta.yaml` 的 `aiHint` 段；单版本折叠时版本与族共用 meta.yaml，版本 tab 不显示该控件以免覆盖族级配置。
+- **动态判据层（方案 C）**：`tools/edm-studio/src/core/ai-hint.ts`（`parseAiHint` / `resolveSignatures` / `extraSplitRules` / `extraStyleRules` / `AI_HINT_GEN_PROMPT`）+ `import-llm-spec.ts` 的 `fieldSkeletonText()`。族 meta.yaml 的 `aiHint` + 版本 meta.fields 真实骨架合并进 prompt；
+- **注入点**：`useImportWizard.ts` 选片 prompt 与回填 prompt 均改用 `collectHintCandidates()` → `resolveSignatures()` 动态判据（无 aiHint 族 = 内置基线，行为零变化）；
+- **界面入口**：内容管理 → 片段族节点 → 元数据 →「AI 识别提示」（文本框 + 一键复制生成提示词 + YAML 实时校验），保存走族 `meta.yaml` 的 `aiHint` 段。
 
 ## 新增/修改片段是否需要改提示词？——不需要（方案 C）
 
-判据的唯一真相源是**片段库自身**（族 `meta.aiHint` + 版本 `meta.aiHint` + 版本 `meta.fields`），随片段走、随安装分发：
+判据的唯一真相源是**片段库自身**（族 `meta.aiHint` + 版本 `meta.fields`），随片段走、随安装分发：
 
 | 场景 | 操作 | 提示词是否要改 |
 |---|---|---|
 | 新增片段族 | 建好族/版本（含 fields），可选填 aiHint | 否，自动进候选判据 |
 | 改字段名/结构 | 改版本 `meta.fields` | 否，字段骨架运行时自动读取 |
 | 修饰某族识别率 | 在族 meta.yaml 填/改 `aiHint` | 否，改片段自身即可 |
-| 同族多版本结构差异大 | 在版本 meta.yaml 填该版本特有的 `splitRules`/`styleRules` | 否，只影响该版本回填，不动选片 |
 | 开发者发布内置族 | 同普通片段，aiHint 随 meta.yaml 打包 | 否 |
 
-**准确度红线**：内置 8 族基线永不被 aiHint 覆盖——`resolveSignatures()` 把基线的 anchors/avoid/excelLabel 与**族级** aiHint 追加合并（去重），aiHint 只做增强；版本级 aiHint 不进选片判据，只在回填阶段追加拆分/样式细则。没写 aiHint 的族输出与改动前逐字一致。
+**准确度红线**：内置 8 族基线永不被 aiHint 覆盖——`resolveSignatures()` 把基线的 anchors/avoid/excelLabel 与 aiHint 追加合并（去重），aiHint 只做增强。没写 aiHint 的族输出与改动前逐字一致。
 
 ## 使用者操作 SOP：生成高质量 aiHint
 
@@ -82,8 +81,16 @@
 3. AI 返回一段 YAML，原样粘回文本框（留空 = 沿用内置判据）；红字提示消失即合法，点「保存」写入族 `meta.yaml`；
 4. 下次导入向导的选片/回填自动使用新判据。
 
-**多版本口径（族级，2026-12-04 用户确认）**：aiHint 挂在**族**上，族下所有版本共用一份——新建版本（无论同时建还是后续追加）**无需重填**；字段骨架运行时读取该族最新版本 `meta.fields`，字段变化自动跟随；仅当新版本引入新的复合字段拆分方式时才更新 `splitRules`。版本间视觉差异大到「看效果图分不清选哪个版本」时：首选拆成两个族（族 = 一种可识别的结构）；次选在 aiHint 的 `anchors`/`avoid` 写清版本区分点（版本级选择由拼图中各版本示例截图承担，aiHint 只负责认族）。
+**多版本口径（族级，2026-12-04 用户确认；22:07 复核后定版不再动摇）**：aiHint **只挂族、不挂版本**——族下所有版本共用一份，新建版本（无论同时建还是后续追加）**无需重填**；字段骨架运行时读取该族最新版本 `meta.fields`，字段变化自动跟随；仅当新版本引入新的复合字段拆分方式时才更新 `splitRules`。
 
-生成提示词全文以界面「复制生成提示词」按钮复制的为准（与 `AI_HINT_GEN_PROMPT` 常量同源）：明确要求只输出 YAML、**不写 fields**（字段名以版本 fields 为准、运行时读取，避免改名后过时）、锚点必须效果图上可逐条指认、excelLabel 只匹配制作标签、avoid 写清与易混族的结构差异、splitRules 每行必须是英文 key 的对象且行数由效果图决定。
+**为什么版本级不设 aiHint（规避歧义与冲突）**：
+1. **职责错位**：族 = 一种可识别的结构，aiHint 的 anchors/excelLabel/avoid 回答"这是什么、怎么认、怎么拆"，是族的问题；版本只是同一结构的实现变体，不该有独立判据。
+2. **抢视觉判据的活**：版本选择在第二步由**拼图中各版本示例截图**承担（用户拍板），文字规则插手会让两套信号打架。
+3. **多版本必然互相矛盾**：选片候选是族内全部版本，若每版本一份规则会同时进 prompt 互相冲突；两级并存时族级与版本级对同一字段给两套拆分/样式说明，模型无所适从。
+4. **重复且易过时**：版本字段骨架本就在版本 `meta.fields` 运行时读取，aiHint 再描述一遍是重复劳动；版本级配置还要求每建版本重填，违背"新建版本无需重填"。
+
+**逃生通道**：版本间视觉差异大到「看效果图分不清选哪个版本」时，首选**拆成两个族**（族 = 一种可识别的结构）；次选在族级 `anchors`/`avoid` 写清版本区分点。同名字段跨版本结构不同（字符串 vs 复合数组）由 `versionSkeletonText()` 逐版本列骨架并 ⚠️ 标注差异 + 当前版本真实字段清单解决，不需要版本级 aiHint。
+
+生成提示词全文以界面「复制生成提示词」按钮复制的为准（与 `AI_HINT_GEN_PROMPT` 常量同源）：明确要求只输出 YAML、**不写 fields**（字段名以版本 fields 为准、运行时读取，避免改名后过时）、锚点必须效果图上可逐条指认、excelLabel 只匹配制作标签、avoid 写清与易混族的结构差异、splitRules 每行必须是英文 key 的对象且行数由效果图决定。多版本时只生成**一份族级** aiHint——把各版本共同的结构特征写进 anchors/splitRules，版本间差异交给示例截图与字段骨架，不要为某个版本单独写规则。
 
 **注意**：他人安装后自建的片段在自定义内容根（`userData/custom-edm`），meta.yaml 恒可写，aiHint 随片段走——不需要开发者改代码、发版、重装。新类型历史样本累积后补充「命中期数」统计，避免模型再次因先验偏差误判。
