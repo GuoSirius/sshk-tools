@@ -9,7 +9,7 @@ import { seedCustomContent, seedSystemContent } from '../edm-seed.js'
 import { validateMetaIdentity } from '../../core/meta-contract.js'
 import { renderSystemPreview, renderSystemCompose, type SystemSelector } from '../../core/system-css.js'
 import { resolveEntitySample } from '../../core/sample-data.js'
-import { sampleShotWriteTarget } from '../../core/sample-shot.js'
+import { sampleShotReadCandidates, sampleShotWriteTarget, type SampleShotSelector } from '../../core/sample-shot.js'
 import { resolveRenderMeta } from '../render-meta.js'
 import { captureHtmlToWebp } from '../sample-shot.js'
 import { hasSampleOverride, isSampleFile, readSampleOverride, resetSampleOverride, writeSampleOverride } from '../sample-overlay.js'
@@ -323,6 +323,35 @@ export function registerContentActions(ctx: EdmIpcContext, handlers: Map<string,
     await fs.mkdir(path.dirname(target.abs), { recursive: true })
     await fs.writeFile(target.abs, webp)
     return { path: target.abs, bytes: webp.length, inUserData: target.inUserData }
+  })
+
+  // ── 示例截图批量读取（plans/15 v7 §9.4）：向导视觉选片的 contact sheet 数据源 ──
+  // 渲染层不知道三个根的绝对路径，双查收口在 main；无图的版本 dataUrl=null（宁缺毋滥：没图不进比对）
+  handlers.set('content:sampleShots', async (data: Payload) => {
+    const arr = Array.isArray(data['selectors']) ? (data['selectors'] as Payload[]) : []
+    const out: { id: string; dataUrl: string | null }[] = []
+    for (const item of arr) {
+      const source = String(item['source']) === 'custom' ? 'custom' : 'system'
+      const sel = (item['selector'] ?? {}) as unknown as SampleShotSelector
+      const candidates = sampleShotReadCandidates({
+        source,
+        isDev: SSHK_DEV,
+        systemRoot: ctx.resolveEdmRoot(),
+        customRoot: ctx.resolveContentRoot('custom'),
+        samplesRoot: ctx.resolveSamplesRoot(),
+        sel,
+      })
+      let dataUrl: string | null = null
+      for (const p of candidates) {
+        try {
+          const buf = await fs.readFile(p)
+          dataUrl = `data:image/webp;base64,${buf.toString('base64')}`
+          break
+        } catch { /* 候选缺失试下一个 */ }
+      }
+      out.push({ id: String(item['id'] ?? ''), dataUrl })
+    }
+    return out
   })
 
   // ── 示例数据覆盖层（2026-11-24 #189）：查询 / 恢复系统默认（删除覆盖文件；自定义根无覆盖概念）──

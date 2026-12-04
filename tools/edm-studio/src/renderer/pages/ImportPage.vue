@@ -5,6 +5,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Check } from '@element-plus/icons-vue'
 import { ImagePickField, LabelHint, PickField, ProviderModelSelect } from '@sshk/ui-kit'
 import { UploadTargetDialog, createHostImageLibrary } from '@sshk/file-picker'
 import { api } from '../tool-api'
@@ -343,7 +344,7 @@ async function generate(): Promise<void> {
             :load-models="w.loadModelsFor"
             :extra-models="w.extraModels.value"
           >
-            <template #hint>端点与密钥来自「模型管理」同一份 Provider；AI 仅用于字段映射，可手输模型名兜底</template>
+            <template #hint>端点与密钥来自「模型管理」同一份 Provider；AI 用于视觉选片与字段映射，可手输模型名兜底</template>
           </ProviderModelSelect>
         </el-form>
         <div v-if="w.excelBook.value" class="sheet-preview">
@@ -393,6 +394,7 @@ async function generate(): Promise<void> {
                    @click="w.selectedTemplate.value = hit.item">
             <template #header>{{ hit.item.brand.name }} · {{ hit.item.family.code }} / {{ hit.item.version.dir }} <el-tag size="small">{{ hit.item.version.origin }}</el-tag></template>
             <div class="muted">{{ hit.reason || '按语义推荐' }}</div>
+            <div v-if="w.selectedTemplate.value?.version.path === hit.item.version.path" class="pick-badge"><el-icon :size="14"><Check /></el-icon></div>
           </el-card>
           <el-empty v-if="!w.recommend.value?.templates.length" description="无匹配模板（可点下方创建建议）" />
         </div>
@@ -403,6 +405,7 @@ async function generate(): Promise<void> {
                    @click="toggleFragment(hit.item)">
             <template #header>{{ hit.item.brand.name }} · {{ hit.item.family.code }} / {{ hit.item.version.dir }} <el-tag size="small">{{ hit.item.version.origin }}</el-tag></template>
             <div class="muted">{{ hit.reason || '按语义推荐' }}</div>
+            <div v-if="w.selectedFragments.value.some((f) => f.version.path === hit.item.version.path)" class="pick-badge"><el-icon :size="14"><Check /></el-icon></div>
           </el-card>
           <el-empty v-if="!w.recommend.value?.fragments.length" description="无匹配片段（可点下方创建建议）" />
         </div>
@@ -546,8 +549,16 @@ async function generate(): Promise<void> {
 .brand-row .el-select { flex: 1; min-width: 0; }
 .brand-row .el-button { flex: none; }
 .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sshk-gap-md); }
-.pick-card { cursor: pointer; }
+.pick-card { cursor: pointer; position: relative; }
 .pick-card.picked { border-color: var(--el-color-primary); }
+/* 选中卡片右上角对钩徽章（plans/15 v7 §9.4） */
+.pick-badge {
+  position: absolute; top: 10px; right: 10px; z-index: 1;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--el-color-primary); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
+}
 .skeleton-card { margin-top: var(--sshk-gap-sm); padding: var(--sshk-gap-md); border: 1px dashed var(--el-border-color); border-radius: 4px; }
 .mapping-table { margin: var(--sshk-gap-md) 0; }
 /* 「全部片段」手动增删：select 占满行宽 */

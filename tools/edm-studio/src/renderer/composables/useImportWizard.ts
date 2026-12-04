@@ -9,6 +9,7 @@ import { host } from '../host'
 import type { ExcelBook, ExcelCell } from '../../core/import-excel'
 import type { EdmCatalog, CatalogVersion, CatalogBrand, CatalogFamily } from '../../core/catalog-union'
 import { recommendFromCatalog, type RecommendResult } from '../../core/import-recommend'
+import { buildContactSheet } from './sample-sheet'
 import type { SkeletonSuggestion } from '../../core/import-skeleton'
 
 /** 效果图（仅本地预览留档，不参与上传）。url=dataURL 预览——localres:// 白名单不含任意本地路径，直读必加载失败 */
@@ -321,7 +322,7 @@ export function useImportWizard() {
   // ── AI 推导（2026-12-03 用户拍板：模板/片段选择以效果图为主、Excel 为辅；尽量用模型）──
   const refining = ref(false)
 
-  interface AiChoice { brand?: string; fragments?: string[] }
+  interface AiChoice { brand?: string; fragments?: string[]; missing?: string[] }
 
   /** 把 LLM 选择应用回向导（只接受 catalog 里真实存在的 id，防编造）；失败返回 false 保留本地结果。
    * v7 口径：AI 只出品牌 + 片段；模板保持当前选择（同品牌）或回落品牌内第一个模板。 */
@@ -350,41 +351,66 @@ export function useImportWizard() {
     return true
   }
 
-  /** AI 推导（plans/15 v7 §9.4：效果图是品牌/片段选择的唯一权威；meta.ai 段已删）：
-   * 候选只给 id + 顶层 slot/order（结构事实），模型看效果图认品牌、逐块比对选片段；
-   * 只接受候选内 id（防编造），认不出的块输出 MISSING 不猜（宁缺毋滥）；失败静默保留本地结果。 */
+  /** AI 视觉选片（plans/15 v7 §9.4：效果图是品牌/片段选择的唯一权威；sample.webp 是片段的视觉真相源）：
+   * ① 拉所选品牌全部片段版本的 sample.webp（content:sampleShots 双查，无图版本剔除——宁缺毋滥不猜）；
+   * ② canvas 拼成带红字序号的 contact sheet（拍板 D3）；
+   * ③ 一次 LLM 调用：效果图（多张）+ 拼图 → 品牌 + 按组装顺序的片段序号；
+   * ④ applyAiChoice 落地（只接受候选内 id，防编造）；失败静默保留本地结果。 */
   async function aiRefine(): Promise<boolean> {
     if (!providerId.value || !model.value || !catalog.value) return false
     refining.value = true
     try {
       // 候选只给「当前品牌」（候选面越小识别越准）
       const brand = selectedTemplate.value?.brand ?? catalog.value.brands.find((b) => b.code === selectedBrand.value)
-      const brands = brand
-        ? [brand]
-        : catalog.value.brands.filter((b) => b.templates.some((f) => f.versions.length) || b.fragments.some((f) => f.versions.length))
-      const cand = brands.map((b) => ({
-        brand: b.code,
-        brandName: b.name,
-        fragments: b.fragments.flatMap((f) => f.versions.map((v) => ({ id: `${f.code}/${v.dir}`, slot: slotOf(v), order: orderOf(v) }))),
-      }))
-      const sheet = excelBook.value?.sheets.find((s) => s.name === activeSheet.value)
-      const hints = {
-        excel: [...(sheet?.headers ?? []), ...cells.value.slice(0, 20).map((c) => c.value)],
-        effectImageNames: effectImages.value.map((i) => i.name),
+      if (!brand) return false
+      const fragItems = brand.fragments.flatMap((fam) =>
+        fam.versions.map((v) => ({
+          id: `${fam.code}/${v.dir}`,
+          source: v.origin === 'custom' ? 'custom' : 'system',
+          selector: { brandCode: brand.code, kind: 'fragment', familyCode: fam.code, versionDir: v.dir },
+        })),
+      )
+      if (!fragItems.length) {
+        ElMessage.warning(`品牌「${brand.name}」下没有任何片段，无法视觉选片；请先在内容管理创建片段`)
+        return false
       }
+      const shots = (await api<{ id: string; dataUrl: string | null }[]>('content:sampleShots', {
+        selectors: fragItems.map((f) => ({ id: f.id, source: f.source, selector: f.selector })),
+      })).filter((s): s is { id: string; dataUrl: string } => Boolean(s.dataUrl))
+      if (!shots.length) {
+        ElMessage.warning('品牌内还没有任何片段示例截图——请先到内容管理右键版本「生成示例截图」，再重新推导')
+        return false
+      }
+      const sheet = await buildContactSheet(shots)
+      // 序号 → 候选映射（结构事实随候选给模型：slot/order 帮助理解插槽归属）
+      const candMeta = fragItems.map((f) => {
+        const hit = brand.fragments
+          .flatMap((fam) => fam.versions.map((v) => ({ code: fam.code, v })))
+          .find((x) => `${x.code}/${x.v.dir}` === f.id)
+        return {
+          id: f.id,
+          slot: hit && typeof hit.v.meta['slot'] === 'string' ? hit.v.meta['slot'] : 'body',
+          order: hit && typeof hit.v.meta['order'] === 'number' ? hit.v.meta['order'] : 100,
+        }
+      })
+      const sheetNo = shots.map((s, i) => ({ n: i + 1, id: s.id }))
       const text = [
-        '你是 EDM 邮件组装助手。附图是目标邮件的效果图（可能多张）。请看图分析，推导：品牌、以及按组装顺序（页头→正文→页尾）排列的片段版本。',
-        '看图时逐段核对：效果图里每个视觉区块（顶部 logo/导航、通栏图、正文栏目、底部落款）都要有对应片段；认不出的区块宁缺毋滥，放进 missing，绝不猜一个相近片段凑数。',
-        '只能从候选 id（格式「族code/版本dir」）中选择，不得编造；候选里没有的区块在 missing 输出「<块描述>」。',
-        `候选资产：${JSON.stringify(cand)}`,
-        `辅助线索（Excel/文件名）：${JSON.stringify(hints)}`,
-        '只输出 JSON：{"brand":"...","fragments":["...", ...],"missing":["..."]}',
+        '你是 EDM 邮件组装助手。前 1~N 张附图是目标邮件的效果图，最后一张附图是「候选片段示例拼图」（每格左上角红字为序号）。',
+        `拼图序号与候选片段的对应关系：${JSON.stringify(sheetNo)}；候选的结构信息（slot=插槽归属，order=同插槽排序）：${JSON.stringify(candMeta)}`,
+        '任务：看效果图认出品牌（logo/文案），并从拼图中找出效果图里出现的每个区块对应的片段，按组装顺序（页头→正文→页尾）输出。',
+        '认不出的区块宁缺毋滥放进 missing（输出区块描述），绝不猜一个相近片段凑数；只能从候选 id 中选择，不得编造。',
+        `效果图文件名与 Excel 文案辅助线索：${JSON.stringify({
+          excel: [...(excelBook.value?.sheets.find((s) => s.name === activeSheet.value)?.headers ?? []), ...cells.value.slice(0, 20).map((c) => c.value)],
+          effectImageNames: effectImages.value.map((i) => i.name),
+        })}`,
+        '只输出 JSON：{"brand":"品牌code","fragments":["片段id", ...按组装顺序],"missing":["..."]}',
       ].join('\n')
-      const images = effectImages.value.filter((i) => i.url).slice(0, 3)
-      const userContent: string | LlmContentPart[] = images.length
+      const effect = effectImages.value.filter((i) => i.url).slice(0, 3)
+      const userContent: string | LlmContentPart[] = effect.length
         ? [
             { type: 'text', text },
-            ...images.map((i) => ({ type: 'image_url' as const, image_url: { url: i.url } })),
+            ...effect.map((i) => ({ type: 'image_url' as const, image_url: { url: i.url } })),
+            { type: 'image_url' as const, image_url: { url: sheet.dataUrl } },
           ]
         : text
       const res = await llmApi().chat(
@@ -399,6 +425,8 @@ export function useImportWizard() {
         // AI 漏选头尾时本地按顶层 slot 兜底补齐（结构事实补齐，非语义猜测）
         ensureHeaderFooter()
         sortFragmentsBySlot()
+        const missing = Array.isArray(choice.missing) ? choice.missing.filter(Boolean) : []
+        if (missing.length) ElMessage.warning(`效果图中有 ${missing.length} 个区块未匹配到片段（宁缺毋滥未猜）：${missing.join('、')}；请手动勾选`)
       }
       return ok
     } catch {
