@@ -132,6 +132,58 @@ describe('njk 分层上下文（2026-11-25 修订 1/13）', () => {
   })
 })
 
+describe('富文本空值归一（2026-12-04 literatureSummary 空块误渲染）', () => {
+  const tpl = 'A{% if summary %}B{% endif %}C'
+
+  it('删空后回写的空标签在片段/模板里都判假', () => {
+    expect(renderFragmentHtml({ html: tpl, data: { summary: '<p><br></p>' }, render: { strict: false, autoEscape: true } }))
+      .toBe('AC')
+    expect(renderFragmentHtml({ html: tpl, data: { summary: '<p>&nbsp;</p>' }, render: { strict: false, autoEscape: true } }))
+      .toBe('AC')
+  })
+
+  it('有可见内容（含纯图片）仍判真', () => {
+    expect(renderFragmentHtml({ html: tpl, data: { summary: '<p>文献小结</p>' }, render: { strict: false, autoEscape: true } }))
+      .toBe('ABC')
+    expect(renderFragmentHtml({ html: tpl, data: { summary: '<p><img src="x.png"></p>' }, render: { strict: false, autoEscape: true } }))
+      .toBe('ABC')
+  })
+
+  it('模板渲染与 repeater 行内富文本同样归一', async () => {
+    const stages = await renderMail({
+      templateHtml: '{% if summary %}<p>{{ summary | safe }}</p>{% endif %}{% for row in rows %}{% if row.note %}X{% endif %}{% endfor %}',
+      bindings: {},
+      data: { summary: '<p><br></p>', rows: [{ note: '<p><br></p>' }, { note: '<p>有字</p>' }] },
+      render: { strict: false, autoEscape: true },
+    })
+    expect(stages.assembled).toBe('X')
+  })
+
+  it('模板可显式调用 hasContent / isBlank filter（bindings 未归一也按视觉判空）', async () => {
+    const empty = await renderMail({
+      templateHtml: '{% if slot_x | hasContent %}有{% endif %}{% if slot_y | isBlank %}空{% endif %}',
+      bindings: { x: '<p><br></p>', y: '<p><br></p>' },
+      data: {},
+      render: { strict: false, autoEscape: true },
+    })
+    expect(empty.assembled).toBe('空')
+    const filled = await renderMail({
+      templateHtml: '{% if slot_x | hasContent %}有{% endif %}{% if slot_y | isBlank %}空{% endif %}',
+      bindings: { x: '<p>正文</p>', y: '<p>正文</p>' },
+      data: {},
+      render: { strict: false, autoEscape: true },
+    })
+    expect(filled.assembled).toBe('有')
+  })
+
+  it('strict 模式缺字段不被归一成空串，仍能定位错误', async () => {
+    await expect(renderMail({
+      templateHtml: '{{ missing }}', bindings: {}, data: {},
+      render: { strict: true, autoEscape: true },
+    })).rejects.toThrow()
+  })
+})
+
 describe('juice 全套邮件兼容选项（#210，对齐 juice-email-cli 默认配置）', () => {
   it('img 宽高补 HTML 属性、table 样式转 bgcolor、CSS 变量解析、伪元素 span 化', async () => {
     const stages = await renderMail({

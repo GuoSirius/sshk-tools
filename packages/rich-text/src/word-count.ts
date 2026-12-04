@@ -61,3 +61,24 @@ export function countText(text: string): TextStats {
     .filter(Boolean).length
   return { words, chars, charsNoSpace, paragraphs }
 }
+
+/**
+ * 富文本是否「视觉上为空」（2026-12-04 用户反馈：删空后编辑器仍回写 `<p><br></p>`，
+ * 字符串非空导致 `{% if field %}`、required 校验等把所有空块都渲染出来）。
+ *
+ * 口径与 htmlToPlainText / countText 同源：可见内容 = 非空白文字 或 可见媒体。
+ * - `<p><br></p>`、`<p>&nbsp;</p>`、零宽字符、空 span → 空；
+ * - 图片/音视频/嵌入对象（含 `<hr>` 分隔线）本身即内容，即使没有文字也不算空；
+ * - script/style 等非富文本结构按「有值」保留，避免异常输入被误判为空后静默清空
+ *   （转义与清洗由渲染层 autoEscape / 白名单负责，不在这里丢内容）。
+ *
+ * 纯函数、无 DOM，主进程与渲染层共用（本包 pure 入口）。
+ */
+export function isEmptyHtml(html: string | null | undefined): boolean {
+  if (html == null) return true
+  const s = String(html)
+  if (!s.trim()) return true
+  if (/<(img|video|audio|picture|source|track|iframe|embed|object|svg|canvas|hr|script|style)\b/i.test(s)) return false
+  // htmlToPlainText 已把 nbsp/数字实体解码并 trim；再去掉零宽字符（&#8203; / U+200B~200D / BOM）
+  return htmlToPlainText(s).replace(/[\u200B-\u200D\uFEFF]/g, '').length === 0
+}

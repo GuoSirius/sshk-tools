@@ -4,6 +4,7 @@
  */
 import { CONTAINER_TYPES, type FieldDef, type FieldType } from './schema'
 import { isValidCssColor } from './color'
+import { isEmptyHtml } from '@sshk/rich-text/pure'
 
 /** 合法 key：字母/下划线开头，仅字母数字下划线（防止空格/中文/正则元字符污染 njk 变量） */
 export const KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
@@ -48,8 +49,12 @@ export function validateSchema(fields: FieldDef[]): Record<string, string> {
   return errors
 }
 
+/** 视觉为空即空值（2026-12-04）：仅对「含 HTML 标签」的串走富文本判空口径，
+ * 普通文本（含纯空格）原样判非空，避免误伤 input/textarea 的字面输入 */
 function isEmpty(v: unknown): boolean {
-  return v == null || v === '' || (Array.isArray(v) && v.length === 0)
+  if (v == null || v === '' || (Array.isArray(v) && v.length === 0)) return true
+  if (typeof v === 'string' && /<[a-z][^>]*>/i.test(v)) return isEmptyHtml(v)
+  return false
 }
 
 function asArray(v: unknown): unknown[] {

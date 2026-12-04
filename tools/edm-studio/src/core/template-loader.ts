@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import nunjucks from 'nunjucks'
 import { extractSlotKeysFromSource } from './slots.js'
+import { registerRenderFilters } from './render-data.js'
 
 export interface TemplateRoots {
   systemRoot: string
@@ -96,6 +97,8 @@ export function expandTemplateRefs(
       throwOnUndefined: false,
       autoescape: false,
     })
+    // 模板若用 hasContent/isBlank 做结构判断，展开阶段也要认识 filter，否则整链回退原始源码
+    registerRenderFilters(env)
     return env.renderString(source, {})
   } catch (err) {
     console.warn(`[edm] 模板继承展开失败，CSS 引用按原始源码收集：${(err as Error).message.split('\n')[0]}`)
@@ -160,6 +163,7 @@ export function extractSlotKeysFromTemplate(
       },
     }
     const env = new nunjucks.Environment(loader, { throwOnUndefined: false, autoescape: false })
+    registerRenderFilters(env)
     const expanded = env.renderString(maskSlotExprs(source), {})
     return slotKeysFromExpanded(expanded)
   } catch (err) {

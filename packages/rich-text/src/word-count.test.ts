@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countHtmlWords, countText, htmlToPlainText } from './word-count'
+import { countHtmlWords, countText, htmlToPlainText, isEmptyHtml } from './word-count'
 
 describe('htmlToPlainText / countHtmlWords（plans/11 H1：HTML 提纯入库）', () => {
   it('剥标签并解码实体，块级标签转换行', () => {
@@ -20,6 +20,31 @@ describe('htmlToPlainText / countHtmlWords（plans/11 H1：HTML 提纯入库）'
     expect(countHtmlWords('<p>你好 React 是一个 UI 库</p>')).toBe(countText('你好 React 是一个 UI 库').words)
     expect(countHtmlWords(null)).toBe(0)
     expect(countHtmlWords('')).toBe(0)
+  })
+})
+
+describe('isEmptyHtml（2026-12-04 富文本判空统一口径）', () => {
+  it('编辑器删空后回写的空结构算空值', () => {
+    expect(isEmptyHtml(null)).toBe(true)
+    expect(isEmptyHtml(undefined)).toBe(true)
+    expect(isEmptyHtml('')).toBe(true)
+    expect(isEmptyHtml('<p><br></p>')).toBe(true)
+    expect(isEmptyHtml('<p>&nbsp;</p>')).toBe(true)
+    expect(isEmptyHtml('<p> </p><p><br data-tomark-pass></p>')).toBe(true)
+    expect(isEmptyHtml('<div>&#8203;</div>')).toBe(true)
+    expect(isEmptyHtml('<p><span style="color:red"></span></p>')).toBe(true)
+  })
+
+  it('script/style 等异常结构按有值保留，不被静默清空', () => {
+    expect(isEmptyHtml('<script>alert(1)</script><style>.x{color:red}</style>')).toBe(false)
+  })
+
+  it('有文字或可见媒体即非空', () => {
+    expect(isEmptyHtml('<p>正文</p>')).toBe(false)
+    expect(isEmptyHtml('<p><strong>加粗</strong></p>')).toBe(false)
+    expect(isEmptyHtml('<p><img src="x.png"></p>')).toBe(false)
+    expect(isEmptyHtml('<iframe src="x"></iframe>')).toBe(false)
+    expect(isEmptyHtml('<hr>')).toBe(false)
   })
 })
 

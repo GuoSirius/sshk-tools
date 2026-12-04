@@ -9,6 +9,7 @@ import { injectCss } from './css-bundle.js'
 import { stripCssLinks } from './css-refs.js'
 import { buildRenderMeta, EMPTY_RENDER_META, type RenderMeta } from './render-meta.js'
 import { TemplateLoader, type TemplateRoots, type MemoryTemplates } from './template-loader.js'
+import { normalizeRenderData, registerRenderFilters } from './render-data.js'
 
 export interface RenderInput {
   /** 模板版本 njk 源码（无落盘路径时直接用它 renderString；磁盘优先时仅作回落） */
@@ -44,7 +45,9 @@ export interface RenderStages {
 
 /** 每次渲染创建独立 Environment（消除 nunjucks.configure 全局单例的并发串扰隐患） */
 function makeEnv(strict: boolean, autoEscape: boolean, loader?: nunjucks.ILoader): nunjucks.Environment {
-  return new nunjucks.Environment(loader, { throwOnUndefined: strict, autoescape: autoEscape })
+  const env = new nunjucks.Environment(loader, { throwOnUndefined: strict, autoescape: autoEscape })
+  registerRenderFilters(env)
+  return env
 }
 
 /**
@@ -56,7 +59,8 @@ function makeEnv(strict: boolean, autoEscape: boolean, loader?: nunjucks.ILoader
  */
 export async function renderMail(input: RenderInput): Promise<RenderStages> {
   const context = {
-    ...input.data,
+    // 视觉为空的富文本归一为 ''，让存量模板的 {% if field %} 自动判假（无需改模板）
+    ...normalizeRenderData(input.data),
     meta: buildRenderMeta(input.meta ?? EMPTY_RENDER_META),
     ...Object.fromEntries(Object.entries(input.bindings).map(([k, v]) => [`slot_${k}`, v])),
   }
@@ -118,12 +122,13 @@ export interface RenderFragmentInput {
 export function renderFragmentHtml(input: RenderFragmentInput): string {
   const env = makeEnv(input.render.strict, input.render.autoEscape)
   const ctx: Record<string, unknown> = {
-    ...input.data,
+    ...normalizeRenderData(input.data),
     meta: buildRenderMeta(input.meta ?? EMPTY_RENDER_META),
   }
   // 未选模板（片段独立开发/预览）时 template=null：nunjucks 中空对象 {} 为 truthy 会让守卫失效，
   // 必须用 null 使 {% if template %} 为假；有模板时整体挂模板 ctx（不合并覆盖片段字段）
-  ctx.template = input.templateCtx ?? null
+  // 模板 ctx 同样归一：片段内 {% if template.xxx %} 的富文本判断也要按视觉空值判假
+  ctx.template = normalizeRenderData(input.templateCtx ?? null)
   try {
     return env.renderString(input.html, ctx)
   } catch (err) {

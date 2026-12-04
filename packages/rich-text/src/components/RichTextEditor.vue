@@ -16,6 +16,7 @@ import type {
   RichTextUploadHook,
 } from '../types'
 import { toDisplayHtml, toStoredHtml, toDisplaySrc } from '../display'
+import { isEmptyHtml } from '../word-count'
 import {
   DEFAULT_GROUP_IMAGE_INDEX,
   IMAGE_LIBRARY_MENU_KEY,
@@ -153,8 +154,11 @@ const editorConfig: Partial<IEditorConfig> = {
   placeholder: '请输入内容…',
   readOnly: props.readonly,
   onChange(editor) {
-    // 回写存储前转回 file://（编辑器内显示用 localres://，见 display.ts）
-    emit('update:modelValue', toStoredHtml(editor.getHtml()))
+    // 回写存储前转回 file://（编辑器内显示用 localres://，见 display.ts）；
+    // 删空后编辑器仍回写 `<p><br></p>`，按视觉空归为 ''（2026-12-04），
+    // 避免下游 {% if %} 判断、required 校验把空块当内容
+    const html = toStoredHtml(editor.getHtml())
+    emit('update:modelValue', isEmptyHtml(html) ? '' : html)
   },
 }
 const conf: Record<string, UploadImageConf | UploadVideoConf> = {}
@@ -391,7 +395,11 @@ watch(
   () => props.modelValue,
   (v) => {
     const editor = editorRef.value
-    if (editor && v !== toStoredHtml(editor.getHtml())) editor.setHtml(toDisplayHtml(v ?? ''))
+    if (!editor) return
+    const stored = toStoredHtml(editor.getHtml())
+    // 外部写回的空值（''）与编辑器空态（`<p><br></p>`）视觉等价，不重置编辑器，
+    // 否则 onChange 归一 '' 后会在这里触发 setHtml 循环并打断光标
+    if (v !== stored && !(isEmptyHtml(v) && isEmptyHtml(stored))) editor.setHtml(toDisplayHtml(v ?? ''))
   },
 )
 
