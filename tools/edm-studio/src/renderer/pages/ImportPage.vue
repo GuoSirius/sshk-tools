@@ -374,7 +374,10 @@ async function generate(): Promise<void> {
       </section>
 
       <!-- 第二步：推荐 -->
-      <section v-show="step === 2" class="wizard-section">
+      <!-- 第二步：AI 推导/回填等待期间遮罩盖住整个区域（loading 分场合规范：区域级等待用遮罩，2026-12-04 定版） -->
+      <section v-show="step === 2" class="wizard-section"
+               v-loading="w.refining.value || w.mappingLoading.value"
+               :element-loading-text="w.mappingLoading.value ? 'AI 回填解析中，请稍候…' : 'AI 推导中，请稍候…'">
         <el-form label-width="auto">
           <el-form-item>
             <template #label>品牌<LabelHint detail="模板/片段推荐只在所选品牌（含跨品牌回退）的资产内进行" /></template>
@@ -387,7 +390,7 @@ async function generate(): Promise<void> {
                   :value="b.code"
                 />
               </el-select>
-              <el-button plain type="primary" :loading="w.refining.value" @click="w.derive()">重新推导</el-button>
+              <el-button plain type="primary" @click="w.derive()">重新推导</el-button>
             </div>
             <div v-if="brandReason" class="muted brand-reason">{{ brandReason }}</div>
           </el-form-item>
@@ -438,8 +441,10 @@ async function generate(): Promise<void> {
         </div>
       </section>
 
-      <!-- 第三步：字段确认（plans/15 v7 P3：插槽块化——模板数据独立分组，片段按插槽划区组织、行内「片段数据」展开编辑） -->
-      <section v-show="step === 3" class="wizard-section">
+      <!-- 第三步：字段确认（plans/15 v7 P3 插槽块化）；重新映射（LLM 回填）/预览渲染期间遮罩盖住区域（loading 分场合规范） -->
+      <section v-show="step === 3" class="wizard-section"
+               v-loading="w.mappingLoading.value || previewing"
+               :element-loading-text="previewing ? '渲染预览中…' : 'AI 回填解析中，请稍候…'">
         <el-tabs v-model="step3Tab" @tab-change="onStep3TabChange">
           <el-tab-pane label="数据与顺序" name="data">
             <el-alert
@@ -467,7 +472,7 @@ async function generate(): Promise<void> {
           <el-tab-pane label="效果预览" name="preview">
             <div class="step3-preview-bar">
               <el-alert type="info" show-icon :closable="false" title="按当前表单数据与片段顺序渲染（不落库）。修改数据或顺序后点刷新，确认无误再生成。" />
-              <el-button type="primary" plain :loading="previewing" @click="refreshPreview">刷新预览</el-button>
+              <el-button type="primary" plain @click="refreshPreview">刷新预览</el-button>
             </div>
             <iframe v-if="previewHtml" class="step3-preview" :srcdoc="previewHtml" />
             <el-empty v-else description="点「刷新预览」查看当前组装效果" :image-size="60" />
@@ -475,8 +480,8 @@ async function generate(): Promise<void> {
         </el-tabs>
       </section>
 
-      <!-- 第四步：生成 -->
-      <section v-show="step === 4" class="wizard-section">
+      <!-- 第四步：生成中遮罩盖住区域（loading 分场合规范） -->
+      <section v-show="step === 4" class="wizard-section" v-loading="generating" element-loading-text="生成邮件中，请稍候…">
         <el-descriptions :column="1" border>
           <el-descriptions-item label="Excel">{{ w.excelBook.value?.name }}</el-descriptions-item>
           <el-descriptions-item label="效果图">{{ w.effectImages.value.length }} 张</el-descriptions-item>
@@ -491,9 +496,10 @@ async function generate(): Promise<void> {
     </div>
 
     <div class="page-foot">
-      <el-button v-if="step > 1" @click="step--">上一步</el-button>
-      <el-button v-if="step < 4" type="primary" :disabled="!canNext" :loading="w.mappingLoading.value || w.refining.value" @click="nextStep">下一步</el-button>
-      <el-button v-if="step === 4" type="success" :loading="generating" @click="generate">生成邮件</el-button>
+      <el-button v-if="step > 1" :disabled="generating || w.mappingLoading.value || w.refining.value" @click="step--">上一步</el-button>
+      <!-- 等待表达由 step 区域遮罩承担；页脚在遮罩外，等待期间一律 disabled（loading 分场合规范） -->
+      <el-button v-if="step < 4" type="primary" :disabled="!canNext || w.mappingLoading.value || w.refining.value" @click="nextStep">下一步</el-button>
+      <el-button v-if="step === 4" type="success" :disabled="generating" @click="generate">生成邮件</el-button>
     </div>
   </div>
 </template>
