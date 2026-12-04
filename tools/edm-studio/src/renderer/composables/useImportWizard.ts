@@ -10,6 +10,7 @@ import type { ExcelBook, ExcelCell } from '../../core/import-excel'
 import type { EdmCatalog, CatalogVersion, CatalogBrand, CatalogFamily } from '../../core/catalog-union'
 import { recommendFromCatalog, type RecommendResult } from '../../core/import-recommend'
 import { buildContactSheet } from './sample-sheet'
+import type { PlacementItem, SlotDef } from '../compose-types'
 import type { SkeletonSuggestion } from '../../core/import-skeleton'
 
 /** 效果图（仅本地预览留档，不参与上传）。url=dataURL 预览——localres:// 白名单不含任意本地路径，直读必加载失败 */
@@ -276,6 +277,69 @@ export function useImportWizard() {
     sortFragmentsBySlot()
   }
 
+  // ── 第三步插槽块装配（plans/15 v7 P3：片段按插槽划区组织，交互对齐邮件组装）──
+  /** 模板 njk slot_*（core/slots 唯一真相源，经 content:templateSlots 带出）；空 = 回退 header/body/footer 三块 */
+  const templateSlots = ref<string[]>([])
+  const slotDefs = computed<SlotDef[]>(() =>
+    templateSlots.value.length ? templateSlots.value.map((k) => ({ key: k })) : [{ key: 'header' }, { key: 'body' }, { key: 'footer' }],
+  )
+  /** 装配态（uid = 片段版本 path，与 mappingGroups key 对齐）；slot/order 在此编辑，bindings 生成直接消费 */
+  const placements = ref<PlacementItem[]>([])
+
+  /** slot 内顺序归一化：order 重排为该插槽内的 0..n 序号 */
+  function normalizeOrder(list: PlacementItem[]): PlacementItem[] {
+    const counters = new Map<string, number>()
+    return list.map((p) => {
+      const n = counters.get(p.slot) ?? 0
+      counters.set(p.slot, n + 1)
+      return { ...p, order: n }
+    })
+  }
+
+  /** 由 selectedFragments 构建/重建装配态（buildMapping 时进入第三步调用） */
+  function buildPlacements(): void {
+    placements.value = normalizeOrder(
+      selectedFragments.value.map((f) => ({
+        uid: f.version.path,
+        fragmentId: f.version.entityId,
+        label: `${f.family.code}/${f.version.dir || 'default'}`,
+        slot: slotOf(f.version),
+        order: 0,
+      })),
+    )
+  }
+
+  /** 装配板编辑回写：移除→取消选中；新增（区块头下拉就地添加）→加入选中并补字段组；slot/order 保留在 placements */
+  function onPlacementsChange(list: PlacementItem[]): void {
+    placements.value = normalizeOrder(list)
+    const paths = new Set(placements.value.map((p) => p.uid))
+    selectedFragments.value = selectedFragments.value.filter((f) => paths.has(f.version.path))
+    for (const p of placements.value) {
+      if (selectedFragments.value.some((f) => f.version.path === p.uid)) continue
+      const item = allBrandFragmentItems.value.find((x) => x.version.path === p.uid)
+      if (item) selectedFragments.value.push(item)
+    }
+    syncMappingGroups()
+  }
+
+  /** 字段组增量同步：保留已编辑值，仅补新增片段/移除消失片段的组（区别于 buildMapping 的全量重建+LLM） */
+  function syncMappingGroups(): void {
+    const targets = collectTargets()
+    mappingGroups.value = targets.map((t) => {
+      const exist = mappingGroups.value.find((g) => g.key === t.key)
+      if (exist) return exist
+      return { key: t.key, label: t.label, fields: localMatch(t.fields, cells.value) }
+    })
+  }
+
+  /** 装配板片段下拉（区块头就地添加用）：品牌内全部片段版本 */
+  const fragmentBoardOptions = computed(() =>
+    allBrandFragmentItems.value.map((x) => ({
+      id: x.version.path,
+      label: `${x.family.code}/${x.version.dir || 'default'}（${slotOf(x.version)}）`,
+    })),
+  )
+
   function refreshRecommend(auto = false): void {
     if (!catalog.value) return
     let res = runRecommend(selectedBrand.value)
@@ -310,6 +374,19 @@ export function useImportWizard() {
     programmaticTplPath = null
     if (programmed || !t) return
     refreshRecommend(true)
+  })
+
+  /** 模板切换后拉取 njk slot_*（#213 唯一真相源）；失败保持回退三插槽，不阻断 */
+  watch(selectedTemplate, async (t) => {
+    templateSlots.value = []
+    if (!t) return
+    try {
+      templateSlots.value = await api<string[]>('content:templateSlots', {
+        source: t.version.sourceRoot,
+        // 版本根相对路径：brand/kind/family/[dir/]njk 文件名（version.source = findSource 找到的 njk 名）
+        file: `${t.brand.code}/template/${t.family.code}/${t.version.dir ? `${t.version.dir}/` : ''}${t.version.source}`,
+      })
+    } catch { /* 保持回退三插槽 */ }
   })
 
   function rederiveLocal(): void {
@@ -549,6 +626,8 @@ export function useImportWizard() {
   async function buildMapping(): Promise<void> {
     const targets = collectTargets()
     if (!targets.length) { ElMessage.warning('请先选择模板版本'); return }
+    // 第三步插槽块装配态（uid=版本 path，与 mappingGroups key 对齐）
+    buildPlacements()
     const headers = excelBook.value?.sheets.find((s) => s.name === activeSheet.value)?.headers ?? []
     const cellList = cells.value
 
@@ -620,6 +699,8 @@ export function useImportWizard() {
     catalog, selectedBrand, recommend, brandTouched,
     selectedTemplate, selectedFragments, mappingGroups, skeletons,
     setFragmentSelection,
+    // 第三步插槽块装配（plans/15 v7 P3）
+    slotDefs, placements, onPlacementsChange, fragmentBoardOptions,
     // 切图上传
     cutUpload, uploadingCuts, uploadCuts,
     // 推导（含 AI 升级）

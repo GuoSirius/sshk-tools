@@ -11,7 +11,9 @@ import { UploadTargetDialog, createHostImageLibrary } from '@sshk/file-picker'
 import { api } from '../tool-api'
 import { host } from '../host'
 import { useToolId } from '@sshk/ui-kit'
-import { useImportWizard, fieldValueToData, type CutUploader, type MappingField } from '../composables/useImportWizard'
+import { useImportWizard, fieldValueToData, type CutUploader } from '../composables/useImportWizard'
+import ComposeEditor from '../components/ComposeEditor.vue'
+import ImportGroupTable from '../components/ImportGroupTable.vue'
 import { dataUrlToFile } from '../../core/inline-images'
 import { brandSkeleton, fragmentFamilySkeleton, templateFamilySkeleton, type SkeletonSuggestion } from '../../core/import-skeleton'
 
@@ -109,43 +111,14 @@ const fragPathModel = computed<string[]>({
   set: (paths) => w.setFragmentSelection(paths),
 })
 
-/* ── 第三步按字段类型渲染（2026-12-03 用户要求：按模板/片段的表单设计渲染，不全是文本框） ── */
-/** 复合类型（多选/图片列表）值存 JSON 字符串 ↔ 编辑时还原为字符串数组 */
-function parseList(v: string): string[] {
-  try {
-    const a = JSON.parse(v) as unknown
-    return Array.isArray(a) ? a.map((x) => String(x)) : v ? [v] : []
-  } catch { return v ? [v] : [] }
-}
-/** repeater 值存 JSON 对象数组 ↔ 编辑时逐格写回 */
-function repeaterRows(f: MappingField): Record<string, string>[] {
-  try {
-    const a = JSON.parse(f.value) as unknown
-    return Array.isArray(a) ? (a as Record<string, string>[]) : []
-  } catch { return [] }
-}
-function setRepeaterCell(f: MappingField, i: number, key: string, val: string): void {
-  const rows = repeaterRows(f)
-  if (!rows[i]) return
-  rows[i]![key] = val
-  f.value = JSON.stringify(rows)
-}
-function addRepeaterRow(f: MappingField): void {
-  const rows = repeaterRows(f)
-  const blank: Record<string, string> = {}
-  for (const s of f.itemFields ?? []) blank[s.key] = ''
-  rows.push(blank)
-  f.value = JSON.stringify(rows)
-}
-function removeRepeaterRow(f: MappingField, i: number): void {
-  const rows = repeaterRows(f)
-  rows.splice(i, 1)
-  f.value = JSON.stringify(rows)
-}
+/* ── 第三步插槽块（plans/15 v7 P3）：字段表控件收敛进 ImportGroupTable，宿主只管装配态接线 ── */
 /** 已上传切图 URL 供 image/image-list 字段挑选 */
 const cutUrls = computed(() => w.cutUpload.value?.urls ?? [])
-function cutName(u: string): string {
-  try { return decodeURIComponent(u.split('/').pop() ?? u) } catch { return u }
+/** 模板字段组（「模板数据」独立分组） */
+const templateGroup = computed(() => w.mappingGroups.value.find((g) => g.key === 'template') ?? null)
+/** 装配行 → 字段组（uid = 片段版本 path） */
+function groupOf(uid: string) {
+  return w.mappingGroups.value.find((g) => g.key === uid) ?? null
 }
 
 /** 品牌下拉文案：带资产数与来源，空的壳品牌一眼可见（demo 实锤教训） */
@@ -231,22 +204,19 @@ async function generate(): Promise<void> {
     for (const m of tplGroup?.fields ?? []) data[m.key] = fieldValueToData(m)
     let urlCursor = assignImages(tplGroup?.fields ?? [], data, 0)
 
-    // plans/15 端到端修复：
+    // plans/15 端到端修复 + v7 P3：
     // - templateVersionId / fragmentVersionId 用 catalog 的确定性 DB id（不是文件路径）；
-    // - 选中片段落成 bindings（原来为空 → 片段从未进产物）；
+    // - bindings 来自第三步装配态 placements（插槽块编辑的 slot/order 即最终产物顺序）；
     // - mail:generate 参数名是 _id（原来写 id → 永远查不到邮件）。
-    const bindings = w.selectedFragments.value.map((f, i) => {
-      const g = w.mappingGroups.value.find((x) => x.key === f.version.path)
+    const bindings = w.placements.value.map((p) => {
+      const g = w.mappingGroups.value.find((x) => x.key === p.uid)
       const fData: Record<string, unknown> = {}
       for (const m of g?.fields ?? []) fData[m.key] = fieldValueToData(m)
       urlCursor = assignImages(g?.fields ?? [], fData, urlCursor)
-      // 顶层 slot/order（plans/15 v7：meta.ai 段已删）
-      const slot = typeof f.version.meta['slot'] === 'string' ? f.version.meta['slot'] : 'body'
-      const order = typeof f.version.meta['order'] === 'number' ? f.version.meta['order'] : i + 1
       return {
-        slot,
-        fragmentVersionId: f.version.entityId,
-        order,
+        slot: p.slot,
+        fragmentVersionId: p.fragmentId,
+        order: p.order,
         data: fData,
       }
     })
@@ -425,87 +395,28 @@ async function generate(): Promise<void> {
         </div>
       </section>
 
-      <!-- 第三步：字段确认（2026-12-03 定版：模板 + 每个选中片段分组映射，按表单设计渲染控件，数据以 Excel 为主、效果图识别为辅） -->
+      <!-- 第三步：字段确认（plans/15 v7 P3：插槽块化——模板数据独立分组，片段按插槽划区组织、行内「片段数据」展开编辑） -->
       <section v-show="step === 3" class="wizard-section">
         <el-alert
           type="info" show-icon :closable="false"
-          title="取值口径：数据与文案以 Excel 为主；Excel 缺失的字段由 AI 识别效果图文字补齐（来源列可追溯）。字段控件按片段/模板的表单设计渲染，请逐组确认。"
+          title="取值口径：效果图管结构对应（品牌/片段/字段映射），Excel 管文案内容（缺失才 OCR 补齐）；页头/页尾直接使用示例数据。点「片段数据」展开编辑，拖拽 ≡ 区块内排序。"
         />
-        <template v-for="g in w.mappingGroups.value" :key="g.key">
-          <div class="section-title">{{ g.label }}</div>
-          <el-table :data="g.fields" size="small" class="mapping-table">
-            <el-table-column prop="label" label="字段" width="160">
-              <template #default="{ row }">
-                {{ row.label }}
-                <el-tag v-if="row.required" type="danger" size="small" class="req-tag">必填</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="key" label="Key" width="130" show-overflow-tooltip />
-            <el-table-column prop="source" label="来源" width="120" />
-            <el-table-column label="值" min-width="300">
-              <template #default="{ row }">
-                <el-select
-                  v-if="row.type === 'select' || row.type === 'radio'"
-                  :model-value="row.value" size="small" clearable
-                  :placeholder="row.placeholder || '请选择'"
-                  @update:model-value="row.value = $event"
-                >
-                  <el-option v-for="o in row.options" :key="o.value" :label="o.label" :value="o.value" />
-                </el-select>
-                <el-select
-                  v-else-if="row.type === 'checkbox' || row.type === 'select-multi'"
-                  :model-value="parseList(row.value)" multiple size="small"
-                  :placeholder="row.placeholder || '请选择'"
-                  @update:model-value="row.value = JSON.stringify($event)"
-                >
-                  <el-option v-for="o in row.options" :key="o.value" :label="o.label" :value="o.value" />
-                </el-select>
-                <el-select
-                  v-else-if="row.type === 'image'"
-                  :model-value="row.value" size="small" filterable allow-create clearable
-                  placeholder="从已上传切图选择，或手填图片 URL"
-                  @update:model-value="row.value = $event"
-                >
-                  <el-option v-for="u in cutUrls" :key="u" :label="cutName(u)" :value="u" />
-                </el-select>
-                <el-select
-                  v-else-if="row.type === 'image-list'"
-                  :model-value="parseList(row.value)" multiple size="small" filterable allow-create
-                  placeholder="从已上传切图选择（可多选）"
-                  @update:model-value="row.value = JSON.stringify($event)"
-                >
-                  <el-option v-for="u in cutUrls" :key="u" :label="cutName(u)" :value="u" />
-                </el-select>
-                <el-input
-                  v-else-if="row.type === 'textarea' || row.type === 'richtext'"
-                  v-model="row.value" type="textarea" :autosize="{ minRows: 1, maxRows: 5 }"
-                  size="small" :placeholder="row.placeholder || '文案内容'"
-                />
-                <div v-else-if="row.type === 'repeater'" class="repeater">
-                  <div v-for="(r, i) in repeaterRows(row)" :key="i" class="repeater-row">
-                    <el-input
-                      v-for="sub in row.itemFields" :key="sub.key"
-                      :model-value="r[sub.key]" size="small" :placeholder="sub.label"
-                      @update:model-value="setRepeaterCell(row, i, sub.key, $event)"
-                    />
-                    <el-button
-                      size="small" text type="danger"
-                      :disabled="repeaterRows(row).length <= (row.minRows ?? 0)"
-                      @click="removeRepeaterRow(row, i)"
-                    >删除</el-button>
-                  </div>
-                  <el-button
-                    size="small" text type="primary"
-                    :disabled="row.maxRows != null && repeaterRows(row).length >= row.maxRows"
-                    @click="addRepeaterRow(row)"
-                  >+ 添加一行</el-button>
-                </div>
-                <el-input v-model="row.value" size="small" />
-              </template>
-            </el-table-column>
-          </el-table>
-        </template>
-        <el-empty v-if="!w.mappingGroups.value.length" description="请先在第二步选择模板与片段" />
+        <div class="section-title">模板数据</div>
+        <ImportGroupTable v-if="templateGroup" :group="templateGroup" :cut-urls="cutUrls" />
+        <el-empty v-else description="所选模板没有可填字段" :image-size="60" />
+        <div class="section-title">片段装配（页头/正文/页尾按插槽分区；可拖拽排序、跨插槽移动，区块头下拉可就地添加片段）</div>
+        <ComposeEditor
+          :model-value="w.placements.value"
+          :slots="w.slotDefs.value"
+          :fragment-options="w.fragmentBoardOptions.value"
+          inline-data
+          @update:model-value="w.onPlacementsChange"
+        >
+          <template #data="{ item }">
+            <ImportGroupTable v-if="groupOf(item.uid)" :group="groupOf(item.uid)!" :cut-urls="cutUrls" />
+          </template>
+        </ComposeEditor>
+        <el-empty v-if="!w.placements.value.length" description="还没有片段——第二步勾选，或点区块头下拉就地添加" :image-size="60" />
         <el-button type="primary" plain @click="w.buildMapping()">重新映射</el-button>
       </section>
 
@@ -560,15 +471,12 @@ async function generate(): Promise<void> {
   box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
 }
 .skeleton-card { margin-top: var(--sshk-gap-sm); padding: var(--sshk-gap-md); border: 1px dashed var(--el-border-color); border-radius: 4px; }
-.mapping-table { margin: var(--sshk-gap-md) 0; }
 /* 「全部片段」手动增删：select 占满行宽 */
 .frag-manage { margin-top: var(--sshk-gap-md); }
 .frag-manage .el-select { width: 100%; }
-/* 第三步按类型渲染的控件与 repeater 行 */
-.req-tag { margin-left: 4px; }
-.mapping-table .el-select { width: 100%; }
-.repeater { display: flex; flex-direction: column; gap: 4px; }
-.repeater-row { display: flex; align-items: center; gap: 4px; }
-.repeater-row .el-input { flex: 1; min-width: 0; }
-.repeater-row .el-button { flex: none; }
+/* 第三步插槽块：装配板自身高度（ComposeEditor 默认 100% 依赖父容器，这里是流式区改为自适应） */
+.wizard-section :deep(.compose) { height: auto; }
+.wizard-section :deep(.blocks) { overflow: visible; flex: none; }
+/* 重新映射按钮与装配区留间距 */
+.wizard-section > .el-button { margin-top: var(--sshk-gap-sm); }
 </style>

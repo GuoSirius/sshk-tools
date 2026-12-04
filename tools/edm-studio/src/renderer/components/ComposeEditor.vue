@@ -25,10 +25,12 @@ const props = withDefaults(
     modelValue: PlacementItem[]
     readonly?: boolean
     mailMode?: boolean
+    /** 行内数据面板模式（plans/15 v7 P3 导入向导第三步）：「片段数据」就地展开插槽，内容由宿主 #data 提供 */
+    inlineData?: boolean
     /** 备注名校验失败（保存尝试后仍未填）的 placement uid 集合，标红输入框 */
     aliasErrors?: Set<string>
   }>(),
-  { readonly: false, mailMode: false, aliasErrors: () => new Set<string>() },
+  { readonly: false, mailMode: false, inlineData: false, aliasErrors: () => new Set<string>() },
 )
 const emit = defineEmits<{
   (e: 'update:modelValue', v: PlacementItem[]): void
@@ -47,6 +49,22 @@ function toggleBlock(key: string): void {
   else next.add(key)
   collapsedKeys.value = next
 }
+
+/** 行内数据面板展开态（inlineData 模式）：uid 集合，本地态不影响 placement 数据 */
+const expandedUids = ref<Set<string>>(new Set())
+function toggleDataPanel(uid: string): void {
+  const next = new Set(expandedUids.value)
+  if (next.has(uid)) next.delete(uid)
+  else next.add(uid)
+  expandedUids.value = next
+}
+watch(() => props.modelValue, (list) => {
+  // 移除的 placement 顺手收起面板，防悬空展开项
+  const alive = new Set(list.map((p) => p.uid))
+  if ([...expandedUids.value].some((u) => !alive.has(u))) {
+    expandedUids.value = new Set([...expandedUids.value].filter((u) => alive.has(u)))
+  }
+})
 
 /** #213：slot 类型已取消，所有片段可应用到任何插槽（可用范围由 policy 在来源侧限定） */
 function pickOptions(_slotKey: string): FragmentOption[] {
@@ -80,9 +98,16 @@ function addPlacement(slotKey: string): void {
     ElMessage.warning('请先选择片段')
     return
   }
+  // inlineData（导入向导）模式：uid=片段 id（与字段组 key 对齐），同片段不重复添加；
+  // mail 组装模式：uid 仍用时间戳序号，支持同片段多次摆放
+  const uid = props.inlineData ? opt.id : `p_${Date.now()}_${uidSeed++}`
+  if (props.inlineData && props.modelValue.some((p) => p.uid === uid)) {
+    ElMessage.warning('该片段已在装配中')
+    return
+  }
   emitChange([
     ...props.modelValue,
-    { uid: `p_${Date.now()}_${uidSeed++}`, fragmentId: opt.id, label: opt.label, slot: slotKey, order: itemsOf(slotKey).length },
+    { uid, fragmentId: opt.id, label: opt.label, slot: slotKey, order: itemsOf(slotKey).length },
   ])
   // 连续添加保留该区块的片段选择
 }
@@ -151,25 +176,37 @@ function setAlias(p: PlacementItem, v: string): void {
           class="block-body"
           @update:model-value="(arr: PlacementItem[]) => onSlotReorder(s.key, arr)"
         >
-          <div v-for="p in itemsOf(s.key)" :key="p.uid" class="placement">
-            <span class="handle" title="拖拽排序"><el-icon><Rank /></el-icon></span>
-            <span class="lbl" :title="p.label">{{ p.label }}</span>
-            <!-- 备注名（2026-11-25 用户反馈：替代原「次数」，区分同片段多次使用；仅 mail 场景可编辑保存 -->
-            <el-input
-              v-if="mailMode"
-              :model-value="p.alias"
-              size="small"
-              clearable
-              placeholder="备注名"
-              class="alias"
-              :class="{ 'alias-error': aliasErrors.has(p.uid) }"
-              @update:model-value="(v: string) => setAlias(p, v)"
-            />
-            <el-select :model-value="p.slot" size="small" class="slot-sel" @update:model-value="(v: string) => moveTo(p, v)">
-              <el-option v-for="s2 in slots" :key="s2.key" :value="s2.key" :label="`→ ${s2.label || s2.key}`" />
-            </el-select>
-            <el-button v-if="mailMode" size="small" text type="primary" @click="emit('editData', p)">片段数据</el-button>
-            <el-button v-if="!readonly" size="small" text type="danger" :icon="Delete" @click="removePlacement(p)" />
+          <div v-for="p in itemsOf(s.key)" :key="p.uid" class="placement-wrap">
+            <div class="placement">
+              <span class="handle" title="拖拽排序"><el-icon><Rank /></el-icon></span>
+              <span class="lbl" :title="p.label">{{ p.label }}</span>
+              <!-- 备注名（2026-11-25 用户反馈：替代原「次数」，区分同片段多次使用；仅 mail 场景可编辑保存 -->
+              <el-input
+                v-if="mailMode"
+                :model-value="p.alias"
+                size="small"
+                clearable
+                placeholder="备注名"
+                class="alias"
+                :class="{ 'alias-error': aliasErrors.has(p.uid) }"
+                @update:model-value="(v: string) => setAlias(p, v)"
+              />
+              <el-select :model-value="p.slot" size="small" class="slot-sel" @update:model-value="(v: string) => moveTo(p, v)">
+                <el-option v-for="s2 in slots" :key="s2.key" :value="s2.key" :label="`→ ${s2.label || s2.key}`" />
+              </el-select>
+              <el-button
+                v-if="mailMode || inlineData"
+                size="small"
+                :type="inlineData && expandedUids.has(p.uid) ? 'warning' : 'primary'"
+                text
+                @click="() => { if (inlineData) toggleDataPanel(p.uid); else emit('editData', p) }"
+              >片段数据</el-button>
+              <el-button v-if="!readonly" size="small" text type="danger" :icon="Delete" @click="removePlacement(p)" />
+            </div>
+            <!-- 行内数据面板（inlineData 模式）：内容由宿主提供（导入向导=字段映射表） -->
+            <div v-if="inlineData && expandedUids.has(p.uid)" class="data-panel">
+              <slot name="data" :item="p" />
+            </div>
           </div>
         </VueDraggable>
         <div v-else-if="!collapsedKeys.has(s.key)" class="block-empty">空区块 —— 在上方选择片段后「添加」</div>
@@ -195,8 +232,10 @@ function setAlias(p: PlacementItem, v: string): void {
 .head-pick { width: 200px; flex: none; }
 .block-count { margin-left: auto; font-size: 12px; opacity: .6; white-space: nowrap; }
 .block-body { display: flex; flex-direction: column; }
-.placement { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-top: 1px solid rgba(128,128,128,.12); font-size: 13px; }
-.placement:first-child { border-top: none; }
+.placement-wrap { border-top: 1px solid rgba(128,128,128,.12); }
+.placement-wrap:first-child { border-top: none; }
+.placement { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: 13px; }
+.data-panel { padding: 6px 10px 10px 34px; background: var(--el-fill-color-lighter, rgba(128,128,128,.06)); border-top: 1px dashed rgba(128,128,128,.15); }
 .handle { cursor: grab; color: var(--el-text-color-secondary); display: inline-flex; padding: 2px; border-radius: 4px; }
 .handle:hover { color: var(--el-color-primary); background: var(--el-fill-color-light); }
 .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
