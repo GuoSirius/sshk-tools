@@ -3,7 +3,7 @@
  * plans/15：EDM 文件导入向导——Excel / 效果图 / 切图目录 / 上传目标 / 模型厂商+模型
  * → 品牌/模板/片段推荐 → 字段确认 → 生成邮件。渲染引擎零改动。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Check } from '@element-plus/icons-vue'
 import { ImagePickField, LabelHint, PickField, ProviderModelSelect, useToolNav } from '@sshk/ui-kit'
@@ -84,13 +84,19 @@ function onTargetConfirm(payload: { source: unknown; target: unknown }): void {
 }
 
 async function nextStep(): Promise<void> {
-  if (!canNext.value || w.mappingLoading.value || w.refining.value) return // 防误操作：解析/回填/推导进行中禁跳步
-  // 进第二步：本地推导 + 自动选中；本地低置信且已配模型时升级 AI 推导（2026-12-03 定版交互）
+  if (!canNext.value || w.refining.value) return // 防误操作：AI 推导进行中禁跳步
+  // 进第二步：开始推导品牌/片段（不符合可点「重新推导」重试，2026-12-04 用户定版时机口径）
   if (step.value === 1) void w.derive()
-  // 进第三步：await 回填完成（按钮转圈防重复点击；LLM 回填可达十几秒，完成后才展示数据组）
-  if (step.value === 2) await w.buildMapping()
+  // 进第三步：跳步即返回，数据解析/回填由「进入第三步」的 watch 触发（阶段归属正确：解析回填属于第三步，
+  // 不理想时点第三步内「重新解析回填」重试，无需返回上级再进）
   step.value = Math.min(4, step.value + 1)
 }
+
+/* 阶段时机（2026-12-04 用户定版）：进入第三步后才开始数据解析/回填——
+ * 仅在还没有映射数据时自动执行（手改数据不被来回切步冲掉）；重试走「重新解析回填」按钮。 */
+watch(step, (n) => {
+  if (n === 3 && w.mappingGroups.value.length === 0) void w.buildMapping()
+})
 
 function toggleFragment(item: { brand: unknown; family: unknown; version: { path: string } }): void {
   const list = w.selectedFragments.value
@@ -374,10 +380,10 @@ async function generate(): Promise<void> {
       </section>
 
       <!-- 第二步：推荐 -->
-      <!-- 第二步：AI 推导/回填等待期间遮罩盖住整个区域（loading 分场合规范：区域级等待用遮罩，2026-12-04 定版） -->
+      <!-- 第二步：AI 推导等待期间遮罩盖住整个区域（回填属于第三步，此处不盖；loading 分场合规范） -->
       <section v-show="step === 2" class="wizard-section"
-               v-loading="w.refining.value || w.mappingLoading.value"
-               :element-loading-text="w.mappingLoading.value ? 'AI 回填解析中，请稍候…' : 'AI 推导中，请稍候…'">
+               v-loading="w.refining.value"
+               element-loading-text="AI 推导中，请稍候…">
         <el-form label-width="auto">
           <el-form-item>
             <template #label>品牌<LabelHint detail="模板/片段推荐只在所选品牌（含跨品牌回退）的资产内进行" /></template>
@@ -467,7 +473,7 @@ async function generate(): Promise<void> {
               </template>
             </ComposeEditor>
             <el-empty v-if="!w.placements.value.length" description="还没有片段——第二步勾选，或点区块头下拉就地添加" :image-size="60" />
-            <el-button type="primary" plain @click="w.buildMapping()">重新映射</el-button>
+            <el-button type="primary" plain @click="w.buildMapping()">重新解析回填</el-button>
           </el-tab-pane>
           <el-tab-pane label="效果预览" name="preview">
             <div class="step3-preview-bar">

@@ -110,6 +110,7 @@ export function fieldSplitRules(extra?: readonly string[]): string {
     'detailImageLists（文献详情图）/ image-list（图片列表）：每个 URL/切图一项，顺序与效果图从上到下/从左到右一致。',
     'lists（图文卡 image-card）：每张卡片一行对象 {image,title,description,link,buttonText}——image 用切图清单对应 URL、title/description 取 Excel 对应文案、link 取该卡「XX 按钮加链接」的 URL、buttonText 取按钮文字（Download/Learn More/Read More）；卡片数=效果图并排卡片数。',
     '所有 repeater/table：行数由效果图实际记录数决定（不是由 Excel 单元格数决定）；每行必须是对象且键严格等于 itemFields/columns 的 key；缺值给空字符串，不许用「…」占位或编造。',
+    '多段混合格（Excel 单元格内含多段文字，以换行/空行分隔）：逐段识别语义后分别回填，一段都不许丢——栏目标题填容器 title 字段；卡片大标题填行内 title；标题之外的正文段落（通常 1~3 段，可能含「型号 | 说明」行）整段保留换行填入行内 description；只有图/链接的说明文字（配图/加链接）不进 description。图卡素材常见形态「栏目标题⏎卡片标题⏎描述段落⏎⏎另一张卡…」同格混排多张卡时，按空行分界拆成多行，每行各自的标题/描述对号入座。',
     ...(extra ?? []),
   ].join('\n')
 }
