@@ -8,7 +8,7 @@ import { api, llmApi, type LlmProviderLite, type LlmContentPart } from '../tool-
 import { host } from '../host'
 import { applyDefaults, normalizeFields, validateModel, type FieldDef } from '@sshk/form-schema'
 import type { ExcelBook } from '../../core/import-excel'
-import { fieldSpecOf, groupExcelRows } from '../../core/import-llm-spec'
+import { coerceFieldValueFor, fieldSpecOf, groupExcelRows } from '../../core/import-llm-spec'
 import type { EdmCatalog, CatalogVersion, CatalogBrand, CatalogFamily } from '../../core/catalog-union'
 import { recommendFromCatalog, type RecommendResult } from '../../core/import-recommend'
 import { buildContactSheet } from './sample-sheet'
@@ -17,29 +17,6 @@ import type { SkeletonSuggestion } from '../../core/import-skeleton'
 
 /** 效果图（仅本地预览留档，不参与上传）。url=dataURL 预览——localres:// 白名单不含任意本地路径，直读必加载失败 */
 export interface WizardImage { path: string; name: string; url: string }
-
-/** 数组类控件（值 = 数组）：AI 回填/类型清洗按此判断（与 form-schema ARRAY_TYPES 同口径） */
-const ARRAY_FIELD_TYPES: ReadonlySet<string> = new Set(['repeater', 'table', 'image-list', 'select-multi', 'checkbox'])
-
-/** 复合字段值清洗：数组直收；JSON 字符串还原数组；单值包一层数组——杜绝 [object Object] 落库 */
-function coerceArrayValue(v: unknown): unknown[] {
-  if (Array.isArray(v)) return v
-  if (typeof v === 'string' && v.trim()) {
-    try {
-      const p = JSON.parse(v) as unknown
-      if (Array.isArray(p)) return p
-    } catch { /* 非 JSON 串，按单值处理 */ }
-    return [v]
-  }
-  return v == null || v === '' ? [] : [v]
-}
-
-/** 字段值清洗（LLM 回填用）：数组类走 coerceArrayValue；标量字段拒收对象/数组（防 [object Object]），返回 undefined 表示不可用 */
-function coerceFieldValue(f: FieldDef, v: unknown): unknown {
-  if (ARRAY_FIELD_TYPES.has(f.type)) return coerceArrayValue(v)
-  if (v == null || typeof v === 'object') return undefined
-  return String(v)
-}
 
 /** 字段映射分组（2026-12-03 用户定版）：模板一组 + 每个选中片段各一组，第三步逐组确认。
  * 2026-12-04 用户定版：每组按表单设计原样渲染（FormFieldRenderer），数据走原生对象——
@@ -669,18 +646,19 @@ export function useImportWizard() {
       const prompt = [
         '你是 EDM 邮件内容填充助手。附图是目标邮件的效果图（成品完整视觉稿），它已经把布局和每块内容展示得很清楚。',
         '任务：为「模板 + 每个正文片段」的表单字段填值。严格执行以下方法：',
-        '① 对号入座：先在效果图里认出每个片段对应的区块，再判断区块内每个控件对应哪部分内容（标题/段落/列表项/图片/链接按钮）；拿不准就参考该片段的结构信息（字段 label/placeholder）。',
+        '① 对号入座：先在效果图里认出每个片段对应的区块，再判断区块内每个控件对应哪部分内容（标题/段落/列表项/图片/链接按钮）；拿不准就参考该片段的结构信息（字段 label/placeholder）。每个字段只填进 target 与它匹配的那一组；归属判断不清的字段一律留空字符串，宁缺毋滥，绝不把别区块的内容塞进来。',
         '② 文案以 Excel 为准（效果图 OCR 不准，仅兜底）：Excel 单元格是原始素材，不是直接复制粘贴——必须按片段的表单结构和效果图，把文案整理、拆分后回填到对应控件。',
-        '③ 列表类字段（type=repeater/table）必须逐项拆分新增：效果图里有几条记录（几篇文章/几个产品/几行数据），value 就输出几行对象；每行严格按 itemFields/columns 的 key 组对象（缺的子键给空字符串），绝不能把整段文本或多个单元格内容塞进一个控件。',
-        '④ 链接对号入座（三种形态都要识别）：单元格 link=该格超链接地址；value 里 http(s) 开头的纯 URL 文本；以及「说明文字+URL」混合格（如 "banner 加链接：https://…"、"Read the Full Research Insights 按钮加链接：https://…"）——说明文字指明了链接的归属（哪个片段的哪个控件/按钮），要填的值只是其中的 URL，说明文字本身不要填进任何控件。把拆出的 URL 对应到 url 类字段或 repeater 行内的链接子字段（如「查看原文/报名/Download/Learn More」按钮的跳转地址）；同一 URL 被多个控件共用（如"左侧图片和 Download 按钮加链接"）时逐个字段都填上；不要把链接当普通文案填，也不要张冠李戴到别的行。',
+        `Excel 的真实形态（重要，务必按此理解）：${headers.length ? `首行是表头：${JSON.stringify(headers)}。` : '它没有表头，是一份「按效果图区块组织的制作素材清单」——每行是某个区块的素材说明：可能是图片描述、可能是文案、可能是链接说明；这类独立短语（如「EDM 头部」「EMD 尾部」「banner 图」等区块名/制作说明/格式标注）是给制作者看的边界标签和说明，不是邮件内容，绝不能填进任何字段。'}`,
+        '③ 列表类字段（type=repeater/table）必须逐项拆分新增：效果图里有几条记录（几篇文章/几个产品/几行数据），value 就输出几行对象；每行必须是对象且严格按 itemFields/columns 的 key 组键（缺的子键给空字符串），绝不能把整段文本、单个单元格或裸 URL 当作一行。例：itemFields=[图片,标题,描述,链接,按钮文本] 时，一行 = {"图片":"","标题":"Free Energy Metabolism Guide","描述":"Complete workflows…","链接":"https://…","按钮文本":"Download"}。',
+        '④ 链接对号入座（三种形态都要识别）：单元格 link=该格超链接地址；value 里 http(s) 开头的纯 URL 文本；以及「说明文字+URL」混合格（如 "banner 加链接：https://…"、"左侧图片和 Download 按钮加链接：https://…"）——说明文字指明了链接的归属（哪个片段的哪个控件/按钮），要填的值只是其中的 URL，说明文字本身不要填进任何控件。把拆出的 URL 对应到 url 类字段或 repeater 行内的链接子字段（如「查看原文/报名/Download/Learn More」按钮的跳转地址）；同一 URL 被多个控件共用（如"左侧图片和 Download 按钮加链接"）时逐个字段都填上；不要把链接当普通文案填，也不要张冠李戴到别的行。',
         '⑤ 切图对号入座：切图清单（name=切图文件名，url=上传后地址）来自效果图切分。把每张切图与效果图对比，填到对应片段的 image/image-list 字段或 repeater 行内图片子字段，值必须用清单里的 url 原文；image-list 按效果图顺序组数组。',
-        '⑥ 值与来源标注：值取 Excel 原文（source 填 Excel 坐标如 "Excel B3"，超链接格填 "Excel C4链接"）；Excel 缺失的字段才从效果图 OCR 识别（source 填 "效果图识别"）；切图回填的 source 填 "切图 文件名"；两者都没有则留空字符串。',
+        '⑥ 值与来源标注：值取 Excel 原文（source 填 Excel 坐标如 "Excel B3"，超链接格填 "Excel C4链接"）；Excel 缺失的字段才从效果图 OCR 识别文字内容（source 填 "效果图识别"）；切图回填的 source 填 "切图 文件名"；两者都没有则留空字符串。效果图中看不清或不带精确数值的字段（如百分比、像素、间距类），一律留空字符串——不许猜测编造数值。',
         `字段清单（target=template 是模板字段，其余为对应片段的字段；repeater/table 按 itemFields/columns 组对象）：${fieldSpec}`,
-        `Excel 首行表头：${JSON.stringify(headers)}`,
-        `Excel 单元格（按行组织，row 为 1 基行号，link=该格超链接地址；每行通常是一条记录）：${JSON.stringify(groupExcelRows(cellList))}`,
+        headers.length ? `Excel 首行表头：${JSON.stringify(headers)}` : 'Excel 无表头（素材清单形态，见上文说明）',
+        `Excel 单元格（按行组织，row 为 1 基行号，link=该格超链接地址）：${JSON.stringify(groupExcelRows(cellList))}`,
         cutItems.length ? `切图清单（name=文件名，url=图片地址）：${JSON.stringify(cutItems)}` : '（本次没有已上传切图，图片字段留空）',
         '复合字段（type=repeater/table/image-list/checkbox/select-multi）的 value 必须输出 JSON 数组，其余字段输出字符串。',
-        '只输出 JSON 数组，元素形如 {"target":"template 或 片段path","key":"...","value":"...","source":"..."}，必须覆盖上面列出的全部 target×key。',
+        '只输出 JSON 数组，元素形如 {"target":"template 或 片段path","key":"...","value":"...","source":"..."}，必须覆盖上面列出的全部 target×key（无内容的字段 value 给空字符串）。',
       ].join('\n')
       const images = effectImages.value.filter((i) => i.url).slice(0, 3)
       const userContent: string | LlmContentPart[] = images.length
@@ -691,17 +669,21 @@ export function useImportWizard() {
         [{ role: 'user', content: userContent }],
         { model: model.value },
       )
-      const arr = JSON.parse(res.content.replace(/^```(?:json)?|```$/g, '').trim()) as { target?: string; key?: string; value?: unknown; source?: string }[]
+      const raw = res.content.replace(/^```(?:json)?|```$/g, '').trim()
+      // 原始响应落控制台（排查回填质量问题用：JSON 解析失败/target 张冠李戴可直接看模型说了什么）
+      console.warn('[edm-import] 字段映射 LLM 原始响应：', raw.slice(0, 2000))
+      const arr = JSON.parse(raw) as { target?: string; key?: string; value?: unknown; source?: string }[]
       if (Array.isArray(arr) && arr.length) {
         // 只接受「已声明 target + 该 target 声明的 key」，防 LLM 自造；
-        // 值经 coerceFieldValue 按字段类型清洗（数组类还原数组、标量拒收对象）——杜绝 [object Object] 落库（2026-12-04 用户反馈修复）
+        // 值经 coerceFieldValueFor 按字段类型清洗（repeater/table 行必须为对象，非对象行丢弃；标量拒收对象）
+        // ——杜绝 [object Object] / `function link() { [native code] }` 类形状污染落库（2026-12-04 用户反馈实锤）
         let filled = 0
         for (const g of mappingGroups.value) {
           const allowed = new Set(g.fields.filter((f) => f.type !== 'section').map((f) => f.key))
           for (const m of arr) {
             if (m.target !== g.key || !m.key || !allowed.has(m.key)) continue
             const f = g.fields.find((x) => x.key === m.key)!
-            const v = coerceFieldValue(f, m.value)
+            const v = coerceFieldValueFor(f, m.value)
             const empty = v == null || v === '' || (Array.isArray(v) && v.length === 0)
             if (!empty && (!g.sources[m.key] || m.source?.startsWith('Excel'))) {
               g.data[m.key] = v

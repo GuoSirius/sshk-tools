@@ -64,3 +64,38 @@ export function groupExcelRows(cells: ExcelCell[], maxCells = 500): ExcelRowSpec
   }
   return [...map.values()].sort((a, b) => a.row - b.row)
 }
+
+/** 数组类控件（值 = 数组）：与 form-schema ARRAY_TYPES 同口径 */
+const ARRAY_FIELD_TYPES: ReadonlySet<string> = new Set(['repeater', 'table', 'image-list', 'select-multi', 'checkbox'])
+
+/** JSON 字符串还原数组；单值包一层数组（仅限元素为字符串合法的控件） */
+function toArray(v: unknown): unknown[] {
+  if (Array.isArray(v)) return v
+  if (typeof v === 'string' && v.trim()) {
+    try {
+      const p = JSON.parse(v) as unknown
+      if (Array.isArray(p)) return p
+    } catch { /* 非 JSON 串，按单值处理 */ }
+  }
+  return v == null || v === '' ? [] : [v]
+}
+
+/**
+ * LLM 回填值按字段类型清洗（2026-12-04 实锤修复）：
+ * - 数组类：repeater/table 的行必须是对象（itemFields/columns 的 key 组行），非对象行（如裸 URL 字符串）
+ *   一律丢弃——字符串行进渲染器会取到 String.prototype 同名函数显示成 `function link() { [native code] }`；
+ *   全部行非法 → 返回 []（调用方按空值跳过写入，宁缺毋滥）；image-list/checkbox/select-multi 元素是字符串，合法保留；
+ * - 标量：拒收对象/数组（防 [object Object]），返回 undefined 表示不可用。
+ */
+export function coerceFieldValueFor(f: FieldDef, v: unknown): unknown {
+  if (ARRAY_FIELD_TYPES.has(f.type)) {
+    const arr = toArray(v)
+    if (f.type === 'repeater' || f.type === 'table') {
+      const rows = arr.filter((x) => x != null && typeof x === 'object' && !Array.isArray(x))
+      return rows
+    }
+    return arr
+  }
+  if (v == null || typeof v === 'object') return undefined
+  return String(v)
+}

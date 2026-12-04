@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FieldDef } from '@sshk/form-schema'
 import type { ExcelCell } from './import-excel.js'
-import { fieldSpecOf, groupExcelRows } from './import-llm-spec.js'
+import { coerceFieldValueFor, fieldSpecOf, groupExcelRows } from './import-llm-spec.js'
 
 describe('fieldSpecOf', () => {
   it('普通字段只带 key/label/type；容器字段展开 itemFields/columns 子结构', () => {
@@ -69,5 +69,42 @@ describe('groupExcelRows', () => {
 
   it('空输入返回空数组', () => {
     expect(groupExcelRows([])).toEqual([])
+  })
+})
+
+describe('coerceFieldValueFor', () => {
+  const repeaterField: FieldDef = { key: 'lists', label: '列表', type: 'repeater', itemFields: [{ key: 'link', label: '链接', type: 'url' }] }
+  const imageList: FieldDef = { key: 'imgs', label: '图集', type: 'image-list' }
+  const input: FieldDef = { key: 'title', label: '标题', type: 'input' }
+
+  it('repeater：对象行保留；裸 URL 字符串行丢弃（渲染会取到 String.prototype.link 显示 function link()）', () => {
+    const v = coerceFieldValueFor(repeaterField, [
+      { link: 'https://x.test/a' },
+      'https://x.test/bad-row',
+      'https://x.test/another',
+      { title: 'ok' },
+    ])
+    expect(v).toEqual([{ link: 'https://x.test/a' }, { title: 'ok' }])
+  })
+
+  it('repeater：全为字符串行 → 空数组（调用方按空值跳过写入，宁缺毋滥）', () => {
+    expect(coerceFieldValueFor(repeaterField, 'https://x.test/only')).toEqual([])
+    expect(coerceFieldValueFor(repeaterField, ['a', 'b'])).toEqual([])
+  })
+
+  it('repeater：JSON 字符串还原数组后再按行清洗', () => {
+    expect(coerceFieldValueFor(repeaterField, '[{"link":"https://x.test/a"},{"link":"https://x.test/b"}]'))
+      .toEqual([{ link: 'https://x.test/a' }, { link: 'https://x.test/b' }])
+  })
+
+  it('image-list：元素是字符串，裸单值包一层数组合法保留', () => {
+    expect(coerceFieldValueFor(imageList, 'https://x.test/a.png')).toEqual(['https://x.test/a.png'])
+    expect(coerceFieldValueFor(imageList, ['https://x.test/a.png', 'https://x.test/b.png'])).toEqual(['https://x.test/a.png', 'https://x.test/b.png'])
+  })
+
+  it('标量字段：对象/数组拒收返回 undefined（防 [object Object]）', () => {
+    expect(coerceFieldValueFor(input, { a: 1 })).toBeUndefined()
+    expect(coerceFieldValueFor(input, ['x'])).toBeUndefined()
+    expect(coerceFieldValueFor(input, '标题文本')).toBe('标题文本')
   })
 })
