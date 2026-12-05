@@ -1,8 +1,8 @@
 # 文档索引与决策看板
 
 - 状态：**应用功能已全量落地（M0~M7 + P0~P9 整改批次）：应用管理架构 D53（三基础模块并入应用、纯工具仅 edm/badge/template）、PaddleOCR 已移除、三轮 CodeReview 全部整改闭环。当前为「验证收尾阶段」——细节验证与健壮性，不再追新功能。全量遗留项见 `02-architecture/遗留事项与收尾总账.md`。**
-- 版本：v2.2（2026-12-05 第四轮审查二次复核：新增 D59 六项拍板与规范定版；登记二次复核台账与 4 份漏登记文档；verify-sessions 修正为 5 个 JSON）
-- 最后更新：2026-12-05（北京时间；第四轮全仓 CodeReview 19 项 + 二次复核结论落档，P1~P5 批已执行提交，待敲板 5 项见二次复核台账）。P9-1 云链路实测与 P9-2 .sshktool 演练待真实账号/样例包。
+- 版本：v2.3（2026-12-05 二次拍板：D59 更新为 D-新2~5 逐项定案 + D-Q2 释义 + D-新1 答复未选方案；总纲升 v1.4 补 useDevFeatures 跨层统一样例）
+- 最后更新：2026-12-05（北京时间；第四轮全仓 CodeReview 19 项 + 二次复核 + 二次拍板全部落档，P1~P8 批已执行提交；仅 D-新1 knip renderer 盲区方案待用户选定，维持现状）。P9-1 云链路实测与 P9-2 .sshktool 演练待真实账号/样例包。
 - 历史：v2.0 = 2026-11-23 文档清理（历史 CodeReview 报告删除、结论固化 §四看板）；组织结构优化落地 P0~P3、466 测试全绿。
 - 仓库根：`D:/workspace/code/sshk-tools`
 - 远程：`https://github.com/GuoSirius/sshk-tools.git`（分支 `main`）
@@ -153,7 +153,7 @@ docs/
 | **D55** | **developerMode 保留 + dev 判据唯一化 + preview 归 dev（终审改判，推翻 D52）** | 用户 2026-11-21 终审：**保留** `app.developerMode` 与 `devFeatures = isDev \|\| cfg.developerMode` 机制（2026-11-14 铁律原文不变）；dev 判据唯一化照旧执行（`__SSHK_DEV__` define 注入三端 + `isSourceRepo` 分离），定值 `mode==='dev' \|\| mode==='preview'`（preview 归 dev）；恢复执行 D-2 写法收敛（shared 纯函数 + 统一下发）/ D-3 注释分节 / Q-12 图标字段 devFeatures 可改 / CR-46 订阅修复；env 烤入机制保持只修 bug（C-9）；应用管理菜单结构原样下移一级（C-6）、模块 id `model-manager`（C-11）、顶栏方案一（C-7）（原敲板计划已清理，结论以本条为准） |
 | **D57** | **「表单设计」应用内置模块立项** | 用户 2026-11-23 敲板口径（方案 `plans/13`，实现待通知）：模块形态=应用内置模块（照 D53 模式改 AppAdminPage，非 tools/ 工具包），一级菜单 表单管理/控件管理（默认进表单管理）；数据源=NeDB 双集合 `forms`/`formControls` 进 BACKUP_COLLECTIONS；schema 真相源抽包 `@sshk/form-schema`（edm-studio 与新模块双消费，纯入口零 .vue + ui 子入口）；复合控件 design-time 引用 + runtime 展开（上限 3 层，结构防环）；EDM 保持 meta.yaml fields 自存，下拉选表单=**派生拷贝**物化为普通 FieldDef、不回写新模块 |
 | **D58** | **FilePicker/UploadTarget 位置记忆收口（终审改判：保留 stateKey 分桶）** | 用户 2026-11-23 敲板后又终审改判（台账 #180）：**保留按 stateKey 分桶存取**（`sshk:file-picker:<stateKey>`，原「全局统一一份」口径作废，e496059 已完整回滚、全局键零残留）；连带清除遗留上传配置——badge-studio config-upload 死配置删、edm-studio config-upload（仅 validation）删、accept/maxSize 收敛全局上传校验、shared optionsSource 收窄 `'llm:providers'`；保留 Profiles 页/getUploadSecret/FILE_CONFIG_GROUPS/presets.ts |
-| **D59** | **第四轮审查二次复核 6 项拍板 + 规范定版（2026-12-05）** | 用户拍板：① U-1 方案 A 删 knip 排除项清零 75 项（已全量清零，总纲 §5.9 禁再开排除）；② B-2 草稿态删除加严格确认（不设例外，总纲 §5.2）；③ L-1 AppAdminPage 菜单数据化 + glob 动态分发（menus.ts 单一真相源，总纲 §1.2）；④ 大文件尽量拆（useImportWizard prompt 独立成文件；深耦合状态机按 D-新3 待敲板）；⑤ P-1 全项目分页统一（可增长列表必接 ListPagination，总纲 §2.3）；⑥ E-T4 补齐=误报回写闭环（代码早已实现，补 verify-steps G5）。三能力归属判据表落总纲 §1.3（按消费者归属，不强行统一/下沉）。**待敲板 5 项（D-新1~5）见 `docs/2026-12-05-第四轮审查二次复核与决策.md`，不擅自定夺** |
+| **D59** | **第四轮审查二次复核 6 项拍板 + 二次拍板定案 + 规范定版（2026-12-05）** | 一轮拍板：① U-1 方案 A knip 清零 75 项（总纲 §5.9 禁再开排除）；② B-2 草稿态删除严格确认（§5.2）；③ L-1 AppAdminPage 菜单数据化 + glob 动态分发（menus.ts 单一真相源，§1.2）；④ 大文件尽量拆；⑤ P-1 全项目分页统一（§2.3）；⑥ E-T4 误报回写闭环 + verify-steps G5。**二轮拍板（同日）**：D-新2 E-T4 图片模式闭环、文件模式入口另立需求；D-新3 大文件按安全边界拆（useImportWizard prompt / GeneratePage Monaco 搜索已拆，深耦合状态机保持）；D-新4 `useDevFeatures` 跨层抽取（ui-kit composable，应用+工具渲染层统一，推翻"不为 2 处重复建公共 API"，总纲 §1.3）；D-新5 三能力归属应用管+双消费（判据表 §1.3，不新建包/不下沉/不上提）；D-Q2 释义=EDM AI 文案助手非文件导入。**唯一未决**：D-新1 knip renderer 盲区（实测仅 58 项真实未用、方案 A 可行/C 不全面，用户问因而未选方案，维持现状）。详见 `docs/2026-12-05-第四轮审查二次复核与决策.md` §六 |
 
 > **覆盖说明**：D33 中「注册表真相源上移 `packages/shared/src/tool-catalog.ts`」与 D35 中「宿主内置 edm / badge / model 三张 SVG」已被 **D39 / D40 推翻**：
 > shared 现为**纯契约 / 裁决层**（零具体工具数据），真相源下沉到各工具包 manifest；`DEFAULT_SETTINGS.tools` 也已清空。
