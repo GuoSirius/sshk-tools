@@ -33,3 +33,6 @@ export { logFront } from './front-log'
 export type { FrontLogLevel } from './front-log'
 /** 分享凭证存取已迁 @sshk/share-core/ui（P5-3 · C-4）：ShareDialog 与工具页「复制链接」改从该子入口引 */
 export { useAction, type RunActionOptions } from './composables/useAction'
+/** D-新4 开发者功能总开关渲染层统一订阅（判据真源仍在 @sshk/shared dev-flag.ts） */
+export { useDevFeatures } from './composables/useDevFeatures'
+export type { UseDevFeaturesOptions, UseDevFeaturesReturn } from './composables/useDevFeatures'

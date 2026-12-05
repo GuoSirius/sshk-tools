@@ -16,11 +16,10 @@
  *   壳组件 FileManagerPage/ModelConsolePage/ShareManagerPage 随 P4-8b 工具包退役删除，
  *   应用本体不再 import 工具代码（边界铁律 §五.1）。
  */
-import { computed, onActivated, onBeforeUnmount, ref, watch, type Component } from 'vue'
+import { computed, onActivated, ref, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Expand, Fold } from '@element-plus/icons-vue'
-import { provideToolId } from '@sshk/ui-kit'
-import { isDevFeaturesEnabled, SSHK_DEV } from '@sshk/shared'
+import { provideToolId, useDevFeatures } from '@sshk/ui-kit'
 import type { ToolMenu } from '@sshk/shared'
 import { MODULE_IDS } from '@app/shared/module-ids'
 import { useSidebarNav } from '@renderer/composables/useSidebarNav'
@@ -56,17 +55,8 @@ const emit = defineEmits<{ 'create-tool': [] }>()
 // 需求（2026-11-22）：一级顺序 = 文件管理 → 模型管理 → 分享管理 → 应用设置（应用设置沉底）；
 // 异常/暂不开放的菜单加 hidden: true 即从菜单消失（分组下全部子级隐藏时该分组一并隐藏）
 
-/** devFeatures 唯一口径（D-2 · AGENTS 铁律）：dev 恒显；打包版由 app.developerMode 控制 */
-const developerModeOn = ref(false)
-async function refreshDeveloperMode(): Promise<void> {
-  developerModeOn.value = Boolean(await window.api.config.get('app.developerMode'))
-}
-void refreshDeveloperMode()
-const offDeveloperModeChanged = window.api.config.onChanged((payload) => {
-  if (payload.namespace === 'app' && payload.key === 'developerMode') void refreshDeveloperMode()
-})
-onBeforeUnmount(offDeveloperModeChanged)
-const devFeatures = computed(() => isDevFeaturesEnabled(SSHK_DEV, developerModeOn.value))
+/** devFeatures 唯一口径（D-2 · AGENTS 铁律）：dev 恒显；打包版由 app.developerMode 控制；渲染层统一订阅 useDevFeatures（D-新4） */
+const { devFeatures } = useDevFeatures()
 
 /**
  * 可见菜单树（2026-11-22 需求）：hidden 项不渲染；devOnly 项随 devFeatures 门控；

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { computed, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { isDevFeaturesEnabled, SSHK_DEV } from '@sshk/shared'
-import { provideToolNav } from '@sshk/ui-kit'
+import { SSHK_DEV } from '@sshk/shared'
+import { provideToolNav, useDevFeatures } from '@sshk/ui-kit'
 import type { ToolCatalogPayload, ToolMenu, ToolRuntimeState } from '@sshk/shared'
 import { useToolCatalog } from './composables/useToolCatalog'
 import { useUpdateBanner } from './composables/useUpdateBanner'
@@ -149,19 +149,9 @@ const isDev = SSHK_DEV
 const createToolOpen = ref(false)
 const aboutOpen = ref(false)
 
-/** U2 验证引导（dev 恒显示；打包版 developerMode 开启后显示）——口径统一 isDevFeaturesEnabled（D-2 · P0-2） */
+/** U2 验证引导（dev 恒显示；打包版 developerMode 开启后显示）——渲染层统一订阅 useDevFeatures（D-新4） */
 const verifyGuideOpen = ref(false)
-const developerModeOn = ref(false)
-async function refreshDeveloperMode(): Promise<void> {
-  developerModeOn.value = Boolean(await window.api.config.get('app.developerMode'))
-}
-void refreshDeveloperMode()
-// CR-46（P0-2）：developerMode 变更实时反映——订阅 config.onChanged（preload 返回退订函数）
-const offDeveloperModeChanged = window.api.config.onChanged((payload) => {
-  if (payload.namespace === 'app' && payload.key === 'developerMode') void refreshDeveloperMode()
-})
-onBeforeUnmount(() => offDeveloperModeChanged())
-const canShowVerifyGuide = computed(() => isDevFeaturesEnabled(isDev, developerModeOn.value))
+const { devFeatures: canShowVerifyGuide } = useDevFeatures()
 function onToolCreated(catalog: unknown): void {
   if (catalog) acceptCatalog(catalog as ToolCatalogPayload)
   else void refreshCatalog()

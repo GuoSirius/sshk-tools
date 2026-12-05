@@ -2,8 +2,8 @@
 import { computed, onActivated, onMounted, onUnmounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { MagicStick } from '@element-plus/icons-vue'
-import { api, configOnChanged, osApi } from '../tool-api'
-import { EmptyState, FormHint, TimeText, callHostApi, useToolId } from '@sshk/ui-kit'
+import { api, configApi, configOnChanged, osApi } from '../tool-api'
+import { EmptyState, FormHint, TimeText, callHostApi, useDevFeatures, useToolId } from '@sshk/ui-kit'
 import { IPC_CHANNELS, type ControlRecord, type FormRecord } from '@sshk/shared'
 import { expandFields, normalizeFields, type FieldDef } from '@sshk/form-schema'
 import { CodeEditor } from '@sshk/code-editor'
@@ -362,7 +362,15 @@ async function refreshEditGate(): Promise<void> {
   }
 }
 
-let unsubDeveloperMode: (() => void) | null = null
+/** 开发者模式订阅统一走 ui-kit useDevFeatures（D-新4）；变体语义：变更时重查主进程 system:canEdit */
+const { dispose: disposeDevFeatures } = useDevFeatures({
+  readDeveloperMode: () => configApi().get('app.developerMode').then(Boolean),
+  subscribeDeveloperMode: (onChange) => configOnChanged((payload) => {
+    if (payload.namespace === 'app' && payload.key === 'developerMode') onChange()
+  }),
+  onRefresh: refreshEditGate,
+  autoDispose: false,
+})
 
 /* ── 一键生成全部片段示例图（2026-12-04 用户需求，替代逐个右键）：main 批量单渲+截图落盘，单版本失败继续 ── */
 const genAllShots = ref(false)
@@ -385,17 +393,13 @@ async function genAllSampleShots(): Promise<void> {
 onMounted(async () => {
   document.addEventListener('mousedown', onDocMouseDown)
   void loadControls()
-  unsubDeveloperMode = configOnChanged((payload) => {
-    if (payload.namespace === 'app' && payload.key === 'developerMode') void refreshEditGate()
-  })
   await refreshEditGate()
   await load()
 })
 onActivated(() => { void refreshEditGate() })
 onUnmounted(() => {
   document.removeEventListener('mousedown', onDocMouseDown)
-  unsubDeveloperMode?.()
-  unsubDeveloperMode = null
+  disposeDevFeatures()
 })
 </script>
 
