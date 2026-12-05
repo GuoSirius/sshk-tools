@@ -64,6 +64,20 @@ function publicUrl(profile: CloudProfile, key: string, sdkUrl?: string): string 
 
 interface PutOutcome { url?: string }
 
+/**
+ * 探测错误里的 HTTP 状态提取（各家 SDK 错误字段不一，逐个常见字段 + message 兜底）。
+ * 只有 404 才可信判定「对象不存在」；解析不出返回 null，交 list 兜底。
+ */
+function headStatusOf(err: unknown): number | null {
+  const e = err as { status?: unknown; statusCode?: unknown; $metadata?: { httpStatusCode?: unknown } }
+  for (const v of [e?.$metadata?.httpStatusCode, e?.statusCode, e?.status]) {
+    if (typeof v === 'number' && v >= 200) return v
+  }
+  const s = String((err as Error)?.message ?? '')
+  if (/\b404\b/.test(s) || /NoSuchKey|NotFound/.test(s)) return 404
+  return null
+}
+
 /** 图片库分片上传内置默认（profile 未注入传输设置时回落，保持历史行为不变） */
 const CLOUD_MP_DEFAULT = { thresholdMb: 10, partSizeMb: 5, partsConcurrency: 4 } as const
 /** 分片设置：优先用 profile 注入的传输设置（与文件系统共用同一份），缺省回落内置默认 */
@@ -335,9 +349,9 @@ export class CloudUploadProvider implements UploadProvider {
   }
 
   /**
-   * B 类判重：以【完整 key】为前缀做一次列取探测（服务端按前缀过滤，桶里对象再多
-   * 也只返回 0~2 个候选），对返回对象做 key 精确比对——不列全目录，规避大目录分页问题。
-   * 探测抛错由 Service 统一降级为「不存在」（宁重复不误跳）。
+   * B 类判重（2026-12-05 拍板 A+B）：优先厂商原生 HEAD（单请求、更轻、与目录大小无关）；
+   * head 不可用 / 结果不明 / 非 404 错误时兜底走【完整 key 前缀】单次列取后精确比对——
+   * 两条路都不列全目录，桶里对象再多开销也恒定。404 之外探测失败由 Service 降级为「不存在」。
    */
   async exists(name: string, ctx: UploadContext): Promise<UploadedImageInfo | null> {
     const n = path.basename(name)
@@ -345,6 +359,15 @@ export class CloudUploadProvider implements UploadProvider {
     const key = prefix ? `${prefix}/${n}` : n
     const bucket = ctx.overrides?.bucket || this.profile.bucket
     const mod = await loadSdk(specOf(this.profile))
+    let viaHead: UploadedImageInfo | null | undefined
+    try {
+      viaHead = await this.headProbe(mod, bucket, key, n)
+    } catch (err) {
+      // 404 = 确认不存在；其余错误结果不明，交 list 兜底（list 再失败由 Service 降级为不存在）
+      viaHead = headStatusOf(err) === 404 ? null : undefined
+    }
+    if (viaHead !== undefined) return viaHead
+    // 兜底：单 key 前缀列取（pageSize=5 只是防前缀撞出多个候选的取样上限，非性能参数）
     const p = await listCloudPage(this.profile, mod, { bucket, prefix: key, pageSize: 5, cursor: null, delimiter: false })
     for (const o of collectObjects(p.raw)) {
       if (strOf(o, ['Key', 'key', 'name']) === key) {
@@ -357,6 +380,102 @@ export class CloudUploadProvider implements UploadProvider {
       }
     }
     return null
+  }
+
+  /**
+   * 厂商原生 HEAD 探测。返回 null = 确认不存在（404/612）；undefined = 无原生 head 或结果不明
+   * （SDK 形态不确定时一律交 list 兜底，绝不凭猜测判定）；命中返回含 size 的文件信息。
+   */
+  private async headProbe(mod: SdkModule, bucket: string, key: string, n: string): Promise<UploadedImageInfo | null | undefined> {
+    const ep = this.profile.endpoint?.trim() ?? ''
+    const hit = (size?: number): UploadedImageInfo => ({ url: publicUrl(this.profile, key), key, name: n, size })
+    switch (this.profile.provider) {
+      case 'aliyun-oss': {
+        // head 404 抛错（err.status=404，由调用方 statusOf 判定）；命中返回 res.headers
+        const OSS = ctorOf(mod, ['default', 'OSS'], 'ali-oss') as new (o: Record<string, unknown>) => {
+          head(k: string): Promise<{ res?: { headers?: Record<string, string> } }>
+        }
+        const client = new OSS({ region: this.profile.region, endpoint: ep || undefined, bucket, accessKeyId: this.profile.accessKeyId, accessKeySecret: this.profile.accessKeySecret, timeout: requestTimeoutOf(this.profile) })
+        const r = await client.head(key)
+        return hit(Number(r.res?.headers?.['content-length']) || undefined)
+      }
+      case 'tencent-cos': {
+        const COS = ctorOf(mod, ['default', 'COS'], 'cos-nodejs-sdk-v5') as new (o: Record<string, unknown>) => {
+          headObject(p: Record<string, unknown>, cb: (e: { statusCode?: number } | null, d?: { headers?: Record<string, string> }) => void): void
+        }
+        const client = new COS({ SecretId: this.profile.accessKeyId, SecretKey: this.profile.accessKeySecret })
+        return await new Promise((resolve) => {
+          client.headObject({ Bucket: bucket, Region: this.profile.region, Key: key }, (e, d) => {
+            if (e?.statusCode === 404) resolve(null)
+            else if (e) resolve(undefined)
+            else resolve(hit(Number(d?.headers?.['content-length'] ?? d?.headers?.['Content-Length']) || undefined))
+          })
+        })
+      }
+      case 'qiniu': {
+        const q = nsOf(mod) as unknown as {
+          auth: { digest: { Mac: new (ak: string, sk: string) => unknown } }
+          conf: { Config: new (o: Record<string, unknown>) => unknown }
+          rs: { BucketManager: new (mac: unknown, c: unknown) => {
+            stat(b: string, k: string, cb: (e: { code?: number } | null, d?: { fsize?: number }) => void): void
+          } }
+          zone: Record<string, unknown>
+        }
+        const mac = new q.auth.digest.Mac(this.profile.accessKeyId, this.profile.accessKeySecret)
+        const config = new q.conf.Config({ zone: q.zone[`Zone_${this.profile.region || 'z0'}`] ?? q.zone['Zone_z0'] })
+        const manager = new q.rs.BucketManager(mac, config)
+        return await new Promise((resolve) => {
+          // 七牛对象不存在返回 code 612
+          manager.stat(bucket, key, (e, d) => {
+            if (e?.code === 612) resolve(null)
+            else if (e) resolve(undefined)
+            else resolve(hit(Number(d?.fsize) || undefined))
+          })
+        })
+      }
+      case 'aws-s3': {
+        // HeadObject 404 抛错（$metadata.httpStatusCode=404，由调用方 statusOf 判定）
+        const S3Client = ctorOf(mod, ['S3Client'], '@aws-sdk/client-s3') as new (o: Record<string, unknown>) => { send(cmd: unknown): Promise<{ ContentLength?: number }> }
+        const HeadObjectCommand = mod['HeadObjectCommand'] as new (o: Record<string, unknown>) => unknown
+        const client = new S3Client({
+          region: this.profile.region || 'auto', endpoint: ep ? withScheme(ep) : undefined, forcePathStyle: Boolean(ep),
+          credentials: { accessKeyId: this.profile.accessKeyId, secretAccessKey: this.profile.accessKeySecret },
+        })
+        const r = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }))
+        return hit(Number(r.ContentLength) || undefined)
+      }
+      case 'huawei-obs': {
+        const ObsClient = ctorOf(mod, ['default', 'ObsClient'], 'esdk-obs-nodejs') as new (o: Record<string, unknown>) => {
+          getObjectMetadata(p: Record<string, unknown>): Promise<{ CommonMsg?: { Status?: number }; InterfaceResult?: { ContentLength?: number | string } }>
+        }
+        const client = new ObsClient({ access_key_id: this.profile.accessKeyId, secret_access_key: this.profile.accessKeySecret, server: withScheme(ep) })
+        const r = await client.getObjectMetadata({ Bucket: bucket, Key: key })
+        const status = r?.CommonMsg?.Status
+        if (status === 404) return null
+        if (status !== undefined && (status < 200 || status >= 300)) return undefined
+        return hit(Number(r?.InterfaceResult?.ContentLength) || undefined)
+      }
+      case 'baidu-bos': {
+        const BosClient = ctorOf(mod, ['BosClient', 'default'], 'bce-sdk-js') as new (o: Record<string, unknown>) => {
+          headObject(b: string, k: string): Promise<{ http_headers?: Record<string, string> }>
+        }
+        const client = new BosClient({ endpoint: withScheme(ep || 'bj.bcebos.com'), credentials: { ak: this.profile.accessKeyId, sk: this.profile.accessKeySecret } })
+        const r = await client.headObject(bucket, key)
+        return hit(Number(r?.http_headers?.['content-length'] ?? r?.http_headers?.['Content-Length']) || undefined)
+      }
+      case 'azure-blob': {
+        // getProperties 404 抛 RestError（statusCode=404，由调用方 statusOf 判定）
+        const BlobServiceClient = mod['BlobServiceClient'] as new (url: string, cred: unknown) => {
+          getContainerClient(name: string): { getBlockBlobClient(k: string): { getProperties(): Promise<{ contentLength?: number }> } }
+        }
+        const Credential = mod['StorageSharedKeyCredential'] as new (account: string, key: string) => unknown
+        const service = new BlobServiceClient(withScheme(ep), new Credential(this.profile.bucket, this.profile.accessKeySecret))
+        const props = await service.getContainerClient(bucket).getBlockBlobClient(key).getProperties()
+        return hit(Number(props.contentLength) || undefined)
+      }
+      default:
+        return undefined
+    }
   }
 
   /** N4：只读探测，验证账号密钥 / 地域 / Endpoint / bucket 是否正确，不写任何对象 */

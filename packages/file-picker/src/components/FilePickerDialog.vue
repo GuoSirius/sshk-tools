@@ -51,7 +51,7 @@ const props = withDefaults(
     maxSize?: number
     /** 上传存储命名：hash=内容寻址名（默认，现状逻辑）；original=保留原文件名 */
     naming?: FilePickerNaming
-    /** original 命名时同名不同内容的处理：hash=追加 -hash8（默认，不覆盖）；overwrite=直接覆盖 */
+    /** original 命名时同名不同内容的处理：hash=追加 -hash32（默认，不覆盖）；overwrite=直接覆盖 */
     conflict?: FilePickerConflict
     /** 确认按钮文案；缺省 image→「插入所选」、其余类别→「确认选择」 */
     confirmText?: string

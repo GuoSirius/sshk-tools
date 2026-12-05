@@ -87,7 +87,7 @@ export type FilePickerNaming = 'hash' | 'original'
 
 /**
  * 同名不同内容的冲突策略（仅 original 命名时生效）：
- * hash=同名追加 -hash8（与现有 hash 命名同语义，不覆盖已有文件）；overwrite=直接覆盖同名对象。
+ * hash=同名追加 -hash32（与现有 hash 命名同语义，不覆盖已有文件）；overwrite=直接覆盖同名对象。
  */
 export type FilePickerConflict = 'hash' | 'overwrite'
 

@@ -232,7 +232,7 @@ export function coerceFieldValueFor(f: FieldDef, v: unknown): unknown {
 /**
  * 图片类回填值硬校验（2026-12-04 用户反馈实锤）：切图清单里缺失某图（上传失败/未上传）时，
  * 模型会无视「值必须用清单里的 url 原文」约束，按其它 URL 的模式 + 切图文件名「编造」地址
- * （如剥掉 -hash8 的原名 URL `xxx/serum-01.png`），落库后 OSS 上对象不存在、预览必挂。
+ * （如剥掉 -hash（内容寻址段）的原名 URL `xxx/serum-01.png`），落库后 OSS 上对象不存在、预览必挂。
  * 递归清洗 image / image-list（含 repeater/table 行内图片子字段）：凡不在已上传切图 URL
  * 清单中的图片地址一律置空/剔除；非图片字段原样保留。allowed 为空时不清洗
  * （本次没有已上传切图，无从比对，避免误伤 Excel 里的真实图片 URL）。

@@ -1,6 +1,6 @@
 import { webcrypto } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { contentName, ensureContentName, fingerprintKey, hashFile, resolveUploadName } from './upload-dedupe'
+import { contentName, ensureContentName, fingerprintKey, hashFile, isNameCollision, resolveUploadName } from './upload-dedupe'
 
 const subtle = webcrypto.subtle as unknown as SubtleCrypto
 const blob = (s: string): Blob => new Blob([s])
@@ -54,13 +54,18 @@ describe('fingerprintKey', () => {
 
 describe('contentName', () => {
   const hash = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
+  const full = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90'
 
-  it('普通文件名：原名-hash前8位.后缀', () => {
-    expect(contentName('banner.png', hash)).toBe('banner-a1b2c3d4.png')
+  it('普通文件名：原名-hash前32位.后缀', () => {
+    expect(contentName('banner.webp', hash)).toBe('banner-a1b2c3d4e5f60718293a4b5c6d7e8f90.webp')
+  })
+
+  it('撞名升级：hashLen 传全量长度得 64 位名', () => {
+    expect(contentName('banner.webp', full, full.length)).toBe(`banner-${full}.webp`)
   })
 
   it('多级路径只改最后一段文件名', () => {
-    expect(contentName('img/2024/banner.png', hash)).toBe('img/2024/banner-a1b2c3d4.png')
+    expect(contentName('img/2024/banner.png', hash)).toBe('img/2024/banner-a1b2c3d4e5f60718293a4b5c6d7e8f90.png')
   })
 
   it('同名不同内容得到不同存储名（并存不覆盖）', () => {
@@ -75,8 +80,8 @@ describe('contentName', () => {
   })
 
   it('无后缀、多点文件名正常处理', () => {
-    expect(contentName('README', hash)).toBe('README-a1b2c3d4')
-    expect(contentName('photo.v2.final.png', hash)).toBe('photo.v2.final-a1b2c3d4.png')
+    expect(contentName('README', hash)).toBe('README-a1b2c3d4e5f60718293a4b5c6d7e8f90')
+    expect(contentName('photo.v2.final.png', hash)).toBe('photo.v2.final-a1b2c3d4e5f60718293a4b5c6d7e8f90.png')
   })
 
   it('点开头文件保持原名，不破坏工具识别（.gitignore/.env/.env.local）', () => {
@@ -95,21 +100,29 @@ describe('contentName', () => {
 describe('ensureContentName（B 类统一兜底改名）', () => {
   const asFile = (name: string, content = 'hello'): File => new File([content], name)
 
-  it('原始文件名 → 内容寻址名 xxx-<hash8>.ext', async () => {
-    expect(await ensureContentName(asFile('banner.png'), subtle)).toMatch(/^banner-[0-9a-f]{8}\.png$/)
-    expect(await ensureContentName(asFile('README'), subtle)).toMatch(/^README-[0-9a-f]{8}$/)
+  it('原始文件名 → 内容寻址名 xxx-<hash32>.ext', async () => {
+    expect(await ensureContentName(asFile('banner.png'), subtle)).toMatch(/^banner-[0-9a-f]{32}\.png$/)
+    expect(await ensureContentName(asFile('README'), subtle)).toMatch(/^README-[0-9a-f]{32}$/)
   })
 
-  it('已是 hash 名且内容自证通过的原样透传，不二次改名', async () => {
+  it('已是 hash 名（32/64 位）且内容自证通过的原样透传，不二次改名', async () => {
     const f = asFile('banner.png')
-    const name = contentName('banner.png', await hashFile(f, subtle))
-    expect(await ensureContentName(new File(['hello'], name), subtle)).toBe(name)
+    const real = await hashFile(f, subtle)
+    expect(await ensureContentName(new File(['hello'], contentName('banner.png', real)), subtle)).toBe(contentName('banner.png', real))
+    // 撞名升级产物（全量 64 hex）同样透传
+    expect(await ensureContentName(new File(['hello'], contentName('banner.png', real, real.length)), subtle)).toBe(contentName('banner.png', real, real.length))
+  })
+
+  it('存量 8 位 hash 名内容自证通过仍透传（旧文件判重兼容）', async () => {
+    const f = asFile('banner.png')
+    const legacy = `banner-${(await hashFile(f, subtle)).slice(0, 8)}.png`
+    expect(await ensureContentName(new File(['hello'], legacy), subtle)).toBe(legacy)
   })
 
   it('形似 hash 名但内容自证不过 → 正常改名（a-1234567a.txt 只是碰巧撞格式）', async () => {
     const out = await ensureContentName(asFile('a-1234567a.txt'), subtle)
     const real = await hashFile(asFile('a-1234567a.txt'), subtle)
-    expect(out).toBe(`a-1234567a-${real.slice(0, 8)}.txt`)
+    expect(out).toBe(`a-1234567a-${real.slice(0, 32)}.txt`)
     expect(out).not.toBe('a-1234567a.txt')
   })
 
@@ -138,12 +151,12 @@ describe('resolveUploadName', () => {
   const hash = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
 
   it('naming=hash（默认）：内容寻址名，同名不同内容并存', () => {
-    expect(resolveUploadName('banner.png', hash)).toBe('banner-a1b2c3d4.png')
-    expect(resolveUploadName('banner.png', hash, 'hash')).toBe('banner-a1b2c3d4.png')
+    expect(resolveUploadName('banner.png', hash)).toBe('banner-a1b2c3d4e5f60718293a4b5c6d7e8f90.png')
+    expect(resolveUploadName('banner.png', hash, 'hash')).toBe('banner-a1b2c3d4e5f60718293a4b5c6d7e8f90.png')
   })
 
-  it('naming=original + conflict=hash：同名不同内容仍追加 -hash8，不覆盖', () => {
-    expect(resolveUploadName('报告.pdf', hash, 'original', 'hash')).toBe('报告-a1b2c3d4.pdf')
+  it('naming=original + conflict=hash：同名不同内容仍追加 -hash32，不覆盖', () => {
+    expect(resolveUploadName('报告.pdf', hash, 'original', 'hash')).toBe('报告-a1b2c3d4e5f60718293a4b5c6d7e8f90.pdf')
   })
 
   it('naming=original + conflict=overwrite：保留原文件名', () => {
@@ -151,7 +164,19 @@ describe('resolveUploadName', () => {
   })
 
   it('naming=hash 时 conflict 不生效（hash 名天然不冲突）', () => {
-    expect(resolveUploadName('banner.png', hash, 'hash', 'overwrite')).toBe('banner-a1b2c3d4.png')
+    expect(resolveUploadName('banner.png', hash, 'hash', 'overwrite')).toBe('banner-a1b2c3d4e5f60718293a4b5c6d7e8f90.png')
+  })
+})
+
+describe('isNameCollision（探测命中后的撞名裁决）', () => {
+  it('size 可比对且不一致 = 撞名，须升级全量名', () => {
+    expect(isNameCollision(123, 456)).toBe(true)
+  })
+
+  it('size 一致或不可比对（缺省/0）信任 32 位前缀，不升级', () => {
+    expect(isNameCollision(123, 123)).toBe(false)
+    expect(isNameCollision(undefined, 123)).toBe(false)
+    expect(isNameCollision(0, 123)).toBe(false)
   })
 })
 

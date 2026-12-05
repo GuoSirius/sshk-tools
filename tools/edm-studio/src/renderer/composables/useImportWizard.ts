@@ -901,7 +901,7 @@ export function useImportWizard() {
           }
         }
         // 切图 URL 硬校验（2026-12-04 用户反馈实锤）：切图清单缺失某图时模型会按其它 URL 模式 +
-        // 文件名编造地址（如剥掉 -hash8 的原名 URL），落库后对象不存在无法预览。AI 填过的图片类
+        // 文件名编造地址（如剥掉 -hash（内容寻址段）的原名 URL），落库后对象不存在无法预览。AI 填过的图片类
         // 字段值凡不在已上传切图清单中一律清空，宁缺毋滥（清空后走 validateGroups 必填拦截）。
         let strippedUrls = 0
         for (const g of mappingGroups.value) {

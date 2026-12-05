@@ -5,7 +5,7 @@
  * 密钥与 profile 解析全在 main 进程，渲染层只拿 profile 概要与上传结果。
  */
 import { readAsDataUrl } from '@sshk/shared'
-import { ensureContentName } from './upload-dedupe'
+import { contentName, ensureContentName, hashFile, isNameCollision } from './upload-dedupe'
 import type {
   FilePickerLibrary,
   FilePickerSource,
@@ -105,15 +105,25 @@ export function createHostImageLibrary(
     async upload(file, source, target, onProgress) {
       // B 类统一兜底改名：FilePicker 弹框传来的 hash 名原样透传；富文本粘贴、内联转存、
       // EDM 切图等入口只传原 File，统一在这里改成内容寻址名（不引入第二套 hash 算法）。
-      const uploadName = await ensureContentName(file)
+      let uploadName = await ensureContentName(file)
       // B 类跨会话判重（plans/15 §1.2「跳过」）：内容寻址名下同名=同内容，目标位置已有
       // 该存储名即视为重复，抛 UploadSkippedError 跳过。单文件探测（HEAD/stat/单 key 前缀列取）
       // 不列全目录，目录里有几万个文件开销也恒定。best-effort：桥未注入 exists 或探测失败
       // 都按「不存在」继续上传（宁重复不误跳）。
       if (upload.exists) {
         try {
-          const hit = await upload.exists({ ...requestOf(source, target ?? {}), name: uploadName }) as { url?: string } | null
-          if (hit?.url) throw new UploadSkippedError(uploadName, hit.url)
+          const hit = await upload.exists({ ...requestOf(source, target ?? {}), name: uploadName }) as { url?: string; size?: number } | null
+          if (hit?.url) {
+            // 撞名兜底（2026-12-05 狼哥拍板）：命中但 size 可比对且不一致 = 同前缀不同内容，
+            // 升级为全量 64 hex 存储名重传——绝不跳过（会引用到碰撞的错误内容）也绝不覆盖。
+            if (isNameCollision(hit.size, file.size)) {
+              const fullHash = await hashFile(file)
+              const escalated = contentName(file.name, fullHash, fullHash.length)
+              if (escalated !== uploadName) uploadName = escalated
+            } else {
+              throw new UploadSkippedError(uploadName, hit.url)
+            }
+          }
         } catch (err) {
           if (err instanceof UploadSkippedError) throw err
           console.warn(`[file-picker] 同名存在性探测失败（${uploadName}），继续上传：${(err as Error).message}`)
