@@ -36,8 +36,8 @@ import {
   type UploadGlobalConfig,
   type UploadRemoteProfile,
 } from '@sshk/upload-core/types'
-import RemoteProfileForm from '../RemoteProfileForm.vue'
-import CloudProfileForm from '../CloudProfileForm.vue'
+import RemoteProfileForm from '../components/RemoteProfileForm.vue'
+import CloudProfileForm from '../components/CloudProfileForm.vue'
 import { host } from '../host'
 
 /**

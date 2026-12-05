@@ -1,14 +1,14 @@
 <script setup lang="ts">
 /**
  * 模型管理 · 模型配置页（P4-5 迁即重构）：Provider CRUD / 内置预设 / 连接测试 / 连通性列。
- * 页头由 AppAdminPage 统一提供（PAGE_META「模型配置」），本页自管留白（var(--sshk-page-padding)）；
+ * 页头由 AppAdminPage 统一提供（menus.ts PAGE_META「模型配置」），本页自管留白（var(--sshk-page-padding)）；
  * 表单区走 FormGrid，行内说明统一 FormHint；连通性为表格列（health 内存态）而非表单字段，
  * ConnectivityField（表单「测试连接+结果」形态）结构不适配，按敲板保持原列但语义色对齐。
  * 初始化走 state.ensureLoaded()（幂等）：壳直引 / AppAdminPage 直引两形态共用。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { EmptyState, ConfirmDialog, FormGrid, FormHint } from '@sshk/ui-kit'
+import { EmptyState, ConfirmDialog, FormGrid, FormHint, ListPagination } from '@sshk/ui-kit'
 import { format } from '@sshk/shared'
 import { applyFallbackModels } from '../model-fallback'
 import { host } from '../host'
@@ -218,6 +218,16 @@ async function revealKey(): Promise<void> {
     ElMessage.error(`读取失败：${(err as Error).message}`)
   }
 }
+
+/** 列表分页（P-1 · 全项目列表统一 ListPagination）：Provider 可随用户自建增长，走前端切片 */
+const listPage = ref(1)
+const listPageSize = ref(10)
+const pagedProviders = computed(() => providers.value.slice((listPage.value - 1) * listPageSize.value, listPage.value * listPageSize.value))
+watch(providers, () => {
+  // 删除后当前页可能越界，钳回末页
+  const maxPage = Math.max(1, Math.ceil(providers.value.length / listPageSize.value))
+  if (listPage.value > maxPage) listPage.value = maxPage
+})
 </script>
 
 <template>
@@ -248,8 +258,8 @@ async function revealKey(): Promise<void> {
       @action="openCreate"
     />
 
-    <el-table v-else :data="providers" size="small">
-      <el-table-column type="index" label="#" width="50" align="center" />
+    <el-table v-else :data="pagedProviders" size="small">
+      <el-table-column type="index" label="#" width="50" align="center" :index="(i: number) => (listPage - 1) * listPageSize + i + 1" />
       <el-table-column prop="name" label="名称" min-width="120">
         <template #default="{ row }">
           <span>{{ row.name }}</span>
@@ -297,6 +307,13 @@ async function revealKey(): Promise<void> {
         </template>
       </el-table-column>
     </el-table>
+
+    <ListPagination
+      v-if="providers.length > 0"
+      v-model:page="listPage"
+      v-model:pageSize="listPageSize"
+      :total="providers.length"
+    />
 
     <el-dialog
       v-model="dialogOpen"

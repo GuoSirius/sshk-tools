@@ -16,7 +16,7 @@
  *   壳组件 FileManagerPage/ModelConsolePage/ShareManagerPage 随 P4-8b 工具包退役删除，
  *   应用本体不再 import 工具代码（边界铁律 §五.1）。
  */
-import { computed, onActivated, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, ref, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Expand, Fold } from '@element-plus/icons-vue'
 import { provideToolId } from '@sshk/ui-kit'
@@ -30,22 +30,20 @@ import GeneralPage from './settings/GeneralPage.vue'
 import SystemDataPage from './settings/SystemDataPage.vue'
 import ToolsPermissionPage from './settings/ToolsPermissionPage.vue'
 import AboutPage from './settings/AboutPage.vue'
-// 三模块页直引（P4-8a 物理搬迁后为本目录相对导入；内部 composables/components/host 相对层级随迁不变）：
-// P4-4 起文件管理分发到各页面组件；P4-5 起模型管理分发到各页面组件；P4-6 起分享管理直引五页组件。
-import FileExplorerPage from './files/pages/FileExplorerPage.vue'
-import ContentsPage from './files/pages/ContentsPage.vue'
-import ProfilesPage from './files/pages/ProfilesPage.vue'
-import ProvidersPage from './models/pages/ProvidersPage.vue'
-import ChatPage from './models/pages/ChatPage.vue'
-import UsagePage from './models/pages/UsagePage.vue'
-import RoutesPage from './share/pages/RoutesPage.vue'
-import LogsPage from './share/pages/LogsPage.vue'
-import ServicePage from './share/pages/ServicePage.vue'
-import MountsPage from './share/pages/MountsPage.vue'
-import ProxiesPage from './share/pages/ProxiesPage.vue'
-import FormsManagePage from './forms/pages/FormsManagePage.vue'
-import ControlsManagePage from './forms/pages/ControlsManagePage.vue'
+import { APP_MENUS, PAGE_META, type AdminMenu } from './menus'
 import { FILE_CONFIG_GROUPS, FORM_CONFIG_GROUPS, MODEL_CONFIG_GROUPS } from './module-config-groups'
+
+/**
+ * 三模块纯展示页构建期发现（L-1 · 对齐工具层 D40 机制）：pages/*.vue 由 glob 扫描，
+ * 菜单 meta.page（组件名）→ 组件映射。新增页只需在 menus.ts 加节点 + pages/ 放同名组件，本壳零改动。
+ * 注意：settings 4 页与 3 个工具设置页（*_config）带 emit/props，仍走下方显式分发，不进 glob。
+ */
+const pageModules = import.meta.glob<{ default: Component }>('./*/pages/*.vue', { eager: true, import: 'default' })
+const pageRegistry = new Map<string, Component>()
+for (const [path, mod] of Object.entries(pageModules)) {
+  const name = path.match(/\/([^/]+)\.vue$/)?.[1]
+  if (name) pageRegistry.set(name, mod)
+}
 
 defineOptions({ name: 'AppAdminPage' })
 
@@ -57,110 +55,6 @@ const emit = defineEmits<{ 'create-tool': [] }>()
 // ── 菜单树（总计划 §五.5 v1.3 定稿：下移基线 + 二/三轮规整；页面 id 即路由 page 段） ──
 // 需求（2026-11-22）：一级顺序 = 文件管理 → 模型管理 → 分享管理 → 应用设置（应用设置沉底）；
 // 异常/暂不开放的菜单加 hidden: true 即从菜单消失（分组下全部子级隐藏时该分组一并隐藏）
-
-// 菜单图标（需求 2026-11-22：全部菜单项显式带图标， SidebarMenu stroke 线条风格）：
-// - 复用改版前三工具 manifest 的菜单图标（files/contents/profiles/usage/logs/service/mounts/proxies
-//   + gear=工具设置）与 SidebarMenu 内置集改版前实际显示的兜底（providers 堆叠 / chat 气泡）；
-// - 旧设置抽屉（1d1665b 前删）的 EP 图标转译同风格 path：常规=gear、系统与数据=趋势线、
-//   工具与权限=扳手（Feather tool）、关于=info；应用设置组=滑杆（新设计）；
-// - 撞形处重新设计以区分层级：文件系统（组=文件夹）/模型管理组（providers=堆叠）=芯片、
-//   路由管理（manifest 原为文件夹、与文件管理组撞）=S 形路线。
-const MENU_ICONS = {
-  filesGroup: 'M3 7V5a2 2 0 012-2h4l2 2h8a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7zM3 7h18',
-  files: 'M3 5h18v14H3zM3 9h18M10 9v10M13 12h4M13 15h4',
-  contents: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5',
-  profiles: 'M12 15V4M8 8l4-4 4 4M4 20h16',
-  modelsGroup: 'M9 9h6v6H9zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4',
-  providers: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',
-  chat: 'M4 5h16v11H9l-5 4z',
-  usage: 'M4 20h16M6 20V10M11 20V4M16 20v-7M21 20V8',
-  shareGroup: 'M18 5a3 3 0 100 6 3 3 0 100-6zM6 10a3 3 0 100 6 3 3 0 100-6zM18 15a3 3 0 100 6 3 3 0 100-6zM8.6 13.7l6.8 3.9M15.4 6.5L8.6 10.3',
-  routes: 'M4 18h5c4 0 4-12 8-12h3M4 18h.01M20 6h.01',
-  logs: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
-  service: 'M7 17h10a3.5 3.5 0 00.6-6.95A5 5 0 007.9 8.6 4 4 0 007 17z',
-  mounts: 'M9.5 13.5l5-5M8 12l-2.2 2.2a3.3 3.3 0 104.7 4.7L12.7 16.7M16 12l2.2-2.2a3.3 3.3 0 10-4.7-4.7L11.3 7.3',
-  proxies: 'M4 8h13M14 5l3 3-3 3M20 16H7M10 13l-3 3 3 3',
-  formsGroup: 'M8 4h8v3H8zM6 5H4v17h16V5h-2M9 12h6M9 16h6',
-  forms: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h6',
-  controls: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
-  settingsGroup: 'M3 7h8M11 7a2 2 0 104 0 2 2 0 10-4 0M15 7h6M3 17h4M7 17a2 2 0 104 0 2 2 0 10-4 0M11 17h10',
-  general: 'M12 8a4 4 0 100 8 4 4 0 000-8zm8.4 3.1l2-.6-1-3.4-2 .6a8 8 0 00-1.2-1.2l.6-2-3.4-1-.6 2a8 8 0 00-1.7 0l-.6-2-3.4 1 .6 2a8 8 0 00-1.2 1.2l-2-.6-1 3.4 2 .6a8 8 0 000 1.7l-2 .6 1 3.4 2-.6c.4.4.8.8 1.2 1.2l-.6 2 3.4 1 .6-2a8 8 0 001.7 0l.6 2 3.4-1-.6-2c.4-.4.8-.8 1.2-1.2l2 .6 1-3.4-2-.6a8 8 0 000-1.7z',
-  system: 'M3 20h18M5 16l4-5 4 3 6-8',
-  tools: 'M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z',
-  about: 'M12 2a10 10 0 100 20 10 10 0 100-20zM12 16v-4M12 8h.01',
-  config: 'M12 8a4 4 0 100 8 4 4 0 000-8zm8.4 3.1l2-.6-1-3.4-2 .6a8 8 0 00-1.2-1.2l.6-2-3.4-1-.6 2a8 8 0 00-1.7 0l-.6-2-3.4 1 .6 2a8 8 0 00-1.2 1.2l-2-.6-1 3.4 2 .6a8 8 0 000 1.7l-2 .6 1 3.4 2-.6c.4.4.8.8 1.2 1.2l-.6 2 3.4 1 .6-2a8 8 0 001.7 0l.6 2 3.4-1-.6-2c.4-.4.8-.8 1.2-1.2l2 .6 1-3.4-2-.6a8 8 0 000-1.7z',
-} as const
-
-/** devOnly 为本壳局部字段：dev 恒显；打包版由 app.developerMode 控制（不进 shared 菜单契约） */
-type AdminMenu = Omit<ToolMenu, 'children'> & { devOnly?: boolean; children?: AdminMenu[] }
-
-const APP_MENUS: AdminMenu[] = [
-  {
-    id: 'files',
-    label: '文件管理',
-    icon: MENU_ICONS.filesGroup,
-    devOnly: true,
-    children: [
-      { id: 'files', label: '文件系统', icon: MENU_ICONS.files },
-      { id: 'contents', label: '内容管理', icon: MENU_ICONS.contents },
-      { id: 'profiles', label: '通道配置', icon: MENU_ICONS.profiles },
-      { id: 'fileconfig', label: '工具设置', icon: MENU_ICONS.config },
-    ],
-  },
-  {
-    id: 'models',
-    label: '模型管理',
-    icon: MENU_ICONS.modelsGroup,
-    children: [
-      { id: 'providers', label: '模型配置', icon: MENU_ICONS.providers },
-      { id: 'chat', label: '对话调试', icon: MENU_ICONS.chat },
-      { id: 'usage', label: '用量统计', icon: MENU_ICONS.usage },
-      { id: 'modelconfig', label: '工具配置', icon: MENU_ICONS.config },
-    ],
-  },
-  {
-    id: 'share',
-    label: '分享管理',
-    icon: MENU_ICONS.shareGroup,
-    devOnly: true,
-    children: [
-      { id: 'routes', label: '路由管理', icon: MENU_ICONS.routes },
-      { id: 'logs', label: '访问日志', icon: MENU_ICONS.logs },
-      {
-        id: 'shareconfig',
-        label: '工具设置',
-        icon: MENU_ICONS.config,
-        children: [
-          { id: 'service', label: '服务配置', icon: MENU_ICONS.service },
-          { id: 'mounts', label: '挂载管理', icon: MENU_ICONS.mounts },
-          { id: 'proxies', label: '代理管理', icon: MENU_ICONS.proxies },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'forms',
-    label: '表单设计',
-    icon: MENU_ICONS.formsGroup,
-    devOnly: true,
-    children: [
-      { id: 'forms', label: '表单管理', icon: MENU_ICONS.forms },
-      { id: 'controls', label: '控件管理', icon: MENU_ICONS.controls },
-      { id: 'formconfig', label: '工具设置', icon: MENU_ICONS.config },
-    ],
-  },
-  {
-    id: 'settings',
-    label: '应用设置',
-    icon: MENU_ICONS.settingsGroup,
-    children: [
-      { id: 'general', label: '常规设置', icon: MENU_ICONS.general },
-      { id: 'system', label: '系统与数据', icon: MENU_ICONS.system },
-      { id: 'tools', label: '工具与权限', icon: MENU_ICONS.tools },
-      { id: 'about', label: '关于应用', icon: MENU_ICONS.about },
-    ],
-  },
-]
 
 /** devFeatures 唯一口径（D-2 · AGENTS 铁律）：dev 恒显；打包版由 app.developerMode 控制 */
 const developerModeOn = ref(false)
@@ -272,26 +166,17 @@ onActivated(() => {
   if (isOnAdminRoute() && route.fullPath !== target) void router.replace(target)
 })
 
-/** 页面标题 + 说明（仅三模块过渡页用；应用设置 4 页 P4-3 起自管页头，不在此登记） */
-const PAGE_META: Record<string, { title: string; description: string }> = {
-  files: { title: '文件系统', description: '本地 / 远端 / 云存储浏览管理与上传下载传输队列' },
-  contents: { title: '内容管理', description: '内容库管理与编辑（编辑器形态随「工具设置」切换）' },
-  profiles: { title: '通道配置', description: '上传通道 Profile 管理，密钥经 safeStorage 加密' },
-  fileconfig: { title: '工具设置 · 文件管理', description: '内容编辑器形态、传输与分片参数等工具偏好' },
-  providers: { title: '模型配置', description: 'Provider 增删改、内置预设与连接测试' },
-  chat: { title: '对话调试', description: '按 Provider 试聊，验证网关与流式输出' },
-  usage: { title: '用量统计', description: '对话调用量与 Token 用量' },
-  modelconfig: { title: '工具配置 · 模型管理', description: '默认 Provider / 请求超时 / 流式输出等网关偏好' },
-  routes: { title: '路由管理', description: '全量分享路由查看与管理' },
-  logs: { title: '访问日志', description: '分享访问日志查询、导出与清理' },
-  service: { title: '服务配置', description: '分享服务状态、启停与基础设置' },
-  mounts: { title: '挂载管理', description: '分享挂载目录管理' },
-  proxies: { title: '代理管理', description: '分享代理规则管理' },
-  forms: { title: '表单管理', description: '表单定义增删改查与字段设计、数据预览' },
-  controls: { title: '控件管理', description: '复合控件管理（内置控件只读，自定义控件增删改查）' },
-  formconfig: { title: '工具设置 · 表单设计', description: '复合控件嵌套深度上限等设计参数' },
-}
+/** 页面标题 + 说明（数据源 menus.ts PAGE_META，与菜单树单一真相源） */
 const activeMeta = computed(() => PAGE_META[activePage.value] ?? { title: '应用管理', description: '' })
+
+/**
+ * 当前激活页组件（L-1 动态分发）：从菜单 meta.page 解析 glob 注册表。
+ * settings 4 页与 3 个 *_config 工具设置页 meta.page 缺省 → 返回 null → 走模板显式分支。
+ */
+const activePageComponent = computed<Component | null>(() => {
+  const page = PAGE_META[activePage.value]?.page
+  return page ? (pageRegistry.get(page) ?? null) : null
+})
 
 // ── 左菜单状态：默认全部分组折叠（2026-11-22 需求）；激活页变化时自动展开其祖先分组链，
 //    让「指定的菜单及页面」可见，其余分组不受影响；收起态窄轨显图标 + hover 就地展开
@@ -362,8 +247,7 @@ function selectItem(pageId: string): void {
             <span class="muted" style="margin-left: 12px">{{ activeMeta.description }}</span>
           </div>
           <div class="admin-module-body">
-            <!-- 工具设置页（P4-8c 页内声明分组，C-3 键 app.modules.*；manifest 已随 P4-8b 退役）：
-                 fileconfig=「内容编辑器」+「传输与分片」，modelconfig=「网关偏好」（三轮复核独立页） -->
+            <!-- 三个工具设置页带特殊 props（page 内声明分组，C-3 键 app.modules.*），显式分发不进 glob -->
             <ToolSettingsPage
               v-if="activePage === 'fileconfig'"
               :key="'fileconfig'"
@@ -371,14 +255,6 @@ function selectItem(pageId: string): void {
               :groups="FILE_CONFIG_GROUPS"
               key-base="app.modules.fileManager"
             />
-            <!-- 文件管理三页直引（P4-4 迁即重构；provideToolId 已在本壳显式注入） -->
-            <FileExplorerPage v-else-if="activePage === 'files'" :key="'files'" />
-            <ContentsPage v-else-if="activePage === 'contents'" :key="'contents'" />
-            <ProfilesPage v-else-if="activePage === 'profiles'" :key="'profiles'" />
-            <!-- 模型管理三页直引（P4-5 迁即重构；页头由本壳 tool-page-head 提供，页面自管留白） -->
-            <ProvidersPage v-else-if="activePage === 'providers'" />
-            <ChatPage v-else-if="activePage === 'chat'" />
-            <UsagePage v-else-if="activePage === 'usage'" />
             <ToolSettingsPage
               v-else-if="activePage === 'modelconfig'"
               :key="'modelconfig'"
@@ -386,13 +262,6 @@ function selectItem(pageId: string): void {
               :groups="MODEL_CONFIG_GROUPS"
               key-base="app.modules.modelManager"
             />
-            <!-- 分享管理五页直引（P4-6 迁即重构；service 即收编 ShareTab 后的唯一分享服务页） -->
-            <RoutesPage v-else-if="activePage === 'routes'" />
-            <LogsPage v-else-if="activePage === 'logs'" />
-            <ServicePage v-else-if="activePage === 'service'" />
-            <MountsPage v-else-if="activePage === 'mounts'" />
-            <ProxiesPage v-else-if="activePage === 'proxies'" />
-            <!-- 表单设计三页（plans/13 B1/C） -->
             <ToolSettingsPage
               v-else-if="activePage === 'formconfig'"
               :key="'formconfig'"
@@ -400,8 +269,10 @@ function selectItem(pageId: string): void {
               :groups="FORM_CONFIG_GROUPS"
               key-base="app.modules.formManager"
             />
-            <FormsManagePage v-else-if="activePage === 'forms'" :key="'forms'" />
-            <ControlsManagePage v-else-if="activePage === 'controls'" :key="'controls'" />
+            <!-- 其余三模块纯展示页统一动态分发（L-1）：组件由 menus.ts meta.page + glob 注册表解析。
+                 :key=activePage 保证切页重建（等价原先部分页的显式 key，避免状态滞留）；provideToolId
+                 已在本壳按 activePage 注入，子树经 useToolId 取用（#129 铁律）。 -->
+            <component :is="activePageComponent" v-else :key="activePage" />
           </div>
         </template>
       </section>
