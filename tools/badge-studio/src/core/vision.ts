@@ -10,7 +10,7 @@ import type { StatRow } from './datasource.js'
  */
 
 /** 云端视觉模型提示词：强约束输出，避免模型自由发挥编造数据 */
-export const VISION_SYSTEM_PROMPT = [
+const VISION_SYSTEM_PROMPT = [
   '你是邮件点击统计表格的识别助手。',
   '从图片中逐行读取「链接 / URL」与「点击次数」，输出严格的 JSON 数组，',
   '每一项形如 {"url":"https://...","clicks":12,"totalClicks":40}（totalClicks 可选）。',
@@ -18,7 +18,7 @@ export const VISION_SYSTEM_PROMPT = [
   '链接必须是完整 http(s) 地址；看不清的行直接跳过，禁止猜测或编造数值。',
 ].join('')
 
-export const VISION_USER_PROMPT = '识别这张图片里的链接点击统计表，按系统要求输出 JSON 数组。'
+const VISION_USER_PROMPT = '识别这张图片里的链接点击统计表，按系统要求输出 JSON 数组。'
 
 export function buildVisionMessages(imageDataUris: string[]): ToolVisionMessage[] {
   return [

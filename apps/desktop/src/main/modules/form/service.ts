@@ -22,7 +22,7 @@ import {
 import type { FieldDef } from '@sshk/form-schema'
 
 /** 复合控件嵌套深度配置键（表单设计 > 工具设置；默认 5，0 = 无限制） */
-export const FORM_DEPTH_CONFIG_KEY = 'app.modules.formManager.maxCompositeDepth'
+const FORM_DEPTH_CONFIG_KEY = 'app.modules.formManager.maxCompositeDepth'
 
 function depthLimit(config: ConfigService): number {
   return normalizeCompositeDepth(config.get(FORM_DEPTH_CONFIG_KEY))

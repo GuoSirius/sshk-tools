@@ -14,7 +14,7 @@ import {
   type EdmOrigin,
 } from './entity-ids.js'
 
-export type CatalogOrigin = EdmOrigin
+type CatalogOrigin = EdmOrigin
 
 export interface CatalogBrand {
   code: string

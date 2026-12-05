@@ -49,20 +49,6 @@ export function templateFamilySkeleton(brand: string, family: string, name: stri
   }
 }
 
-/** 同族新版本骨架：default 保留基线，变体用语义名（非 vN） */
-export function templateVersionSkeleton(brand: string, family: string, version: string, name: string): SkeletonSuggestion {
-  const base = `${brand}/template/${family}/${version}`
-  return {
-    kind: 'template-version',
-    reason: `slots 兼容但视觉/结构迭代，建议同族新建版本目录 ${version}（default 保留基线）`,
-    files: [
-      { path: `${base}/meta.yaml`, content: dump({ version: 1, code: version, name, fields: [] }) },
-      { path: `${base}/template.njk`, content: '<div class="edm"><header>{% block header %}{% endblock %}</header><main>{% block body %}{% endblock %}</main><footer>{% block footer %}{% endblock %}</footer></div>\n' },
-      { path: `${base}/sample.yaml`, content: dump({}) },
-    ],
-  }
-}
-
 /** 片段族骨架：<brand>/fragment/<family>/ + default 版本 */
 export function fragmentFamilySkeleton(brand: string, family: string, name: string): SkeletonSuggestion {
   const base = `${brand}/fragment/${family}`

@@ -10,5 +10,3 @@ export const MODULE_IDS = {
   shareManager: 'share-manager',
   formManager: 'form-manager',
 } as const
-
-export type AppModuleId = (typeof MODULE_IDS)[keyof typeof MODULE_IDS]

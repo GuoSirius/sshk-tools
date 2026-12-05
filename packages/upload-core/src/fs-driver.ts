@@ -99,8 +99,8 @@ export function deleteDeniedError(op: string, channelKind: string): Error {
 // ── 递归遍历通用骨架（远程/本地驱动共用） ──
 
 /** 递归遍历安全上限：搜索/统计共用的深度与条目截断（逐层 list 慢，必须限深） */
-export const REMOTE_WALK_MAX_DEPTH = 6
-export const REMOTE_WALK_MAX_ENTRIES = 20_000
+const REMOTE_WALK_MAX_DEPTH = 6
+const REMOTE_WALK_MAX_ENTRIES = 20_000
 
 interface WalkItem { entry: FsEntry }
 

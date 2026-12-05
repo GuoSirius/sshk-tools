@@ -15,9 +15,9 @@ export interface ParsedDatasource {
 }
 
 /** URL / 链接列的候选名（宽松匹配） */
-export const URL_KEYS = ['url', '链接', '链接地址', 'link', 'href', '地址']
-export const CLICKS_KEYS = ['clicks', '点击次数', '点击', 'click_count']
-export const TOTAL_KEYS = ['totalclicks', '总点击', '总点击次数', 'total_clicks']
+const URL_KEYS = ['url', '链接', '链接地址', 'link', 'href', '地址']
+const CLICKS_KEYS = ['clicks', '点击次数', '点击', 'click_count']
+const TOTAL_KEYS = ['totalclicks', '总点击', '总点击次数', 'total_clicks']
 const RESERVED = new Set([...URL_KEYS, ...CLICKS_KEYS, ...TOTAL_KEYS].map((k) => k.toLowerCase()))
 
 /** 数字 token 清洗：千分位、全角逗号、常见 OCR 尾随符号 */

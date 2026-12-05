@@ -15,7 +15,7 @@ export interface RecommendInput {
   keywords?: string[]
 }
 
-export interface RecommendHit<T> {
+interface RecommendHit<T> {
   item: T
   score: number
   reason: string

@@ -92,12 +92,6 @@ export function isMediaStreaming(key: string): boolean {
   return Boolean(st && !st.done && !st.error)
 }
 
-/** 订阅全部会话变更（主进程推送 fs:media:event 用）；返回退订函数 */
-export function subscribeMediaDownloads(cb: Listener): () => void {
-  listeners.add(cb)
-  return () => listeners.delete(cb)
-}
-
 /** 清空（单测用） */
 export function resetMediaDownloads(): void {
   downloads.clear()

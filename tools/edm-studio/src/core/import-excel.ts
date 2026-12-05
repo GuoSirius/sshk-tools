@@ -19,7 +19,7 @@ export interface ExcelCell {
   styles?: string
 }
 
-export interface ExcelSheet {
+interface ExcelSheet {
   name: string
   /** 有效区域（含数据的最大行/列，0 基） */
   ref: string

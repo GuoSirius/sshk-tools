@@ -6,8 +6,8 @@
  * ——主进程 local-res.ts 白名单放行上传目录内的图片。转换必须双向对称：
  * 显示前 toDisplayHtml / toDisplaySrc，回写存储前 toStoredHtml。
  */
-export const FILE_URL_PREFIX = 'file:///'
-export const LOCAL_RES_PREFIX = 'localres:///'
+const FILE_URL_PREFIX = 'file:///'
+const LOCAL_RES_PREFIX = 'localres:///'
 
 /** 整段 HTML：存储 → 显示（编辑器 setHtml 前调用） */
 export function toDisplayHtml(html: string): string {

@@ -26,7 +26,7 @@ export interface DevState {
   reason: string
 }
 
-export interface DevCommandResult {
+interface DevCommandResult {
   ok: boolean
   output: string
 }

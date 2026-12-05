@@ -13,7 +13,7 @@ import { recordUsage } from './usage'
  */
 
 /** 应用级 Provider 清单读取（app.llm.providers，逐项做结构校验） */
-export function readProviders(config: ConfigService): LlmProvider[] {
+function readProviders(config: ConfigService): LlmProvider[] {
   const raw = config.get('app.llm.providers')
   if (!Array.isArray(raw)) return []
   return raw.filter((item): item is LlmProvider => {
@@ -27,7 +27,7 @@ export function readProviders(config: ConfigService): LlmProvider[] {
 }
 
 /** 按 id 取 Provider（非法 id / 不存在一律 AppError） */
-export function findProvider(config: ConfigService, providerId: string): LlmProvider {
+function findProvider(config: ConfigService, providerId: string): LlmProvider {
   if (!isProviderId(providerId)) throw new AppError(`非法 Provider ID：${providerId}`)
   const provider = readProviders(config).find((p) => p._id === providerId)
   if (!provider) {

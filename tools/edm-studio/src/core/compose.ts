@@ -104,7 +104,7 @@ export function buildBindings(
  * 占位替换为该区块片段源码（按 order 排序、repeat 重复），不做任何渲染。
  * 与 renderMail 的方案 A（渲染后 HTML 注入 slot_*）并存：本函数只产出「填好片段但未填表单数据」的源码。
  */
-export function buildAssembledTemplate(templateHtml: string, placements: ComposePlacement[]): string {
+function buildAssembledTemplate(templateHtml: string, placements: ComposePlacement[]): string {
   const bySlot = new Map<string, string[]>()
   placements.forEach((p) => {
     if (!p.slot || !p.html.trim()) return

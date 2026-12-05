@@ -1,6 +1,6 @@
 import { utilityProcess, type UtilityProcess } from 'electron'
 import { AppError } from '@sshk/shared'
-import { asUtilityMessage, parseChildArgv } from './utility-protocol.js'
+import { asUtilityMessage } from './utility-protocol.js'
 import type {
   UtilityIpcInvoke,
   UtilityMessage,
@@ -88,5 +88,3 @@ export function forkUtilityTool(opts: ForkOptions): UtilityInstance {
     },
   }
 }
-
-export { parseChildArgv }

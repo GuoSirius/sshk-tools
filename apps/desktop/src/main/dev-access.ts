@@ -37,8 +37,3 @@ export function isDevOpAuthorized(op: DevKeyOperation): boolean {
 export function markDevOpAuthorized(op: DevKeyOperation): void {
   authCache.set(op, Date.now() + AUTH_TTL_MS)
 }
-
-/** 校验失败 / 主动撤销时清除该操作授权 */
-export function clearDevOpAuthorization(op: DevKeyOperation): void {
-  authCache.delete(op)
-}

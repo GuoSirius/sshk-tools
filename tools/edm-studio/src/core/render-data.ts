@@ -37,7 +37,7 @@ export function normalizeRenderData<T>(value: T, seen = new WeakSet<object>()): 
  * 口径与数据层归一同源（isEmptyHtml）：空标签/br/实体/零宽字符算空，图片等媒体算有内容。
  * 数组/对象按长度判空；数字与布尔视为有值（switch 等字段请用原生 {% if field %}）。
  */
-export function hasRenderContent(value: unknown): boolean {
+function hasRenderContent(value: unknown): boolean {
   if (value == null) return false
   if (typeof value === 'string') return !isEmptyHtml(value)
   if (Array.isArray(value)) return value.length > 0

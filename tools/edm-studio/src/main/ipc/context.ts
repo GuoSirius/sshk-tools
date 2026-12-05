@@ -1,6 +1,5 @@
 import { app } from 'electron'
 import path from 'node:path'
-import type { IpcMainInvokeEvent } from 'electron'
 import { AppError, IPC_CHANNELS, TOOL_IDS, SSHK_DEV, isDevFeaturesEnabled } from '@sshk/shared'
 import type { Repository } from '@sshk/repository'
 
@@ -108,9 +107,6 @@ export function createEdmIpcContext(deps: EdmIpcDeps): EdmIpcContext {
     resolveEdmRoot, resolveContentRoot, resolveOverrideRoot, resolveSamplesRoot, relOf,
   }
 }
-
-/** IpcMainInvokeEvent 透传（聚合入口的 ipc.handle 形参类型） */
-export type EdmInvokeEvent = IpcMainInvokeEvent
 
 /** IPC 通道名（聚合入口 ipc.handle 用；保持原单通道白名单分发契约） */
 export const EDM_API_CHANNEL = IPC_CHANNELS.edmApi

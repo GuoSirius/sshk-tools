@@ -1,11 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "exclude": [
-    "exports",
-    "types",
-    "nsExports",
-    "nsTypes"
-  ],
   "ignoreBinaries": [
     "net"
   ],

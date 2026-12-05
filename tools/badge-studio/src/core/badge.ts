@@ -23,13 +23,13 @@ export interface BadgeInjectConfig {
 }
 
 /** 九位置单独 + 公共 CSS（工具配置页维护；留空 = 内置默认生效） */
-export interface BadgeCustomCss {
+interface BadgeCustomCss {
   common: string
   positions: Partial<Record<BadgePosition, string>>
 }
 
 /** 角标锚点位置：四角 + 四边中点 + 中心；写入 <a data-badge-position>，包内作者可手动覆盖 */
-export type BadgePosition =
+type BadgePosition =
   | 'top-left' | 'top-center' | 'top-right'
   | 'left-center' | 'center' | 'right-center'
   | 'bottom-left' | 'bottom-center' | 'bottom-right'

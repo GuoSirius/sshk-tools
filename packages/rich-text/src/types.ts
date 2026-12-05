@@ -22,8 +22,6 @@ export type {
   FilePickerItem as RichTextImageItem,
   /** 图库桥接契约（sources/upload/list/listDirectories） */
   FilePickerLibrary as RichTextImageLibrary,
-  /** 列图分页结果 */
-  FilePickerPage as RichTextImagePage,
   /** 上传来源（local/remote/cloud + 展示名） */
   FilePickerSource as RichTextImageSource,
   /** 专属项：桶/目录 */

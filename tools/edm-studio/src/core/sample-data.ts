@@ -27,7 +27,7 @@ export interface ResolveSampleOptions {
 }
 
 /** selector → sample.yaml 相对路径（POSIX 分隔，与 ipc/content.ts 原 sampleRelOf 同口径） */
-export function sampleRelOf(sel: EntitySelector): string {
+function sampleRelOf(sel: EntitySelector): string {
   return `${[sel.brandCode, sel.kind, sel.familyCode, sel.versionDir].filter(Boolean).join('/')}/sample.yaml`
 }
 

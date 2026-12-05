@@ -12,7 +12,7 @@ import { MODEL_MANAGER_PRESETS } from './llm/presets-data'
  * - shareManager：无配置段（分享服务参数在 app.shareHub.*，键不动）；
  * - 原 manifest 的 enabled / requiredGrant / dependsOn 为工具目录运行时策略，模块化后无对应物，不再保留。
  */
-export const APP_MODULE_DEFAULTS = {
+const APP_MODULE_DEFAULTS = {
   fileManager: { editorMode: 'dialog' },
   modelManager: {
     defaultProviderId: '',

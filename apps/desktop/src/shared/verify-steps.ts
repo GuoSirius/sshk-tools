@@ -12,7 +12,7 @@ import { MODULE_IDS } from './module-ids'
 export type VerifyGroup = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'S' | 'M' | 'T' | 'FM'
 
 /** 自动判定类别：hostCapability 前端判；其余三类 main 判（verify:autoCheck） */
-export type VerifyAutoKind = 'hostCapability' | 'fileExists' | 'catalogState' | 'logScan'
+type VerifyAutoKind = 'hostCapability' | 'fileExists' | 'catalogState' | 'logScan'
 
 export interface VerifyStep {
   /** 对齐总账编号（A1、E3、F/A-V5…） */
@@ -241,9 +241,6 @@ export const VERIFY_STEPS: VerifyStep[] = [
   { id: 'FM8', group: 'FM', title: 'forms/formControls 随备份进出', guide: '系统设置导出备份→zip data/ 含 forms.db 与 formControls.db；清空后导入备份→表单与控件恢复', entry: { type: 'route', target: MODULE_IDS.formManager }, relates: 'plans/13 B1' },
   { id: 'FM9', group: 'FM', title: 'EDM AI 助手工具级 Provider/模型', guide: 'EDM 工具配置页「AI 助手」组：Provider 默认（跟随应用激活）+ 模型覆盖留空；单独指定 Provider/填模型后 AI 填充/润色按指定调用（日志 llm chat start models 可核）', entry: { type: 'route', target: TOOL_IDS.edmStudio }, relates: '需求 2026-11-23' },
 ]
-
-/** 步骤总数（页脚展示用） */
-export const VERIFY_STEPS_TOTAL = VERIFY_STEPS.length
 
 /** 单条会话内某步骤的结果 */
 export interface VerifyStepResult {

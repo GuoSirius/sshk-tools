@@ -24,7 +24,7 @@ export function registerErrorClassifier(fn: ErrorClassifier): void {
   errorClassifiers.push(fn)
 }
 
-export function classifyExpected(err: unknown): IpcErrorCode | null {
+function classifyExpected(err: unknown): IpcErrorCode | null {
   if (err instanceof AppError) return err.code
   for (const fn of errorClassifiers) {
     const code = fn(err)

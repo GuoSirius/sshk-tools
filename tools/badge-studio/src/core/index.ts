@@ -1,13 +1,4 @@
-export type { StatRow, ParsedDatasource } from './datasource.js'
-export { parseDatasource, parseCsvText, toStatRows } from './datasource.js'
-export {
-  VISION_SYSTEM_PROMPT,
-  VISION_USER_PROMPT,
-  buildVisionMessages,
-  parseVisionResult,
-  toCsvText,
-} from './vision.js'
-export { normalizeUrl, DEFAULT_URL_NORM } from './url-norm.js'
-export type { UrlNormConfig } from './url-norm.js'
+// core 聚合入口：仅暴露 main/ipc.ts 消费的 3 项。其余公共 API 由包根 src/index.ts
+// 直接从各 core/* 子模块 re-export（不经本文件），避免重复转发形成未用导出。
+export { parseDatasource } from './datasource.js'
 export { injectBadges, markBadges } from './badge.js'
-export type { BadgeInjectConfig, BadgeStyle } from './badge.js'

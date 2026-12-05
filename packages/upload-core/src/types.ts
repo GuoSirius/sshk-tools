@@ -90,7 +90,7 @@ export interface UploadProgress {
  * 列取内容类别：image 只列图片（历史默认行为），document 文档 / code 代码 / video 视频，
  * all 列全部文件。类别与扩展名白名单统一定义在 @sshk/shared/file-kinds。
  */
-export type UploadListKind = FileKind
+type UploadListKind = FileKind
 
 /** 列图/列文件只读上下文：分页 + 内容类别（kind 缺省按 image 处理，保持历史行为） */
 export type UploadListQuery = UploadContext & { limit?: number; cursor?: string | null; kind?: UploadListKind }

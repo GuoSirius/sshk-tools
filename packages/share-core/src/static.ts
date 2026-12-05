@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, statSync, createReadStream } from 'node:fs'
+import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join, extname } from 'node:path'
 import type { ShareContentResolverResult } from '@sshk/shared'
 import { format } from '@sshk/shared'
@@ -35,22 +35,20 @@ export const MIME: Record<string, string> = {
 }
 
 /** readdirSync 的薄封装（集中在内核内，便于类型收窄）；避免遗漏 withFileTypes 参数。 */
-export function readdirSyncSafe(dir: string): string[] {
+function readdirSyncSafe(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true })
     .filter((e) => e.isFile() || e.isDirectory())
     .map((e) => e.name)
 }
 
 /** HTML 转义（防目录名 XSS） */
-export function esc(s: string): string {
+function esc(s: string): string {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 }
 
 export function mimeOf(absPath: string): string {
   return MIME[extname(absPath).toLowerCase()] ?? 'application/octet-stream'
 }
-
-export { createReadStream }
 
 /** 目录列表页：HTML 转义防 XSS，条目带 URL 编码的 rel 路径。 */
 export function renderIndex(route: ShareRoute, relDir: string): string {

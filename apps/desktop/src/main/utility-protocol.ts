@@ -4,11 +4,11 @@
  * 纯类型与守卫，供双方与单测共用。
  */
 
-export interface UtilityInit {
+interface UtilityInit {
   t: 'init'
   toolId: string
 }
-export interface UtilityRegister {
+interface UtilityRegister {
   t: 'register'
   channel: string
 }
@@ -18,27 +18,27 @@ export interface UtilityIpcInvoke {
   channel: string
   args: unknown[]
 }
-export interface UtilityIpcResult {
+interface UtilityIpcResult {
   t: 'ipc-result'
   reqId: number
   ok: boolean
   data?: unknown
   error?: string
 }
-export interface UtilityHostInvoke {
+interface UtilityHostInvoke {
   t: 'host-invoke'
   reqId: number
   method: string
   args: unknown[]
 }
-export interface UtilityHostResult {
+interface UtilityHostResult {
   t: 'host-result'
   reqId: number
   ok: boolean
   data?: unknown
   error?: string
 }
-export interface UtilityReady {
+interface UtilityReady {
   t: 'ready'
 }
 export type UtilityMessage =

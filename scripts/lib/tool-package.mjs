@@ -16,14 +16,14 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { dirname, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 export const MANIFEST_FILE = 'tool.manifest.json'
 export const SIGNATURE_FILE = 'SIGNATURE'
 /** 不随包分发的目录（源码 / 依赖 / 临时产物） */
-export const EXCLUDES = new Set(['node_modules', '.git', '.tmp', 'coverage', 'src', 'scripts'])
-export const isDeniedFile = (name) => name.startsWith('.') || name.endsWith('.log')
+const EXCLUDES = new Set(['node_modules', '.git', '.tmp', 'coverage', 'src', 'scripts'])
+const isDeniedFile = (name) => name.startsWith('.') || name.endsWith('.log')
 
 /**
  * 解析工具源目录。
@@ -83,5 +83,3 @@ export function buildSignaturePayload(raw, files) {
     .map((f) => `${f.name}:${f.sha256}`)
   return [canonicalManifestText(raw), ...listed].join('\n')
 }
-
-export { dirname, join }

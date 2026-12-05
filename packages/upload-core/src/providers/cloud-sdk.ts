@@ -27,7 +27,7 @@ export interface CloudProfile {
 
 export type SdkModule = Record<string, unknown>
 
-export const SDK_FALLBACK: Record<string, string> = {
+const SDK_FALLBACK: Record<string, string> = {
   'aliyun-oss': 'ali-oss',
   'tencent-cos': 'cos-nodejs-sdk-v5',
   qiniu: 'qiniu',

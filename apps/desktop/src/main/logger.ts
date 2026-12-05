@@ -10,7 +10,7 @@ import { format } from '@sshk/shared'
  * - 脱敏红线：apiKey/secret/password/token/口令 类键值一律 ***；绝不写密钥明文
  * - 保留 7 天，启动时清理过期文件
  */
-export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
+type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
 const KEEP_DAYS = 7
 const MAX_LINE = 8_000

@@ -12,7 +12,7 @@ export interface RunActionOptions {
   errorPrefix?: string
 }
 
-export interface UseActionReturn {
+interface UseActionReturn {
   runWithToast: (action: () => Promise<void> | void, options?: RunActionOptions) => Promise<boolean>
 }
 

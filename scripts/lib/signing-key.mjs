@@ -21,7 +21,7 @@ import { join } from 'node:path'
 import { createPublicKey, generateKeyPairSync } from 'node:crypto'
 import { sha256 } from './tool-package.mjs'
 
-export const KEY_DIR = join(homedir(), '.sshk')
+const KEY_DIR = join(homedir(), '.sshk')
 export const KEY_FILE = join(KEY_DIR, 'official-signing-key.pem')
 
 export function keyIdOf(privatePem) {
@@ -59,7 +59,7 @@ export function importLocalKey(pem) {
 }
 
 /** 轮换：生成新密钥对并覆盖本机文件；旧公钥仍留在 official-keys.json，此前签发的包继续可信 */
-export function rotateLocalKey() {
+function rotateLocalKey() {
   const kp = generateKeyPairSync('ed25519', {
     publicKeyEncoding: { type: 'spki', format: 'pem' },
     privateKeyEncoding: { type: 'pkcs8', format: 'pem' },

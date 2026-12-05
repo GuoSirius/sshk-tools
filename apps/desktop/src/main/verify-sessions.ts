@@ -8,11 +8,6 @@ import { AppError } from '@sshk/shared'
 import { dirname, join } from 'node:path'
 import type { VerifySession } from '../shared/verify-steps'
 
-/** 会话目录（userData/verify-sessions） */
-export function verifySessionsDir(userDataDir: string): string {
-  return join(userDataDir, 'verify-sessions')
-}
-
 /** 自 startDir 向上找仓库根（pnpm-workspace.yaml 标记），8 层内找不到返回 null */
 export function findRepoRoot(startDir: string): string | null {
   let dir = startDir
@@ -35,7 +30,7 @@ export function resolveSessionsDir(userDataDir: string, repoRoot: string | null)
 }
 
 /** 校验会话结构（防御 JSON 篡改/损坏） */
-export function isValidSession(data: unknown): data is VerifySession {
+function isValidSession(data: unknown): data is VerifySession {
   if (!data || typeof data !== 'object') return false
   const s = data as Partial<VerifySession>
   return typeof s.date === 'string' && typeof s.updatedAt === 'string' && !!s.results && typeof s.results === 'object'
@@ -84,7 +79,7 @@ export function saveSession(dir: string, session: VerifySession): string {
 
 // ── 自动判定器 ──
 
-export type AutoCheckState = 'pass' | 'fail' | 'unknown'
+type AutoCheckState = 'pass' | 'fail' | 'unknown'
 
 export interface AutoCheckResult {
   state: AutoCheckState

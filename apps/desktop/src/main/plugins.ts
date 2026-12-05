@@ -12,7 +12,7 @@ import type { UtilityInstance } from './utility-host.js'
 import { logger } from './logger'
 
 /** 宿主注入给插件的能力集合（工具可依赖应用）；toolId 来自 manifest，工具内不再硬编码 */
-export interface PluginDeps {
+interface PluginDeps {
   /** 与 tool.manifest.json 的 id 一致，由宿主传入（密钥标识等场景使用） */
   toolId: string
   repository: Repository

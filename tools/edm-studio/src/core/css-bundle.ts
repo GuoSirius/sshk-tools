@@ -11,7 +11,7 @@ import normalizeRaw from 'normalize.css/normalize.css?raw'
 let normalizeCssCache: string | null = null
 
 /** normalize.css 内容：构建期 ?raw 优先，vitest 下回退 createRequire 读包文件；两者皆失败返回空并告警 */
-export function normalizeResetCss(warnings: string[]): string {
+function normalizeResetCss(warnings: string[]): string {
   if (normalizeCssCache !== null) return normalizeCssCache
   if (normalizeRaw && normalizeRaw.length > 0) {
     normalizeCssCache = normalizeRaw

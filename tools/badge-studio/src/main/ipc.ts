@@ -98,7 +98,7 @@ function readImageDataUri(file: string): string {
 }
 
 /** badge 生成入参（渲染层传内容与相对路径，不信任绝对路径） */
-export interface GenerateInput {
+interface GenerateInput {
   name: string
   /** 上传源 HTML 内容（整包字符串；原文件永不修改） */
   sourceHtml: string
@@ -111,7 +111,7 @@ export interface GenerateInput {
   mailId?: string
 }
 
-export interface ParseImageInput {
+interface ParseImageInput {
   file: string
   provider: 'cloud' | 'manual'
   /** 应用级 Provider id：baseURL / 密钥由主进程注入，工具不重复配置 */

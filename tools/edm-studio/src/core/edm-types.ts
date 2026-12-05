@@ -150,13 +150,13 @@ export interface EdmModel {
 }
 
 /** 元数据字段约束（R2）：供解析期告警 + 后续编辑器 JSON Schema 生成 */
-export interface MetaFieldDef {
+interface MetaFieldDef {
   name: string
   required: boolean
 }
 
 /** 四级元数据统一必填 code/name（favicon/version 按实体类型附加） */
-export const META_FIELDS: Record<'brand' | 'fragmentFamily' | 'fragmentVersion' | 'templateFamily' | 'templateVersion', MetaFieldDef[]> = {
+const META_FIELDS: Record<'brand' | 'fragmentFamily' | 'fragmentVersion' | 'templateFamily' | 'templateVersion', MetaFieldDef[]> = {
   brand: [
     { name: 'code', required: true },
     { name: 'name', required: true },

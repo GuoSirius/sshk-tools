@@ -52,7 +52,7 @@ export interface PresetSecretStore {
 }
 
 /** 预设里的密钥段（字段名避开 apiKey/secret/token 等敏感正则，避免被脱敏误剔） */
-export interface PresetCredentials {
+interface PresetCredentials {
   providers?: { id: string; key: string }[]
   uploads?: { id: string; key: string }[]
 }
