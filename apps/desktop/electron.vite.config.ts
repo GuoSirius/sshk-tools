@@ -33,7 +33,7 @@ const APP_COMMIT_DEFINE = { __APP_COMMIT__: JSON.stringify(gitCommit()) }
 
 /**
  * X5-A 构建裁剪（用户 2026-11-16 拍板）：
- * SSHK_BUILTIN_TOOLS=edm-studio,badge-studio → 只把这些工具打进安装包，
+ * SSHK_BUILD_TOOLS=edm-studio,badge-studio → 只把这些工具打进安装包，
  * 依赖闭包自动补齐（c 被 a 依赖则 c 搭进去）；不设置 / all / * = 全量（默认零变化）。
  * 三路生效：① define 注入发现逻辑（清单/加载器/图标按名单过滤）；
  * ② stub 插件把未选工具的全部模块替换为空导出（真实代码不进 bundle）；
@@ -59,7 +59,7 @@ const BUILTIN_DEFINE = { __SSHK_BUILD_TOOLS__: JSON.stringify({ mode: BUILTIN.mo
 
 /**
  * 分发期固定旋钮：打包版没有 .env（env-load 静默跳过），运行时读不到构建时的
- * SSHK_AUTO_UPDATE——构建期读一次并注入产物，SSHK_AUTO_UPDATE=0 打包后立即生效。
+ * SSHK_APP_AUTO_UPDATE——构建期读一次并注入产物，SSHK_APP_AUTO_UPDATE=0 打包后立即生效。
  * 语义同 shared getEnvBool（'0'/'false' 显式关）：此处内联实现，配置文件不依赖运行时模块。
  */
 const AUTO_UPDATE_DEFINE = {
