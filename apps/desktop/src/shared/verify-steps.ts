@@ -132,11 +132,13 @@ export const VERIFY_STEPS: VerifyStep[] = [
   { id: 'F/F-T2', group: 'F', title: '自定义根跨平台路径', guide: '正式包里自定义内容新建/编辑一次（落 userData/custom-edm）+ dev 同样操作一次（落源码旁）两边正常', requiresPackaged: true, relates: 'F-T2' },
 
   // ── G 组：2026-11-17 弹框/欢迎页走查（file-picker 通用化 + 全局弹框口径 + 欢迎页卡片 + 模型管理表单）──
-  // kind 五类（image/document/code/video/all）暂不设项：EDM 图片字段尚未接入 FilePickerDialog（总账 E-T4），接入时随接入项一并新增
+  // kind 五类（image/document/code/video/all）暂不设项：EDM 图片字段已接 FilePickerDialog 的 image 模式（G5 / 总账 E-T4 已闭环）；
+  // 「文件模式入口（kind=all）」是否作为独立需求另立条目，见二次复核台账 D-新2 待用户敲板。
   { id: 'G1', group: 'G', title: '图片库新弹框交互定稿', guide: '富文本「图片库」：继续上传/插入所选沉底与关闭同行（关闭最右）；缩略图右上角删除=垃圾桶、移除已选=✕（悬浮红色）；目录下拉首次展开即自动拉取（带 loading，不用先切源）', entry: { type: 'route', target: TOOL_IDS.edmStudio }, relates: 'E-T3/C2' },
   { id: 'G2', group: 'G', title: '弹框全局内缩口径', guide: '任开 2-3 个弹框（如模型管理新增 Provider、富文本源码查看、图片库）：顶部 12px、左右 16px 单层内缩，header/body/footer 间距均匀，内容不贴灰边、footer 不与 body 出现双内缩错位', relates: 'E-T3' },
   { id: 'G3', group: 'G', title: '欢迎页卡片走查', guide: '回桌面首页：描述最少显示 3 行超出内部滚动（卡片等高不跳动）；超长工具名悬浮时往返滚动显示全名（未超长不动）；标签过多一行内横向滚动', relates: 'E-T3' },
   { id: 'G4', group: 'G', title: '模型管理表单走查', guide: '重试次数为带加减的整数数字框（0=不重试、上限 5、手输小数收整）；新增 Provider 弹框 680px 双列布局，表单区定高随视口、超长内滚动，新增/编辑切换高度不跳', entry: { type: 'route', target: MODULE_IDS.modelManager }, relates: 'E-T3' },
+  { id: 'G5', group: 'G', title: 'EDM 图片字段走 FilePickerDialog', guide: 'EDM 内容管理示例数据的图片字段点「选择图片」→ 唤起共享 FilePickerDialog（image 模式）：可上传本地图片或挑已有图，确认后 URL 回填字段且缩略图正确预览（file:// 经 localres:// 放行显示）；「复制图片 URL」写入剪贴板', entry: { type: 'route', target: TOOL_IDS.edmStudio }, relates: 'E-T4' },
 
   // ── H 组：文件系统（X6 · plans/08 §八验收清单；只新增不改旧 id）──
   { id: 'H1', group: 'H', title: '进入工具默认文件系统页 + 通道浏览', guide: '打开「文件管理」工具默认落在「文件系统」菜单（文件管理退居第二菜单）；5 个通道均能浏览到与 oss-browser 一致的目录结构（云侧虚拟目录=公共前缀正确呈现）', entry: { type: 'route', target: MODULE_IDS.fileManager }, auto: { kind: 'hostCapability', spec: 'fs' }, relates: 'X6/F-5' },
