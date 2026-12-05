@@ -6,6 +6,7 @@
  * T4 美化（2026-11-16）：分组可折叠（标题=id+名称+字段数，默认展开）、行距紧凑化、空分组遮罩提示。
  */
 import { computed, ref } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import { ArrowDownBold, Delete, Plus } from '@element-plus/icons-vue'
 import { FIELD_TYPES, emptyField } from './types'
 import type { GroupRow, PageRow } from './types'
@@ -35,6 +36,25 @@ function toggleGroup(group: GroupRow): void {
 function addGroup(): void { const g = { id: `config-${props.groups.length + 1}`, label: '', fields: [emptyField()] }; props.groups.push(g); collapsed.value.delete(g.id) }
 function addField(group: GroupRow): void { group.fields.push(emptyField()); collapsed.value.delete(group.id) }
 function addPage(): void { props.pages?.push({ id: `config-page-${props.pages.length + 1}`, label: '', groups: [] }) }
+function removePage(pi: number): void {
+  const page = props.pages?.[pi]
+  if (!page) return
+  void confirmRemove(`配置页「${page.label || page.id}」`, () => props.pages?.splice(pi, 1))
+}
+
+/** 危险操作铁律：分组/字段/配置页删除均二次确认（草稿态亦不例外，2026-12-05 用户拍板） */
+async function confirmRemove(label: string, remove: () => void): Promise<void> {
+  try {
+    await ElMessageBox.confirm(`确定删除「${label}」？此操作不可撤销。`, '删除确认', {
+      type: 'warning',
+      closeOnClickModal: false,
+      closeOnPressEscape: false,
+    })
+  } catch {
+    return
+  }
+  remove()
+}
 </script>
 
 <template>
@@ -56,7 +76,7 @@ function addPage(): void { props.pages?.push({ id: `config-page-${props.pages.le
         <el-tag size="small" type="info" class="field-count">{{ group.fields.length }} 字段</el-tag>
         <el-button
           size="small" type="danger" plain :icon="Delete" class="group-del"
-          @click.stop="groups.splice(gi, 1)"
+          @click.stop="confirmRemove(`分组「${group.label || group.id}」及其全部字段`, () => groups.splice(gi, 1))"
         >删除分组</el-button>
       </div>
       <div v-show="!collapsed.has(group.id)" class="group-body">
@@ -76,7 +96,7 @@ function addPage(): void { props.pages?.push({ id: `config-page-${props.pages.le
             <el-input clearable v-model.number="field.max" size="small" placeholder="最大值" style="width: 100px" />
           </template>
           <el-input clearable v-model="field.hint" size="small" placeholder="提示语" style="flex: 1; min-width: 120px" />
-          <el-button size="small" type="danger" plain :icon="Delete" @click="group.fields.splice(fi, 1)" />
+          <el-button size="small" type="danger" plain :icon="Delete" @click="confirmRemove(`字段「${field.key || field.label || '未命名'}」`, () => group.fields.splice(fi, 1))" />
         </div>
         <div v-if="group.fields.length === 0" class="empty-hint">暂无字段——点下方「加字段」添加</div>
         <el-button size="small" plain :icon="Plus" @click="addField(group)">加字段</el-button>
@@ -93,7 +113,7 @@ function addPage(): void { props.pages?.push({ id: `config-page-${props.pages.le
         <el-select v-model="page.groups" multiple collapse-tags size="small" placeholder="引用分组" style="flex: 1">
           <el-option v-for="g in groupOptions" :key="g.value" :label="g.label" :value="g.value" />
         </el-select>
-        <el-button size="small" type="danger" plain :icon="Delete" @click="pages.splice(pi, 1)" />
+        <el-button size="small" type="danger" plain :icon="Delete" @click="removePage(pi)" />
       </div>
       <el-button size="small" type="primary" plain :icon="Plus" @click="addPage">新增配置页</el-button>
     </template>
