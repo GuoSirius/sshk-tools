@@ -1,5 +1,40 @@
 # Changelog
 
+## [2.3.0](https://github.com/GuoSirius/sshk-tools/compare/v2.2.1...v2.3.0) (2026-12-05)
+
+### ♻️ 代码重构 (Refactors)
+
+* P9批—D-新1方案A清零renderer未用代码58项+knip门禁全层生效 ([4b431b7](https://github.com/GuoSirius/sshk-tools/commit/4b431b7b6592fa7db8b847af2fe5c0a23f34fbf9))
+* P7批—GeneratePage Monaco搜索抽composable(640→603+3单测+build验证) ([d870e11](https://github.com/GuoSirius/sshk-tools/commit/d870e11f4e03ab1438a880f79a005d679299aa27))
+* P6批—useDevFeatures跨层统一(应用2处+EDM变体走注入适配器+4单测) ([d981111](https://github.com/GuoSirius/sshk-tools/commit/d981111605d98bc3485132b30573c5723122666e))
+* P4b批—useImportWizard映射prompt抽离为独立纯函数文件 ([981d011](https://github.com/GuoSirius/sshk-tools/commit/981d0114f59c985f57d1299b496bf7de68c868e7))
+* P4a批—AppAdminPage菜单数据化+glob动态分发+分页统一+目录规整 ([0fff335](https://github.com/GuoSirius/sshk-tools/commit/0fff3351236cb1ba25a000b9a2ece233ae6cce1b))
+* P2批—knip盲区清零75项未用导出/类型(方案A) ([de6a174](https://github.com/GuoSirius/sshk-tools/commit/de6a174cf099eb1babbd1ef55b5dc070f8344495))
+
+### 🐛 缺陷修复 (Bug Fixes)
+
+* P3批—清单编辑器删除加二次确认(R-2/C-1转待决策) ([d8a4e2b](https://github.com/GuoSirius/sshk-tools/commit/d8a4e2bd70f6ef2f9f190bde40aff757de65cf9c))
+* P1批—env注释改名+删NEED_HIDDEN死代码+补文档登记 ([cfa9075](https://github.com/GuoSirius/sshk-tools/commit/cfa90751ea618701b670bdf4cf2ddd8da1052a91))
+* **upload:** B 类判重二次补强——hash 32 位定版 + size 兜底撞名升级 + 探测 A+B ([c2ef876](https://github.com/GuoSirius/sshk-tools/commit/c2ef87611bad7f7a4ef7cab8126e6ced314bc7a3))
+* **upload:** B 类判重补强——跨会话目标位置实查跳过 + hash 名内容自证 ([679ef8e](https://github.com/GuoSirius/sshk-tools/commit/679ef8ef165d805548bd490b4c264dfc255c3164))
+
+### 🔄 持续集成 (CI)
+
+* **release:** 发布产物补充 *.blockmap 差分更新资产 ([48cf57a](https://github.com/GuoSirius/sshk-tools/commit/48cf57ad97bdf9b1a14408880dfbe3d7707ee24c))
+
+### 📚 文档 (Documentation)
+
+* P9批回写—D-新1方案A执行完毕(总纲v1.5/台账v2.1/knip全层生效) ([818f0f7](https://github.com/GuoSirius/sshk-tools/commit/818f0f7c626f509e1cedaa658fefbc5431915ad1))
+* 进度表P8批commit回填(0737339)闭环 ([2ccf33a](https://github.com/GuoSirius/sshk-tools/commit/2ccf33a510cec2dbf2305c356edd48e0fb9fa426))
+* P8批—二次拍板落档(D-Q2释义/新1答复/新2~5定案)+总纲v1.4索引v2.3 ([0737339](https://github.com/GuoSirius/sshk-tools/commit/07373390053876fe5d6164058a2c9933eaa759c1))
+* 规范批—第四轮复核规范统一落档(总纲v1.3/索引v2.2/D59) ([b624275](https://github.com/GuoSirius/sshk-tools/commit/b624275f0081adb44a38ccfdc08fe5676b09aca0))
+* 第四轮审查二次复核落档（3项误报修正+3项新增决策待敲板） ([a9d9c38](https://github.com/GuoSirius/sshk-tools/commit/a9d9c38ff1674d687455c0f4c6ca9b8336dadabc))
+* 第四轮全仓 CodeReview 落档（19 项结论待确认） ([2c668ed](https://github.com/GuoSirius/sshk-tools/commit/2c668edd382747f9b2cf8ef8ff5de409341a1006))
+
+### 🏠 其他 (Miscellaneous)
+
+* P5批—E-T4回写闭环(误报)+补verify-steps G5图片字段验证 ([d347c93](https://github.com/GuoSirius/sshk-tools/commit/d347c93f39afb5c92b00ddec3546262e131b882b))
+
 ## [2.2.1](https://github.com/GuoSirius/sshk-tools/compare/v2.2.0...v2.2.1) (2026-12-05)
 
 ### 🚀 新功能 (Features)
