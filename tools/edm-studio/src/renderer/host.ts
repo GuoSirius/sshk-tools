@@ -9,5 +9,5 @@ export const host = createSafeHost({
   os: { clipboardWrite: C.osClipboardWrite, readDataUri: C.osReadDataUri, pickFile: C.osPickFile },
   // plans/15 §二：导入向导选切图目录 / 递归展平本地图片走宿主应用级能力（A 方案，改动最小）
   fs: { pickUpload: C.fsPickUpload, flattenLocal: C.fsFlattenLocal },
-  upload: { single: C.uploadSingle, batch: C.uploadBatch, profiles: C.uploadProfiles, listImages: C.uploadListImages, listDirectories: C.uploadListDirectories },
+  upload: { single: C.uploadSingle, batch: C.uploadBatch, profiles: C.uploadProfiles, listImages: C.uploadListImages, listDirectories: C.uploadListDirectories, exists: C.uploadExists },
 })

@@ -113,6 +113,12 @@ export interface UploadProvider {
    * 与 listImages 从图片 key 反推目录不同，这里能列出空目录。不支持时 Service 抛错。
    */
   listDirectories?(ctx: UploadContext): Promise<string[]>
+  /**
+   * 可选扩展点：探测目标位置是否已有同名文件（B 类内容寻址名判重用）。
+   * 命中返回该文件信息（含可访问 url），不存在返回 null。实现可抛错，
+   * 由 Service 统一按「探测失败 = 不存在」降级（宁重复不误跳，plans/15 §一 B 类）。
+   */
+  exists?(name: string, ctx: UploadContext): Promise<UploadedImageInfo | null>
 }
 
 export interface UploadBatchOptions {

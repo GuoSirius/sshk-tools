@@ -28,5 +28,6 @@ export const host = createSafeHost({
     profiles: C.uploadProfiles,
     listImages: C.uploadListImages,
     listDirectories: C.uploadListDirectories,
+    exists: C.uploadExists,
   },
 })

@@ -23,5 +23,6 @@ export const host = createSafeHost({
     test: C.uploadTest,
     single: C.uploadSingle,
     batch: C.uploadBatch,
+    exists: C.uploadExists,
   },
 })

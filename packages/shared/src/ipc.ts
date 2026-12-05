@@ -66,6 +66,8 @@ export const IPC_CHANNELS = {
   uploadListImages: 'upload:images:list',
   /** 图库/文件库：按来源列出真实目录（含空目录），供目录下拉；只读 */
   uploadListDirectories: 'upload:directories:list',
+  /** B 类引用类上传判重：按存储名探测目标位置是否已有同名文件（hash 名下同名=同内容）；只读 */
+  uploadExists: 'upload:exists',
   /** ── 文件系统（X6 · plans/08）：浏览/管理已配置上传通道。密钥只在 main 解析 ── */
   fsProfiles: 'fs:profiles',
   fsList: 'fs:list',

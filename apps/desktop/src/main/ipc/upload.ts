@@ -1,7 +1,7 @@
 import { IPC_CHANNELS } from '@sshk/shared'
 import { handleOk } from '../ipc-wrap'
 import { logger } from '../logger'
-import { UploadRuntime, type UploadListRequest, type UploadRequest, type UploadTestRequest } from '../upload'
+import { UploadRuntime, type UploadExistsRequest, type UploadListRequest, type UploadRequest, type UploadTestRequest } from '../upload'
 import type { IpcContext } from './context'
 
 /** R26 应用级上传（P3-1 registerIpc 拆分：全局 profile + 工具覆盖；密钥只在主进程经 safeStorage 解析） */
@@ -50,4 +50,6 @@ export function registerUploadIpc(ctx: IpcContext): void {
   handleOk(IPC_CHANNELS.uploadListImages, (_event, req: UploadListRequest) => uploads.listImages(req))
   // 富文本图片库：按来源列出真实目录（含空目录），供目录下拉
   handleOk(IPC_CHANNELS.uploadListDirectories, (_event, req: UploadListRequest) => uploads.listDirectories(req))
+  // B 类引用类上传判重：按存储名探测目标位置是否已有同名文件（hash 名下同名=同内容）
+  handleOk(IPC_CHANNELS.uploadExists, (_event, req: UploadExistsRequest) => uploads.exists(req))
 }

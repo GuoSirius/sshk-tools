@@ -678,7 +678,8 @@ export function useImportWizard() {
 
   /**
    * 批量上传切图到目标源（plans/15 §2.3）：只上传切图，Excel/效果图留本地。
-   * 单张失败 catch 后继续；重复跳过由 B 类 host-library 指纹去重拦截（uploader 抛特定标记时计 skipped）。
+   * 单张失败 catch 后继续；重复跳过由 B 类 host-library 目标位置实查（upload:exists 探测，
+   * 命中抛 UploadSkippedError code='duplicate'）计 skipped，已有 url 仍计入清单。
    * 汇总成功/跳过/失败，不中断整体导入。
    */
   async function uploadCuts(uploader: CutUploader): Promise<CutUploadSummary> {
@@ -698,9 +699,13 @@ export function useImportWizard() {
           summary.items.push({ name, url })
           summary.ok++
         } catch (err) {
-          // B 类去重抛 __skipped__ 视为幂等跳过（host-library 透传标记）；其余计失败并落日志
-          if ((err as { code?: string })?.code === 'duplicate' || String((err as Error)?.message).includes('重复')) {
+          // B 类去重命中（host-library 抛 UploadSkippedError，code='duplicate'）：幂等跳过。
+          // 已有文件的 url 仍计入清单——切图实际存在于目标位置，后续字段分配要引用它。
+          const hitUrl = (err as { url?: string })?.url
+          if ((err as { code?: string })?.code === 'duplicate' && hitUrl) {
             summary.skipped++
+            summary.urls.push(hitUrl)
+            summary.items.push({ name, url: hitUrl })
           } else {
             summary.failed++
             console.warn('[edm-import] 切图上传失败', abs, err)

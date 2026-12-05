@@ -64,12 +64,24 @@ const HASHED_NAME_RE = /^(.*)-([0-9a-f]{8})(\.[^.]*)?$/i
  * - FilePicker 弹框按命名策略改过的 hash 名原样透传，杜绝双重改名；
  * - 其余入口（富文本粘贴 / 内联转存 / EDM 切图）只传原 File，在这里改成内容寻址名；
  * - 点开头文件由 contentName 保持原名（工具识别依赖完整名）。
+ *
+ * 形似 hash 名（`xxx-<8位hex>.ext`）必须「内容自证」后才透传：尾部 8 位 hex 必须等于
+ * 本文件真实内容 hash 前 8 位。用户特意起的 `a-1234567a.txt` 只是碰巧撞格式（2026-12-05
+ * 狼哥提出），校验不过就正常改名，杜绝误判导致同名不同内容互相覆盖。
  */
 export async function ensureContentName(
   file: File,
   subtle: SubtleCrypto | null = globalThis.crypto?.subtle ?? null,
 ): Promise<string> {
-  if (!file.name.startsWith('.') && HASHED_NAME_RE.test(file.name)) return file.name
+  if (!file.name.startsWith('.') && subtle) {
+    const m = HASHED_NAME_RE.exec(file.name)
+    if (m) {
+      const hash = await hashFile(file, subtle)
+      // 内容自证通过（自家改名产物恒通过：改名就是按同一 hash 生成的）→ 原样透传；
+      // 自证不过或 hash 不可用 → 走正常改名（contentName 对空 hash 回退原名，不阻断）。
+      if (hash && m[2] === hash.slice(0, NAME_HASH_LEN)) return file.name
+    }
+  }
   return contentName(file.name, await hashFile(file, subtle))
 }
 

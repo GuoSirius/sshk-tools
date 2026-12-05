@@ -1,6 +1,7 @@
 import { mapWithConcurrency, withRetry } from './concurrency'
 import { DEFAULT_VALIDATION, mergeValidation, validateFile } from './validation'
 import type {
+  UploadedImageInfo,
   UploadedImagePage,
   UploadBatchOptions,
   UploadContext,
@@ -76,6 +77,22 @@ export class UploadService {
     const provider = this.providerFor(ctx.targetType)
     if (!provider.listDirectories) throw new Error(`${ctx.targetType} 来源不支持列出目录`)
     return provider.listDirectories(ctx)
+  }
+
+  /**
+   * B 类内容寻址判重：探测目标位置是否已有同名文件（hash 名下同名=同内容）。
+   * Provider 未实现或探测失败一律按「不存在」处理——判重是 best-effort，
+   * 宁可重传（幂等覆盖同内容）也不误跳过导致引用断链。
+   */
+  async exists(name: string, ctx: UploadContext): Promise<UploadedImageInfo | null> {
+    const provider = this.providerFor(ctx.targetType)
+    if (!provider.exists) return null
+    try {
+      return await provider.exists(name, ctx)
+    } catch (err) {
+      console.warn(`[upload-core] 同名探测失败（${ctx.targetType} / ${name}），按不存在继续上传：${(err as Error).message}`)
+      return null
+    }
   }
 
   /** 批量：先整批校验（避免部分上传后才发现不合规），再按并发上限上传，逐个重试 */

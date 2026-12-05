@@ -334,6 +334,31 @@ export class CloudUploadProvider implements UploadProvider {
     return { url, key, name: file.name }
   }
 
+  /**
+   * B 类判重：以【完整 key】为前缀做一次列取探测（服务端按前缀过滤，桶里对象再多
+   * 也只返回 0~2 个候选），对返回对象做 key 精确比对——不列全目录，规避大目录分页问题。
+   * 探测抛错由 Service 统一降级为「不存在」（宁重复不误跳）。
+   */
+  async exists(name: string, ctx: UploadContext): Promise<UploadedImageInfo | null> {
+    const n = path.basename(name)
+    const prefix = (ctx.overrides?.prefix ?? '').replace(/^\/+|\/+$/g, '')
+    const key = prefix ? `${prefix}/${n}` : n
+    const bucket = ctx.overrides?.bucket || this.profile.bucket
+    const mod = await loadSdk(specOf(this.profile))
+    const p = await listCloudPage(this.profile, mod, { bucket, prefix: key, pageSize: 5, cursor: null, delimiter: false })
+    for (const o of collectObjects(p.raw)) {
+      if (strOf(o, ['Key', 'key', 'name']) === key) {
+        return {
+          url: publicUrl(this.profile, key),
+          key,
+          name: n,
+          size: Number(strOf(o, ['Size', 'size', 'fsize'])) || 0,
+        }
+      }
+    }
+    return null
+  }
+
   /** N4：只读探测，验证账号密钥 / 地域 / Endpoint / bucket 是否正确，不写任何对象 */
   async testConnection(): Promise<string> {
     const p = this.profile

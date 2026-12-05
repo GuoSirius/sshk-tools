@@ -35,5 +35,5 @@ export { contentName, fingerprintKey, hashFile, resolveUploadName } from './uplo
 /** 剪贴板兜底复制（Clipboard API + execCommand 回退；图片字段/缩略图卡片共用） */
 export { copyTextToClipboard } from './clipboard'
 /** 宿主上传能力图片库桥接（plans/11：EDM/模板/内容管理单一实现） */
-export { createHostImageLibrary } from './host-library'
+export { createHostImageLibrary, UploadSkippedError } from './host-library'
 export type { HostUploadBridge, HostImageLibraryOptions } from './host-library'

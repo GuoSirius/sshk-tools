@@ -7,6 +7,7 @@ import {
   RemoteUploadProvider,
   CloudUploadProvider } from '@sshk/upload-core'
 import type {
+  UploadedImageInfo,
   UploadedImagePage,
   UploadContext,
   UploadFile,
@@ -81,6 +82,16 @@ export interface UploadListRequest {
 /** 列图/列文件：历史值 'file' 兼容归一为 'all'，其余交由 Service/Provider 缺省（image）兜底 */
 function normalizeListKind(kind: FileKind | string | undefined): FileKind | undefined {
   return normalizeFileKind(kind)
+}
+
+/** B 类判重探测请求：与列取同构（toolId/来源/覆盖项），外加待探测的文件名（存储名） */
+export interface UploadExistsRequest {
+  toolId?: string
+  targetType?: UploadTargetType
+  profileId?: string
+  overrides?: UploadOverrides
+  /** 待探测的存储名（hash 名下同名=同内容） */
+  name: string
 }
 
 export interface UploadTestRequest {
@@ -259,6 +270,12 @@ export class UploadRuntime {
   async listDirectories(req: UploadListRequest): Promise<string[]> {
     const { service, ctx } = this.readonlyList(req)
     return service.listDirectories(ctx)
+  }
+
+  /** B 类判重：探测目标位置是否已有同名文件（只读）；Service 内部对失败降级为「不存在」 */
+  async exists(req: UploadExistsRequest): Promise<UploadedImageInfo | null> {
+    const { service, ctx } = this.readonlyList(req)
+    return service.exists(req.name, ctx)
   }
 
   /** 批量共用第一个请求解析出的工具级配置（同一批文件应属同一工具） */

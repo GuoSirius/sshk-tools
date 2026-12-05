@@ -26,6 +26,20 @@ export class LocalUploadProvider implements UploadProvider {
     return { url: pathToFileURL(target).href, key: name, name: file.name }
   }
 
+  /** B 类判重：本地 stat 单文件探测，零网络开销；目录不存在或目标不是文件均视为未命中 */
+  async exists(name: string, ctx: UploadContext): Promise<UploadedImageInfo | null> {
+    const dir = path.resolve(ctx.overrides?.localDir || this.options.defaultDir || '.')
+    const target = path.join(dir, path.basename(name))
+    let st: { isFile(): boolean; size: number; mtimeMs: number }
+    try {
+      st = statSync(target)
+    } catch {
+      return null
+    }
+    if (!st.isFile()) return null
+    return { url: pathToFileURL(target).href, key: path.basename(name), name: path.basename(name), size: st.size, modified: st.mtimeMs }
+  }
+
   /**
    * 递归列出目录（含全部子目录）下的已有文件（新在前）；目录不存在视为空库。
    * 与云来源的前缀列举语义一致：选中父目录 = 看到自己 + 所有层级子目录的文件。

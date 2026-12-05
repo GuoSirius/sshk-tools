@@ -32,6 +32,7 @@
 | 场景 | 行为 | 提示 |
 |---|---|---|
 | 同位置 + 同名 + 同内容（判重 key 相同） | 跳过，不发上传请求 | `ElMessage.info('已跳过 N 个重复文件（目标位置已有相同内容）')` |
+| 跨会话/跨入口重复（关弹框重开、向导重跑、富文本重复粘贴） | **目标位置单文件实查**（`upload:exists`：local stat / remote ftp-size·sftp-stat / cloud 单 key 前缀列取），命中抛 `UploadSkippedError` 跳过；探测失败按不存在继续上传（宁重复不误跳） | 同上 toast；EDM 向导计入「跳过重复 N 张」，跳过图的 url 仍进切图清单 |
 | 点开头文件例外（同名不同内容落同一存储名） | 覆盖（无确认） | 计入 `已覆盖 N 个同名文件`，与跳过分开提示 |
 | 上传失败 | 不弹确认、不中断批量；任务卡片保留失败态可重试 | `ElMessage.error('N 个文件上传失败，详情见日志')` + main 侧 `logger.error` 落盘 |
 
@@ -280,6 +281,13 @@ ai:
 - 云/SFTP 目标下切图批量上传的进度事件与汇总 toast；
 - `mail:generate` 产物四形态（template/assembled/inlined/final）与现有引擎一致性。
   以上为 GUI/真机项，代码侧契约与单测已全部闭环。
+
+### 判重补强：跨会话跳过 + hash 名内容自证（2026-12-05，狼哥实测发现）
+
+狼哥实测「多次点击上传，文件 mtime 变了」暴露两处缺口，本轮补强（`pnpm verify` 全绿）：
+
+1. **判重范围缺口**：原实现只查「本次弹框会话任务列表」（`useUploadPool` 指纹），关弹框重开 / 向导重跑 / 富文本重复粘贴都会同内容重传 → 同存储名静默覆盖（mtime 变、云源白耗请求）。修复：`upload-core` 三 Provider 新增可选 `exists(name, ctx)`（local `statSync`、remote FTP `size`/SFTP `stat`、cloud 以完整 key 为前缀单次列取后精确比对——**不列全目录**，桶里几万个对象开销也恒定，规避分页不全与系统开销问题）；`UploadService.exists` 统一降级（未实现/探测失败 = 不存在，宁重复不误跳）；新 IPC `upload:exists` + preload `upload.exists` + 4 处 host 桥接入；`host-library.upload()` 收口探测，命中抛 `UploadSkippedError`（code='duplicate'，带已有 url）；`useUploadPool` 三态返回（ok/skipped/failed）+ 汇总 toast；EDM `uploadCuts` 跳过项 url 仍计入切图清单（文件实际存在，引用不断链）。
+2. **hash 名透传误判**：`ensureContentName` 原来纯格式判断 `xxx-<8hex>.ext`，用户特意起的 `a-1234567a.txt` 会被误判为已改名而透传（后续同名不同内容互相覆盖）。修复：透传前**内容自证**——尾部 8 位 hex 必须等于本文件真实内容 SHA-256 前 8 位；自证不过正常改名。自家产物恒通过（改名就是按同一 hash 生成），无误伤；hash 不可用时回退旧行为。新增 3 个单测覆盖撞名场景。
 
 ---
 

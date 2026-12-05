@@ -154,6 +154,9 @@ const api = {
     /** 富文本图片库：按来源列出真实目录（含空目录），返回相对路径数组 */
     listDirectories: (req: unknown): Promise<string[]> =>
       invoke(IPC_CHANNELS.uploadListDirectories, req),
+    /** B 类上传判重：按存储名探测目标位置是否已有同名文件（hash 名下同名=同内容）；命中返回文件信息，否则 null */
+    exists: (req: unknown): Promise<{ url: string; key: string; name: string; size?: number } | null> =>
+      invoke(IPC_CHANNELS.uploadExists, req),
   },
   os: {
     pickFile: (opts?: { filters?: { name: string; extensions: string[] }[]; multi?: boolean; defaultPath?: string }): Promise<string[]> =>

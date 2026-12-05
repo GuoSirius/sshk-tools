@@ -3,6 +3,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FilePickerConflict, FilePickerItem, FilePickerLibrary, FilePickerMode, FilePickerNaming, FilePickerSource, FilePickerTarget } from '../types'
 import { isKindFileName } from '@sshk/shared'
 import { fingerprintKey, hashFile, resolveUploadName } from '../upload-dedupe'
+import { UploadSkippedError } from '../host-library'
 import { formatSize } from '../format'
 
 /**
@@ -263,8 +264,10 @@ export function useUploadPool(props: UploadPoolProps, deps: UploadPoolDeps): Upl
     progressTimer = null
   }
 
-  /** 执行一次上传任务：更新单项状态/进度，成功后并入 uploaded 与选择池；失败留给 UI 重试/删除 */
-  async function runUpload(task: UploadTask): Promise<boolean> {
+  /** 执行一次上传任务：更新单项状态/进度，成功后并入 uploaded 与选择池；失败留给 UI 重试/删除。
+   *  返回结果三态：ok=新上传成功；skipped=目标位置已有同内容文件被跳过（B 类跨会话判重）；
+   *  failed=上传失败。跳过项仍回填 url/进度并短暂展示「完成」卡片，但不加入选择池。 */
+  async function runUpload(task: UploadTask): Promise<'ok' | 'skipped' | 'failed'> {
     task.status = 'uploading'
     task.percent = 0
     task.error = undefined
@@ -288,7 +291,7 @@ export function useUploadPool(props: UploadPoolProps, deps: UploadPoolDeps): Upl
         }
       })
       // 用户已删除上传中的项：底层传输已发出无法中断，但不再回填 UI/选择池（否则删完又被加回「已选」）
-      if (task.cancelled) return false
+      if (task.cancelled) return 'failed'
       task.url = url
       task.percent = 100
       task.status = 'success'
@@ -298,11 +301,21 @@ export function useUploadPool(props: UploadPoolProps, deps: UploadPoolDeps): Upl
       const item: PoolItem = { url, key: task.uploadName, name: task.uploadName, origin: 'upload', scope: task.scope, size: task.size }
       uploaded.value.push(item)
       addToPool(item) // 上传即默认选中，可取消
-      return true
+      return 'ok'
     } catch (err) {
+      if (err instanceof UploadSkippedError) {
+        // 目标位置已有同内容文件（内容寻址名相同）：按 plans/15 §1.2 跳过而非覆盖。
+        // 只标记完成态供卡片短暂展示，不加选择池/已传列表；由 handleFiles 汇总 toast。
+        task.url = err.url
+        task.percent = 100
+        task.status = 'success'
+        task.doneAt = Date.now()
+        ensureDoneWindowTimer()
+        return 'skipped'
+      }
       task.status = 'failed'
       task.error = (err as Error).message || String(err)
-      return false
+      return 'failed'
     }
   }
 
@@ -400,22 +413,26 @@ export function useUploadPool(props: UploadPoolProps, deps: UploadPoolDeps): Upl
     if (!uploadInProgress.value) stopProgressTimer()
     // 上传中被用户主动移除的项既不算成功也不算失败，避免误报「上传失败」
     const counted = results.filter((_, i) => !newTasks[i]!.cancelled)
-    const ok = counted.filter(Boolean).length
-    const failed = counted.length - ok
+    const ok = counted.filter((r) => r === 'ok').length
+    const dupSkipped = counted.filter((r) => r === 'skipped').length
+    const failed = counted.length - ok - dupSkipped
     if (ok > 0) {
       // 上传成功后重挂级联：清掉懒加载缓存，下次展开即可看到新目录
       deps.onBatchUploaded()
       ElMessage.success(`${ok} 个文件已上传并选中，切到列表页可继续挑选，最后一并确认`)
     }
+    // 会话内指纹去重拦下的在 handleFiles 前半段 toast；这里是跨会话判重（目标位置实查）命中的
+    if (dupSkipped > 0) ElMessage.info(`已跳过 ${dupSkipped} 个重复文件（目标位置已有相同内容）`)
     if (failed > 0) ElMessage.error(`${failed} 个文件上传失败，详情见日志（可在上传列表中重试或删除）`)
   }
 
   /** 重试单个失败任务（沿用原文件与来源/目录） */
   async function retryUpload(task: UploadTask): Promise<void> {
-    const ok = await runUpload(task)
+    const r = await runUpload(task)
     if (!uploadInProgress.value) stopProgressTimer()
     if (task.cancelled) return // 重试途中被用户移除，不再提示
-    if (ok) ElMessage.success(`「${task.name}」已重新上传并选中`)
+    if (r === 'ok') ElMessage.success(`「${task.name}」已重新上传并选中`)
+    else if (r === 'skipped') ElMessage.info(`「${task.name}」目标位置已有相同内容，已跳过`)
     else ElMessage.error(`「${task.name}」重试失败：${task.error}`)
   }
 

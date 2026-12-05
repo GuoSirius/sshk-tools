@@ -42,6 +42,61 @@ export class RemoteUploadProvider implements UploadProvider {
   }
 
   /**
+   * B 类判重：远端单文件探测（FTP size / SFTP stat），一次轻量请求不传文件体。
+   * 与 upload() 同一套目录/URL 拼接口径；探测抛错由 Service 统一降级为「不存在」。
+   */
+  async exists(name: string, ctx: UploadContext): Promise<UploadedImageInfo | null> {
+    const n = path.basename(name)
+    const dir = (ctx.overrides?.remotePath || this.profile.remoteDir || '/').replace(/\/+$/, '') || '/'
+    const remotePath = `${dir}/${n}`
+    if (this.profile.protocol === 'ftp') {
+      const client = new FtpClient()
+      try {
+        await client.access({
+          host: this.profile.host,
+          port: this.profile.port ?? 21,
+          user: this.profile.username,
+          password: this.profile.password,
+          secure: false,
+        })
+        const size = await client.size(remotePath)
+        return { url: this.urlFor(dir, n), key: remotePath, name: n, size }
+      } finally {
+        client.close()
+      }
+    }
+    return new Promise<UploadedImageInfo | null>((resolve, reject) => {
+      const conn = new SshClient()
+      conn.on('ready', () => {
+        conn.sftp((err, sftp) => {
+          if (err) {
+            conn.end()
+            reject(err)
+            return
+          }
+          sftp.stat(remotePath, (e, attrs) => {
+            conn.end()
+            if (e) {
+              reject(e)
+              return
+            }
+            const size = Number(attrs?.size ?? 0) || 0
+            const mtime = Number((attrs as { mtime?: number } | undefined)?.mtime ?? 0)
+            resolve({ url: this.urlFor(dir, n), key: remotePath, name: n, size, modified: mtime ? mtime * 1000 : 0 })
+          })
+        })
+      })
+      conn.on('error', reject)
+      conn.connect({
+        host: this.profile.host,
+        port: this.profile.port ?? 22,
+        username: this.profile.username,
+        password: this.profile.password,
+      })
+    })
+  }
+
+  /**
    * 递归列出远端目录（含全部子目录）下的已有文件（新在前）；无 baseUrl 时回填 protocol://host URL。
    * 与云来源的前缀列举语义一致：选中父目录 = 看到自己 + 所有层级子目录的文件。
    * 单连接 BFS 下钻，带目录数/文件数/深度上限与时间预算（超时先返回已收集部分）。

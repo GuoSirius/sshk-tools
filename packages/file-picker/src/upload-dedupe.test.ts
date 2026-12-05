@@ -100,9 +100,23 @@ describe('ensureContentName（B 类统一兜底改名）', () => {
     expect(await ensureContentName(asFile('README'), subtle)).toMatch(/^README-[0-9a-f]{8}$/)
   })
 
-  it('已是 hash 名的原样透传，不二次改名', async () => {
-    const name = 'banner-a1b2c3d4.png'
-    expect(await ensureContentName(asFile(name, 'different-content'), subtle)).toBe(name)
+  it('已是 hash 名且内容自证通过的原样透传，不二次改名', async () => {
+    const f = asFile('banner.png')
+    const name = contentName('banner.png', await hashFile(f, subtle))
+    expect(await ensureContentName(new File(['hello'], name), subtle)).toBe(name)
+  })
+
+  it('形似 hash 名但内容自证不过 → 正常改名（a-1234567a.txt 只是碰巧撞格式）', async () => {
+    const out = await ensureContentName(asFile('a-1234567a.txt'), subtle)
+    const real = await hashFile(asFile('a-1234567a.txt'), subtle)
+    expect(out).toBe(`a-1234567a-${real.slice(0, 8)}.txt`)
+    expect(out).not.toBe('a-1234567a.txt')
+  })
+
+  it('同名不同内容的两个撞名文件，自证后得到不同存储名，不互相覆盖', async () => {
+    const a = await ensureContentName(asFile('a-1234567a.txt', 'content-one'), subtle)
+    const b = await ensureContentName(asFile('a-1234567a.txt', 'content-two'), subtle)
+    expect(a).not.toBe(b)
   })
 
   it('点开头文件保持原名（工具识别依赖完整文件名）', async () => {
