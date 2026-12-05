@@ -1,8 +1,9 @@
 # 项目规范与铁律总纲（新设备必读）
 
 - 状态：**权威汇总 · 唯一入口**。本文件是所有开发规范、设计约定、文件/命名/使用/契约规范、铁律的**统一汇总**，供人及 WorkBuddy 等 AI 工具在本机或**新设备拉取代码后第一时间读取并严格落实**。
-- 版本：v1.2
-- 日期：2026-11-22（北京时间；v1.2 = 第三轮复核同步：新增 §5.7 写入与生命周期铁律〔密钥写 Promise 化/关键文件原子写/退出 await/能力删除全贯穿/死通道三处收口〕+ §1.4 docs 树去 03-design；v1.1 = P8-2 同步：§1.3 补 D53 基础能力模块例外 + §5.6 补 P4-8 配置键迁移事实与 verify-steps 现址 + §2.1/§2.3 指向 P8-1 三合一《UI 与页面规范》）
+- 版本：v1.3
+- 日期：2026-12-05（北京时间；v1.3 = 第四轮复核同步：§1.3 补三能力归属对照表与「按消费者归属」判据、§1.2 补应用管理菜单数据化与动态发现规范、§2.3 补列表分页统一口径、§5.2 补草稿态删除也需确认、§5.6 补注释 env 名一致性、§5.9 补 knip 门禁不可开排除项铁律。详见 `docs/2026-12-05-第四轮审查二次复核与决策.md`）
+- 历史：v1.2 = 第三轮复核同步（§5.7 写入与生命周期铁律 + §1.4 docs 树去 03-design）；v1.1 = P8-2 同步（§1.3 D53 例外 + §5.6 P4-8 配置键迁移 + §2.1/§2.3 指向 P8-1 三合一）
 - 配套：仓库根 `AGENTS.md`（IDE AI 必读铁律，本文件是其完整展开）；`docs/00-index.md`（文档索引与决策看板 D1~D55）。
 - 更新纪律：新增/修改规范**先改本文件**再同步到专项文档；专项文档与本文冲突时以本文为准，除非对应决策编号明确推翻。
 
@@ -60,6 +61,25 @@ tools/<id>/
 - **分层铁律**：renderer 禁引 `electron`/`node:fs`/`BrowserWindow`；main 禁引 `.vue`/`element-plus`/`window.api`。`check-boundaries.mjs` 强制。
 - **工具 id 单一来源**：renderer 一律 `provideToolId(() => props.toolId)` + `useToolId()` 注入，**禁止任何工具 id 字面量或本地 TOOL_ID 常量**；主进程/跨进程/改名迁移链静态引用走 `@sshk/shared` 的 `TOOL_IDS`；manifest id 是最终真相源。
 
+**应用管理页组织（`pages/app-admin/`，2026-12-05 L-1 重构定版）**：
+
+```
+pages/app-admin/
+├── AppAdminPage.vue        # 唯一壳页：侧栏 + 页头 + 动态分发（不再硬编码菜单/页面 import）
+├── menus.ts                # 菜单树 + 图标 + 页头 meta 单一真相源（meta.page = 组件名）
+├── module-config-groups.ts # 三个「工具设置」页的页内声明分组
+├── files|models|share|forms/
+│   ├── host.ts             # 宿主能力声明（各模块独立，禁合并成大 host）
+│   ├── pages/XxxPage.vue   # 页面（glob 动态发现，命名与 menus.ts meta.page 对应）
+│   ├── components/         # 组件 + 弹框（表单类组件也归此，禁平铺在模块根）
+│   └── composables/        # use* 组合式
+└── settings/               # 应用设置 4 页（自管页头，显式分发）
+```
+
+- **菜单数据化**：新增纯展示页只需 ① `menus.ts` 加带 `meta.page` 的菜单节点 ② `pages/` 放同名 `XxxPage.vue`，壳零改动；带 emit/props 的特殊页（settings 4 页、`*_config` 工具设置页）仍走 `AppAdminPage.vue` 显式分发，不进 glob。
+- **组件动态发现**：`import.meta.glob('./*/pages/*.vue', { eager: true, import: 'default' })` + `meta.page` 解析（对齐工具层 D40）；`:key="activePage"` 保证切页重建。
+- **目录形态统一**：模块根只放 `host.ts`/`store.ts`/`menus` 类声明与 `pages/`/`components/`/`composables/` 三个目录，禁把表单组件平铺在模块根。
+
 ### 1.3 能力归属判据（本次复核定版，用户第 11 条；D53 边界铁律 2026-11-21 补）
 
 | 消费者数 | 归属 | 例 |
@@ -72,6 +92,18 @@ tools/<id>/
 > **基础能力模块例外（D53）**：文件管理 / 模型管理 / 分享管理三模块属**应用本体**（应用管理页面 `pages/app-admin/{files,models,share}` + main 侧 `main/modules/{file,llm,share}`），**不参与"下沉工具"判定**；依赖方向唯一=工具 → 应用能力，应用本体绝不 import 工具代码（运行时 discovery 除外）。
 >
 > 密钥一律进 safeStorage（`secrets.bin`），settings 只存 sha256 摘要；上传通道密钥命名空间 `app:upload:<pid>`（勿回退 `getToolSecret('file-manager',...)`）。
+
+**三基础能力（模型 / 分享 / 上传文件管理）归属对照表（2026-12-05 第四轮复核定版，用户第 10/11 条）**：
+
+| 能力 | 内核层 | 配置数据层 | 配置 UI / 工作台 UI | 密钥 | 消费者 |
+|---|---|---|---|---|---|
+| 模型 | `packages/llm-gateway` | `main/modules/llm/presets-data.ts` + `app.llm.*` | `pages/app-admin/models/` | safeStorage | 仅应用本体 |
+| 分享 | `packages/share-core` | `share-core` + `app.shareHub.*` + NeDB | `pages/app-admin/share/` + 工具 `ShareDialog`（`@sshk/share-core/ui`） | safeStorage | 应用 + 工具 |
+| 上传/文件管理 | `packages/upload-core` | `upload-core/src/upload-manager.ts`（`@sshk/upload-core/types`） | `pages/app-admin/files/` + 工具上传 | `app:upload:<pid>` | 应用 + 工具 |
+
+- **判据 = 按消费者归属**（与上表一致，非随手放置）：仅应用内消费的数据留 `main/modules/`；需被工具经零依赖子入口消费的放 `packages/`。新增基础能力照此表归位，不得因"看起来不一致"而强行统一。
+- **当前不提升、不下沉**：三能力均为跨工具复用基础能力（≥2 消费者 → 应用层），任何下沉都会破坏 D53 单向依赖；模型预设仅应用内消费，若后续 EDM AI 助手接入应走 `@sshk/llm-gateway` provider 注入，**禁直读 `main/modules/llm/*`**。
+- **可复用能力组织结构**：跨工具复用 → `packages/@sshk/*` 独立包（边界已清晰，当前无需新建）；仅应用内复用 → `apps/desktop/src/renderer/composables/`，**不为 2 处重复新建 `@sshk/*` 包**（公共 API 膨胀）。
 
 ### 1.4 docs 目录
 
@@ -114,7 +146,8 @@ docs/
 3. 筛选栏末尾统一「查询」(primary) +「重置」（草稿/生效分离，点查询才生效；重置清空立即生效）。
 4. 操作按钮**单独一行居右**、紧凑口径（gap 4px + 归零 EP 兄弟 margin + padding 8px）。
 5. 顺序固定：筛选栏 → 操作栏 → 表格 → 分页。分页 `layout="total, sizes, prev, pager, next, jumper"`。
-6. 统一组件：`ToolPageLayout` / `EmptyState` / `FormHint` / `FormGrid`。
+6. 统一组件：`ToolPageLayout` / `EmptyState` / `FormHint` / `FormGrid` / **`ListPagination`**。
+7. **分页统一口径（2026-12-05 P-1 定版）**：任何数据可增长的 `el-table` 页必须接 `ListPagination`（前端切片 + index 列显示全局序号 + 删除后钳回末页），禁裸 `el-table` 不分页。**仅固定/工作表性质的表格可豁免**（如生成结果表、导入工作表），豁免须在页面注释写明理由。当前已覆盖：Contents/Routes/Logs 等 11 页 + ProvidersPage（G5-P1 补）。
 
 ### 2.4 弹框口径
 
@@ -164,7 +197,9 @@ docs/
 
 ### 5.2 危险操作二次确认
 
-所有撤销/删除/重新生成/覆盖/清空/禁用/降级/退出等高风险动作，必须 `ElMessageBox.confirm` 且 `closeOnClickModal:false` + `closeOnPressEscape:false`。**本次复核发现 `check-dialogs.mjs` 不检查 ElMessageBox.confirm 选项**（只扫 el-dialog 标签），故需人工保证 + 门禁待补强（Q-21）。按钮条件不符直接 return 必须给 toast，禁止静默。
+所有撤销/删除/重新生成/覆盖/清空/禁用/降级/退出等高风险动作，必须 `ElMessageBox.confirm` 且 `closeOnClickModal:false` + `closeOnPressEscape:false`。**Q-21 已补强**：`check-dialogs.mjs` 现同时守门 el-dialog 标签与 `ElMessageBox.confirm` 选项（第四轮复核实测 40 处 confirm 全过）。按钮条件不符直接 return 必须给 toast，禁止静默。
+
+- **草稿态删除也须确认（2026-12-05 用户拍板严格口径）**：向导/表单编辑器的分组/字段/配置页删除（即便未落盘、可重建）一律二次确认，**不设"草稿态例外"**——避免每次 review 反复纠结。范本 `ConfigGroupsSection.vue` 的 `confirmRemove(label, remove)`。批量参考上传 B 类内容寻址名幂等覆盖豁免（`plans/15 §一`）仍成立，属另一语义。
 
 ### 5.3 Git 提交
 
@@ -195,6 +230,7 @@ docs/
 - 任何"报告结论"落到代码前必须回源码验证当前态——两份 CodeReview 报告已发现多处"当前已修复/失实"条目（CR-21/CR-51/R5/R6）。
 - **P4-8c（C-3）配置键一次性迁移已落定**：`tools.file-manager.editorMode` → `app.modules.fileManager.editorMode`、`tools.model-console.*` → `app.modules.modelManager.*`（模块 id model-manager，C-11；旧键弃用不写运行时迁移，存量数据不迁移）；`app.fs.multipart.*` / `app.upload.*` / `app.shareHub.*` / `app.llm.*` / 密钥命名空间不动。新代码禁再写旧键。
 - **verify-steps 现址 `apps/desktop/src/shared/verify-steps.ts`**（P5-2 · C-10：宿主专用，shared 回归纯契约）；其 target 白名单门禁在 `scripts/verify-structure.mjs` §3a-2（KNOWN：纯工具 3 家 + 模块 id 3 个 + share 预览路由）。
+- **注释中的 env 名 / 符号名必须与实际代码一致（2026-12-05 E-1 事故）**：`check-env.mjs` 扫描时剥离注释，注释里写废弃 env 名（如 `SSHK_BUILTIN_TOOLS`/`SSHK_AUTO_UPDATE`）会静默逃逸门禁，照注释配置不生效。改 env 名（§4 env 三段式分组）时必须全仓 grep 同步注释、文档、代码；CHANGELOG/历史台账里的旧名是历史记录，保留不改。
 
 ### 5.7 写入与生命周期铁律（2026-11-22 第三轮复核新增，勿再犯）
 
@@ -211,3 +247,9 @@ docs/
 - **新增代码默认不做迁移兼容**：不写旧键/旧字段/旧通道的读取兜底，不为历史数据加转换分支。确需兼容时**先向用户说明并等用户决定**，禁止自作主张加迁移。
 - **若用户同意加迁移**：兼容逻辑必须**独立成小块、贴近入口、加显式注释标注可删除点**，禁止散落渗透进业务逻辑深层——目标是随时能干净移除，不留隐式耦合。
 - 与 §5.6 不冲突：§5.6 说的是**已落地**的迁移链（改名 first-wins、P4-8c 配置键一次性迁移）保留不动；本条约束的是**新增**兼容的开发决策。
+### 5.9 knip 门禁不可开排除项（2026-12-05 第四轮复核铁律）
+
+- **`knip.json` 的 `exclude` 严禁加入 `exports`/`types`/`nsExports`/`nsTypes`**：第四轮复核前这四项被排除，导致 `pnpm check:knip` 恒绿而 45 个未用导出 + 30 个未用类型（75 项）完全逃逸——"声明未用"门禁形同虚设，已全量清零恢复约束力。
+- **新增未用成员的处置**：仅同文件内部使用的成员**去掉 `export`**（不删实现）；真无引用（含测试）的死代码才删；barrel re-export 若公共 API 由包根 `src/index.ts` 直接转发，则精简子 barrel（`core/index.ts` 只留实际消费者需的项），禁为"消除告警"删公共 API。
+- **已知盲区（D-新1 待敲板）**：`knip.json` 在 `apps/desktop`/`tools/*` 仍 ignore `src/renderer/**`（Vue SFC 分析能力有限）；renderer 未用代码靠 TS `noUnusedLocals` + 人工。是否新增独立脚本扫 renderer `.ts` composable 见二次复核台账 D-新1。
+

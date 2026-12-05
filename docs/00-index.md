@@ -1,8 +1,9 @@
 # 文档索引与决策看板
 
 - 状态：**应用功能已全量落地（M0~M7 + P0~P9 整改批次）：应用管理架构 D53（三基础模块并入应用、纯工具仅 edm/badge/template）、PaddleOCR 已移除、三轮 CodeReview 全部整改闭环。当前为「验证收尾阶段」——细节验证与健壮性，不再追新功能。全量遗留项见 `02-architecture/遗留事项与收尾总账.md`。**
-- 版本：v2.0（2026-11-23 文档清理：删除全部历史 CodeReview 报告与归档过程稿，决策结论固化为 §四看板）
-- 最后更新：2026-11-23（北京时间；组织结构优化落地：P0 硬编码/依赖声明、P1 store.ts 收敛与 shared 拆包、P2 main 域归拢、P3 命名规范回写；466 测试全绿）。P9-1 云链路实测与 P9-2 .sshktool 演练待真实账号/样例包。
+- 版本：v2.2（2026-12-05 第四轮审查二次复核：新增 D59 六项拍板与规范定版；登记二次复核台账与 4 份漏登记文档；verify-sessions 修正为 5 个 JSON）
+- 最后更新：2026-12-05（北京时间；第四轮全仓 CodeReview 19 项 + 二次复核结论落档，P1~P5 批已执行提交，待敲板 5 项见二次复核台账）。P9-1 云链路实测与 P9-2 .sshktool 演练待真实账号/样例包。
+- 历史：v2.0 = 2026-11-23 文档清理（历史 CodeReview 报告删除、结论固化 §四看板）；组织结构优化落地 P0~P3、466 测试全绿。
 - 仓库根：`D:/workspace/code/sshk-tools`
 - 远程：`https://github.com/GuoSirius/sshk-tools.git`（分支 `main`）
 - 唯一入口：本文件。任何沟通文档都要在这里登记；找不到就说明还没归档。
@@ -39,7 +40,7 @@
 | **UI 与页面规范（唯一清单）** | `plans/01-UI与页面规范.md` | 已定稿 | 表单/列表页/留白/弹框/按钮图标/公共组件接线/空态 + 逐页验收 |
 | `plans/02` ~ `plans/07` | 工具创建配置统一 / 健壮性加固 / 诊断可观测 / 扩展能力 / 开发体验 / 文档治理 | 规划 | 六份分类专项规划 |
 | `plans/08` ~ `plans/13` | 文件系统 / 常驻分享 / 传输队列 / 内容管理 / 分享服务工具化 / 表单设计 | 设计（已落地） | 六大能力域的详细设计稿 |
-| 验证会话数据 | `docs/verify-sessions/`（5 个 JSON：11-17/18/19/21/23） | 数据目录 | dev 运行时落盘的验证步骤结果快照，非沟通文档 |
+| 验证会话数据 | `docs/verify-sessions/`（5 个 JSON：`2026-11-17/18/19/21/23.json`） | 数据目录 | dev 运行时落盘的验证步骤结果快照，非沟通文档 |
 | EDM 历史样本片段判据 | `02-architecture/EDM历史样本片段判据.md` | 规范（已落） | EDM 历史样本片段的判定依据，供导入向导 AI 提示与切图对号入座参考 |
 | Loading 等待反馈规范 | `02-architecture/Loading等待反馈规范.md` | 规范（已落） | 区域级 v-loading vs 局部按钮 loading 的使用口径；`00-CONVENTIONS.md` §2 引用 |
 | EDM 文件一键导入设计 | `plans/15-EDM文件一键导入设计.md` | 设计（已落地） | 导入向导五步状态机设计，实现见 `useImportWizard.ts` |
@@ -152,6 +153,7 @@ docs/
 | **D55** | **developerMode 保留 + dev 判据唯一化 + preview 归 dev（终审改判，推翻 D52）** | 用户 2026-11-21 终审：**保留** `app.developerMode` 与 `devFeatures = isDev \|\| cfg.developerMode` 机制（2026-11-14 铁律原文不变）；dev 判据唯一化照旧执行（`__SSHK_DEV__` define 注入三端 + `isSourceRepo` 分离），定值 `mode==='dev' \|\| mode==='preview'`（preview 归 dev）；恢复执行 D-2 写法收敛（shared 纯函数 + 统一下发）/ D-3 注释分节 / Q-12 图标字段 devFeatures 可改 / CR-46 订阅修复；env 烤入机制保持只修 bug（C-9）；应用管理菜单结构原样下移一级（C-6）、模块 id `model-manager`（C-11）、顶栏方案一（C-7）（原敲板计划已清理，结论以本条为准） |
 | **D57** | **「表单设计」应用内置模块立项** | 用户 2026-11-23 敲板口径（方案 `plans/13`，实现待通知）：模块形态=应用内置模块（照 D53 模式改 AppAdminPage，非 tools/ 工具包），一级菜单 表单管理/控件管理（默认进表单管理）；数据源=NeDB 双集合 `forms`/`formControls` 进 BACKUP_COLLECTIONS；schema 真相源抽包 `@sshk/form-schema`（edm-studio 与新模块双消费，纯入口零 .vue + ui 子入口）；复合控件 design-time 引用 + runtime 展开（上限 3 层，结构防环）；EDM 保持 meta.yaml fields 自存，下拉选表单=**派生拷贝**物化为普通 FieldDef、不回写新模块 |
 | **D58** | **FilePicker/UploadTarget 位置记忆收口（终审改判：保留 stateKey 分桶）** | 用户 2026-11-23 敲板后又终审改判（台账 #180）：**保留按 stateKey 分桶存取**（`sshk:file-picker:<stateKey>`，原「全局统一一份」口径作废，e496059 已完整回滚、全局键零残留）；连带清除遗留上传配置——badge-studio config-upload 死配置删、edm-studio config-upload（仅 validation）删、accept/maxSize 收敛全局上传校验、shared optionsSource 收窄 `'llm:providers'`；保留 Profiles 页/getUploadSecret/FILE_CONFIG_GROUPS/presets.ts |
+| **D59** | **第四轮审查二次复核 6 项拍板 + 规范定版（2026-12-05）** | 用户拍板：① U-1 方案 A 删 knip 排除项清零 75 项（已全量清零，总纲 §5.9 禁再开排除）；② B-2 草稿态删除加严格确认（不设例外，总纲 §5.2）；③ L-1 AppAdminPage 菜单数据化 + glob 动态分发（menus.ts 单一真相源，总纲 §1.2）；④ 大文件尽量拆（useImportWizard prompt 独立成文件；深耦合状态机按 D-新3 待敲板）；⑤ P-1 全项目分页统一（可增长列表必接 ListPagination，总纲 §2.3）；⑥ E-T4 补齐=误报回写闭环（代码早已实现，补 verify-steps G5）。三能力归属判据表落总纲 §1.3（按消费者归属，不强行统一/下沉）。**待敲板 5 项（D-新1~5）见 `docs/2026-12-05-第四轮审查二次复核与决策.md`，不擅自定夺** |
 
 > **覆盖说明**：D33 中「注册表真相源上移 `packages/shared/src/tool-catalog.ts`」与 D35 中「宿主内置 edm / badge / model 三张 SVG」已被 **D39 / D40 推翻**：
 > shared 现为**纯契约 / 裁决层**（零具体工具数据），真相源下沉到各工具包 manifest；`DEFAULT_SETTINGS.tools` 也已清空。
