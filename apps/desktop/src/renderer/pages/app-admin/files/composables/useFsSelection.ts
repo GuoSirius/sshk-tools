@@ -71,4 +71,3 @@ export function useFsSelection(visible: () => FsEntry[]) {
   }
 }
 
-export type FsSelectionApi = ReturnType<typeof useFsSelection>

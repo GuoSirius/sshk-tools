@@ -9,7 +9,7 @@ import { useUpdater, type UpdateState } from './useUpdater'
  * - checkUpdate / installUpdate 是顶栏更新簇与横幅共用的两个动作，随本 composable 一并导出，
  *   AppHeader 与 App.vue 各取所需，不重复实现。
  */
-export type UpdateBannerKind = 'downloading' | 'downloaded' | 'error'
+type UpdateBannerKind = 'downloading' | 'downloaded' | 'error'
 
 function createBanner(): {
   updater: Ref<UpdateState>

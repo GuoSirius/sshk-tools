@@ -4,7 +4,7 @@ import { ElMessageBox } from 'element-plus'
 export interface Named { _id: string; name: string; [k: string]: unknown }
 export interface BrandRow extends Named { code: string }
 export interface VersionRow extends Named { version: number; label?: string; type?: string; source?: { html: string; css?: string; cssMode?: string }; templateId?: string; fragmentId?: string; slots?: { key: string; type: string }[]; policy?: { blacklist: string[]; whitelist: string[] }; sampleData?: Record<string, unknown>; fields?: unknown[] }
-export interface PlacementRow { slot: string; fragmentVersionId: string; order?: number; repeat?: number; alias?: string; data?: Record<string, unknown> }
+interface PlacementRow { slot: string; fragmentVersionId: string; order?: number; repeat?: number; alias?: string; data?: Record<string, unknown> }
 export interface MailRow extends Named {
   origin?: 'system' | 'custom'
   brandId: string
@@ -81,11 +81,6 @@ export const configOnChanged = (callback: (payload: { namespace: string; key: st
 /** EDM 工具级 AI 配置键（manifest configGroups 声明，SettingsPage 渲染） */
 export const AI_PROVIDER_KEY = 'tools.edm-studio.ai.providerId'
 export const AI_MODEL_KEY = 'tools.edm-studio.ai.model'
-
-/** 系统内容（R8 播种，origin='system'）只读：编辑/删除不可用，派生走「另存为」 */
-export function isSystem(row: Named): boolean {
-  return row.origin === 'system'
-}
 
 /** 统一删除确认（危险操作二次确认） */
 export async function confirmRemove(title: string, name: string, run: () => Promise<void>): Promise<void> {

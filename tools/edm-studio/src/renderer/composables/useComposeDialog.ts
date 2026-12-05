@@ -18,7 +18,7 @@ import { normalizeFields, type FieldDef } from '../sample-schema'
 import { composeLabel, ensureComposeLabels } from './useComposeLabels'
 import { formatNodeLabel } from './node-label'
 
-export type ComposeScene = 'mail' | 'template' | 'fragment'
+type ComposeScene = 'mail' | 'template' | 'fragment'
 
 export interface ComposeDialogDeps {
   visible: () => boolean

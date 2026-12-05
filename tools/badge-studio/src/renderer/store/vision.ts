@@ -16,7 +16,7 @@ import { configKey, textConfig } from './base'
 export const vision = ref({
   provider: 'cloud' as 'cloud' | 'manual',
 })
-export const providers = ref<LlmProviderInfo[]>([])
+const providers = ref<LlmProviderInfo[]>([])
 export const visionProviderId = ref('')
 export const visionModel = ref('')
 export const imageFiles = ref<string[]>([])

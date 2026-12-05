@@ -8,35 +8,28 @@ import { api } from './tool-api'
  */
 export const brands = ref<BrandRow[]>([])
 export const templates = ref<Named[]>([])
-export const tplVersions = ref<VersionRow[]>([])
 /** 全量模板/片段版本（R20 邮件编辑器跨品牌选择用） */
 export const tplVersionsAll = ref<VersionRow[]>([])
 export const frgvVersions = ref<VersionRow[]>([])
-export const currentTpl = ref<Named | null>(null)
 export const fragments = ref<Named[]>([])
 export const mails = ref<MailRow[]>([])
 
-export async function loadBrands(): Promise<void> {
+async function loadBrands(): Promise<void> {
   brands.value = (await api('brand:list')) as BrandRow[]
 }
-export async function loadTemplates(): Promise<void> {
+async function loadTemplates(): Promise<void> {
   templates.value = (await api('tpl:list')) as Named[]
 }
-export async function selectTemplate(row: Named): Promise<void> {
-  currentTpl.value = row
-  // 模板版本列表：取该模板族最新版本（简化：单版本回显）
-  tplVersions.value = ((await api('tplv:get', { _id: row.latestVersionId ?? '' })) ? [await api('tplv:get', { _id: row.latestVersionId })] : []) as VersionRow[]
-}
-export async function loadFragments(): Promise<void> {
+async function loadFragments(): Promise<void> {
   fragments.value = (await api('frg:list')) as Named[]
 }
 export async function loadMails(): Promise<void> {
   mails.value = (await api('mail:list')) as MailRow[]
 }
-export async function loadTplVersionsAll(): Promise<void> {
+async function loadTplVersionsAll(): Promise<void> {
   tplVersionsAll.value = (await api('tplv:list')) as VersionRow[]
 }
-export async function loadFrgvVersions(): Promise<void> {
+async function loadFrgvVersions(): Promise<void> {
   frgvVersions.value = (await api('frgv:list')) as VersionRow[]
 }
 

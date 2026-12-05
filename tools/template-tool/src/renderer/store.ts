@@ -15,7 +15,7 @@ function assertId(): string {
 }
 const PREFIX = computed(assertId)
 
-export function invoke(name: string, ...args: unknown[]): Promise<unknown> {
+function invoke(name: string, ...args: unknown[]): Promise<unknown> {
   return window.api.ipc.invoke(`${PREFIX.value}:${name}`, ...args)
 }
 

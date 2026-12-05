@@ -1,8 +1,3 @@
-<script lang="ts">
-/** 区块 / 片段摆放类型（P6-4 抽到 compose-types.ts；此处 re-export 保持原消费面） */
-export type { SlotDef, FragmentOption, PlacementItem } from '../compose-types'
-</script>
-
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import type { FragmentOption, PlacementItem, SlotDef } from '../compose-types'

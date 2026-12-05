@@ -259,4 +259,3 @@ export function useFsListing() {
   }
 }
 
-export type FsListingApi = ReturnType<typeof useFsListing>

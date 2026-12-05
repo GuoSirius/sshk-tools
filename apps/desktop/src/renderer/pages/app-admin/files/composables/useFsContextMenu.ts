@@ -64,4 +64,3 @@ export function useFsContextMenu(runCommand: (cmd: string, entry: FsEntry) => vo
   return { ctxMenu, openCtxMenu, ctxClick, closeCtxMenu }
 }
 
-export type FsContextMenuApi = ReturnType<typeof useFsContextMenu>

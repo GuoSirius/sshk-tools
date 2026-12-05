@@ -9,7 +9,7 @@
 import { computed } from 'vue'
 import { fsFormatSize, type FsEntry } from '@sshk/shared'
 
-export interface FsPlayerState {
+interface FsPlayerState {
   open: boolean
   name: string
   src: string

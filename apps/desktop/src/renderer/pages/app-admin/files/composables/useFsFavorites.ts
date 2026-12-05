@@ -96,4 +96,3 @@ export function useFsFavorites(deps: FsFavoritesDeps) {
   }
 }
 
-export type FsFavoritesApi = ReturnType<typeof useFsFavorites>

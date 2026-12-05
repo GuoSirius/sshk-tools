@@ -11,7 +11,7 @@ import { isFsImageName, isFsMediaName, type FsChannelInfo, type FsEntry, type Sh
  * - 列显隐 localStorage 记忆（sshk.fs.cols），实际显示列 = 用户开关 ∩ 通道具备数据。
  */
 
-export type FsShareMarkInfo = {
+type FsShareMarkInfo = {
   kind: 'none' | 'own' | 'inherited'
   route?: ShareRouteInfo
   parent?: ShareRouteInfo
@@ -124,4 +124,3 @@ export function useFsView(deps: FsViewDeps) {
   }
 }
 
-export type FsViewApi = ReturnType<typeof useFsView>

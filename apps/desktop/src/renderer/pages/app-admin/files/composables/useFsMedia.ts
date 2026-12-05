@@ -283,4 +283,3 @@ export function useFsMedia(deps: FsMediaDeps) {
   }
 }
 
-export type FsMediaApi = ReturnType<typeof useFsMedia>

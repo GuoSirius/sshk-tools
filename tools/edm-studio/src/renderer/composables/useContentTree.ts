@@ -15,7 +15,7 @@ export type NodeKind = 'root' | 'brand' | 'category' | 'family' | 'version' | 'c
 /** R24：内容来源——决定读写根与编辑门控；系统自带=文件域(受 dev/developerMode 门控)，自定义=自定义文件根(恒可写) */
 export type Source = 'system' | 'custom'
 
-export interface NodeData {
+interface NodeData {
   kind: NodeKind
   source: Source
   /** 根相对路径（POSIX 分隔；根为 ''） */

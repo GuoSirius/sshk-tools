@@ -265,4 +265,3 @@ export function useFsEntryOps(deps: FsEntryOpsDeps) {
   }
 }
 
-export type FsEntryOpsApi = ReturnType<typeof useFsEntryOps>

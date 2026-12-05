@@ -7,7 +7,7 @@
 import { CodeEditor } from '@sshk/code-editor'
 import { fsFormatSize } from '@sshk/shared'
 
-export interface FsEditorState {
+interface FsEditorState {
   open: boolean
   path: string
   name: string

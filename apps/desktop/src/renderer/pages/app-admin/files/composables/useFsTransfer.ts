@@ -466,4 +466,3 @@ export function useFsTransfer(deps: FsTransferDeps) {
   }
 }
 
-export type FsTransferApi = ReturnType<typeof useFsTransfer>

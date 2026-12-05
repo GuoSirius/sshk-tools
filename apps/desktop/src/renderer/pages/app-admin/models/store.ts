@@ -13,7 +13,7 @@ import { createTypingSmoothener } from './typing-smoothener'
  */
 
 /** CR-25③ 前缀单一化：模块配置键统一自此前缀拼装（替代原 shared toolConfigKey(tools.<id>)） */
-export function configKey(key: string): string {
+function configKey(key: string): string {
   return `app.modules.modelManager.${key}`
 }
 
@@ -63,7 +63,7 @@ export const activeProvider = computed<Provider | null>(
   () => providers.value.find((p) => p._id === chatProviderId.value) ?? null,
 )
 
-export async function load(): Promise<void> {
+async function load(): Promise<void> {
   const saved = (await host.config.get('app.llm.providers')) as Provider[] | null
   providers.value = Array.isArray(saved) ? saved : []
   // CR-37（P1-6）：连通状态不再持久化（app.llm.health 双轨已清）——内存态随会话，测速结果本就是临时诊断信息

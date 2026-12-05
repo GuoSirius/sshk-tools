@@ -6,7 +6,7 @@ import { SSHK_DEV } from '@sshk/shared'
  * 窗口 focus / 30s 定时轻扫描 tools/，发现新工具出横幅引导重启（渲染层组件需构建期发现）。
  * dev 判据只用 @sshk/shared 的 SSHK_DEV（D55 铁律），打包版整体不启动。
  */
-export interface NewToolItem { id: string; name: string }
+interface NewToolItem { id: string; name: string }
 
 const newTools = ref<NewToolItem[]>([])
 const newToolsDismissed = ref(false)

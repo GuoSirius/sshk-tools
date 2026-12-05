@@ -7,14 +7,12 @@ import { replaceTopLevelField } from '../meta-fields'
 import { contextMenuItems, type MenuItem } from './context-menu-items'
 import type { Cat, Source, TreeNode } from './useContentTree'
 
-export type { MenuItem }
-
 /**
  * 右键菜单域（P6-4 自 ContentManagePage 拆出，搬代码不改行为）：
  * v5 分层右键菜单（复制/粘贴/删除/重命名/另存为/新建）——原生 ul/div 自管右键菜单（el-dropdown 裸用禁忌），
  * R24 统一顺序：复制 → 粘贴 → 删除 → 重命名 → 另存为 → 新建；编辑项仅在节点可编辑时出现。
  */
-export type Clipboard = {
+type Clipboard = {
   type: 'cssDir'
   dirPath: string
   files: string[]

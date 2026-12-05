@@ -11,7 +11,7 @@ import type { Source, TreeNode } from './useContentTree'
  * 其余（同根副本 / 自定义→系统）逐文件拷贝；弹框模板见 SaveAsDialog.vue。
  */
 /** system:derive 返回的派生计数 */
-export interface DeriveCounts {
+interface DeriveCounts {
   brands: number
   fragments: number
   fragmentVersions: number

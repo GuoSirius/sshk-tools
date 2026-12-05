@@ -157,4 +157,3 @@ export function useFsArchive(deps: FsArchiveDeps) {
   }
 }
 
-export type FsArchiveApi = ReturnType<typeof useFsArchive>

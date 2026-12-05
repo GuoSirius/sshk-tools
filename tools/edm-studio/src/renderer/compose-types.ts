@@ -1,6 +1,6 @@
 /** 区块 / 片段摆放类型（三场景共用：片段预览 / 模板预览 / 邮件编辑）。
- *  P6-4 自 ComposeEditor.vue 抽出为纯 .ts 模块：composables（plain tsc）无法 import .vue 的具名导出，
- *  ComposeEditor.vue 经 re-export 保持原消费面（`from '../ComposeEditor.vue'`）零变化。 */
+ *  P6-4 自 ComposeEditor.vue 抽出为纯 .ts 模块（composables/plain tsc 无法 import .vue 具名导出）；
+ *  消费方一律直接从本模块 import，.vue 不再转发（D-新1 清零冗余 re-export）。 */
 /** #213：slot 与片段的 type 字段已取消——插槽按 key 标识，片段可应用到任何位置 */
 export interface SlotDef { key: string; label?: string }
 export interface FragmentOption { id: string; label: string }

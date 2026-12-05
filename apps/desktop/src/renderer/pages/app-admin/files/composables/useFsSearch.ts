@@ -111,4 +111,3 @@ export function useFsSearch(deps: FsSearchDeps) {
   }
 }
 
-export type FsSearchApi = ReturnType<typeof useFsSearch>

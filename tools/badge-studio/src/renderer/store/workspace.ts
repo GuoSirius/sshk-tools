@@ -24,9 +24,9 @@ import {
 
 // ── 角标 / URL 归一 / 海报尺寸：全部来自工具配置，生成页不写死 ──
 export const badgeAttr = ref(DEFAULT_BADGE_ATTR)
-export const badgeStyle = reactive({ background: '#e60012', color: '#fff', size: 18, offsetY: 0, offsetX: 0 })
+const badgeStyle = reactive({ background: '#e60012', color: '#fff', size: 18, offsetY: 0, offsetX: 0 })
 /** 角标样式覆盖（工具配置 → 角标样式覆盖）：common 公共 + 九位置单独，留空 = 内置默认 */
-export const badgeStyleCss = reactive({
+const badgeStyleCss = reactive({
   common: '',
   positions: {} as Record<string, string>,
 })
@@ -38,9 +38,9 @@ export const badgePositionOptions = [
   { label: '左中', value: 'left-center' }, { label: '居中', value: 'center' }, { label: '右中', value: 'right-center' },
   { label: '左下', value: 'bottom-left' }, { label: '下中', value: 'bottom-center' }, { label: '右下', value: 'bottom-right' },
 ]
-export const urlNorm = reactive({ stripUtm: true, stripHash: true, stripTrailingSlash: true, sortQuery: true, lowercaseHost: true })
+const urlNorm = reactive({ stripUtm: true, stripHash: true, stripTrailingSlash: true, sortQuery: true, lowercaseHost: true })
 export const posterWidth = ref(DEFAULT_POSTER_WIDTH)
-export const captureScale = ref(2)
+const captureScale = ref(2)
 /** 角标取值列：可填 clicks / totalClicks / 任意自定义数值列名 */
 export const clicksField = ref(DEFAULT_CLICKS_FIELD)
 
@@ -59,7 +59,7 @@ export const statsFile = ref('')
 export const pastedStats = ref('')
 export const statRows = ref<StatRow[]>([])
 export const statsWarnings = ref<string[]>([])
-export const definedMetrics = ref<string[]>([])
+const definedMetrics = ref<string[]>([])
 export const newMetricKey = ref('')
 
 // ── 生成结果 ──
@@ -104,7 +104,7 @@ export async function loadConfigAndRecent(): Promise<void> {
   snapshotWorkspaceBaseline() // 初始基线：新建海报空工作区，此后变化计入返回列表 dirty
 }
 
-export async function rememberRecent(path: string): Promise<void> {
+async function rememberRecent(path: string): Promise<void> {
   const name = path.split(/[\\/]/).pop() ?? path
   const next = [{ path, name, usedAt: format() }, ...recentHtmls.value.filter((r) => r.path !== path)].slice(0, 10)
   recentHtmls.value = next
@@ -445,7 +445,7 @@ export function onPosterCommand(cmd: string, row: PosterRecord): void {
 }
 
 /** N5 一键重新打标（用新源覆盖重生成；统计与角标配置沿用该海报已存的快照） */
-export async function regeneratePoster(row: PosterRecord): Promise<void> {
+async function regeneratePoster(row: PosterRecord): Promise<void> {
   const state = sourceStates.value[row._id]
   if (!state?.sourceRel) {
     ElMessage.warning('该海报未关联源邮件，无法自动重新打标（请在生成页重新载入源后生成）')
@@ -651,10 +651,10 @@ function takeBaseline(): WorkspaceBaseline {
 function snapshotAll(): void { metaBaseline = takeBaseline(); contentBaseline = takeBaseline() }
 
 /** 进入生成页（应用启动/新建/载入海报）时记录基线；生成成功也重置（生成即保存了内容与配置） */
-export function snapshotWorkspaceBaseline(): void { snapshotAll() }
+function snapshotWorkspaceBaseline(): void { snapshotAll() }
 
 /** 工作区是否有未保存/未生成的修改 */
-export function workspaceDirty(): boolean {
+function workspaceDirty(): boolean {
   const cur = takeBaseline()
   const metaDirty = !metaBaseline || cur.name !== metaBaseline.name || cur.badgeAttr !== metaBaseline.badgeAttr
     || cur.posText !== metaBaseline.posText || cur.posImage !== metaBaseline.posImage || cur.clicksField !== metaBaseline.clicksField

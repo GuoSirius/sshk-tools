@@ -144,4 +144,3 @@ export function useFsShareMarks(deps: {
   }
 }
 
-export type FsShareMarksApi = ReturnType<typeof useFsShareMarks>

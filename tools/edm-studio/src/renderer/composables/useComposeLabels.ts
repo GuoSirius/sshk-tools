@@ -10,7 +10,7 @@ import { ref } from 'vue'
 import { api } from '../tool-api'
 import { formatNodeLabel } from './node-label'
 
-export interface ComposeLabels {
+interface ComposeLabels {
   brands: Map<string, string>
   templates: Map<string, string>
   versions: Map<string, string>

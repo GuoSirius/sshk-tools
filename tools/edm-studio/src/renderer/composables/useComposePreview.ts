@@ -12,7 +12,7 @@ import type { Source, TreeNode } from './useContentTree'
  * R19 组合预览（片段/模板统一入口）：宿主模板 + 片段摆放 → content:render placements；
  * R22 布局配置收进弹框（预览页只留预览）；placement 独立数据编辑（Q12：有 fields schema 用表单，否则 YAML）。
  */
-export interface SysSelector { brandCode: string; kind: string; familyCode: string; versionDir: string }
+interface SysSelector { brandCode: string; kind: string; familyCode: string; versionDir: string }
 interface FamilyMetaLite { policy?: FragmentPolicy; fields?: unknown[] }
 
 export interface ComposePreviewDeps {

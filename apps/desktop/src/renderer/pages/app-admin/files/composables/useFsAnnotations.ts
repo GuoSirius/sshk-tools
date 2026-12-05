@@ -46,4 +46,3 @@ export function useFsAnnotations(deps: { profileId: () => string }) {
   return { annotations, loadAnnotations, noteOpen, noteTargets, noteInput, noteSaving, openNote, submitNote }
 }
 
-export type FsAnnotationsApi = ReturnType<typeof useFsAnnotations>

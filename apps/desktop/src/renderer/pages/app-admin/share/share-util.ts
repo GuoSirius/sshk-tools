@@ -1,4 +1,4 @@
-import { IPC_CHANNELS as C, isExpiresAlive, SHARE_PERMANENT_EXPIRES_AT, format } from '@sshk/shared'
+import { isExpiresAlive, SHARE_PERMANENT_EXPIRES_AT, format } from '@sshk/shared'
 import type { ShareRouteInfo } from '@sshk/shared'
 
 /** share-manager 各页面共享的小工具函数（无状态）。 */
@@ -28,4 +28,4 @@ export function fmtDateTime(at: number): string {
   return format(at)
 }
 
-export { C, SHARE_PERMANENT_EXPIRES_AT }
+export { SHARE_PERMANENT_EXPIRES_AT }

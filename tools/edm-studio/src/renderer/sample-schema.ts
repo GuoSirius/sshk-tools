@@ -4,4 +4,4 @@
  * EDM 内部 import 零破坏；新代码一律直接从 @sshk/form-schema 引入。
  */
 export * from '@sshk/form-schema'
-export type { FieldDef, FieldOption, FieldType, TableColumn } from '@sshk/form-schema'
+export type { FieldDef } from '@sshk/form-schema'

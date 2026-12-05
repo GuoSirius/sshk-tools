@@ -1,5 +1,5 @@
 import type { App } from 'vue'
-import { createLogFront, type FrontLogLevel } from '@sshk/shared'
+import { createLogFront } from '@sshk/shared'
 
 /**
  * H3 渲染层日志捕获（plans/04 §一）：
@@ -8,8 +8,7 @@ import { createLogFront, type FrontLogLevel } from '@sshk/shared'
  * - logFront 供页面主动上报（实现唯一口径在 shared/createLogFront，CR-25② · P0-7）
  * 红线：日志绝不写密钥明文（主进程侧还有一道脱敏）；本模块任何失败都静默。
  */
-export type { FrontLogLevel }
-export const logFront = createLogFront('renderer')
+const logFront = createLogFront('renderer')
 
 function safeText(value: unknown): string {
   if (typeof value === 'string') return value

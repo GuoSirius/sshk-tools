@@ -218,4 +218,3 @@ export function useFsClipboardMove(deps: FsClipboardMoveDeps) {
   }
 }
 
-export type FsClipboardMoveApi = ReturnType<typeof useFsClipboardMove>
