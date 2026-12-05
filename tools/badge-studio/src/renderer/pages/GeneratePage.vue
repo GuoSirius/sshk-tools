@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { CodeEditor, formatHtml, compactHtml } from '@sshk/code-editor'
 import { FormHint, ProviderModelSelect } from '@sshk/ui-kit'
 import { Document, Delete } from '@element-plus/icons-vue'
+import { useMonacoSearch } from '../composables/useMonacoSearch'
 import {
   recentHtmls, clearRecent, htmlPath, useRecent, removeRecent, clearHtmlSelection, type RecentHtml,
   edmMails, edmMailsLoading, sourceMailId, loadEdmMails, pickEdmMail, clearSourceMail,
@@ -45,51 +46,15 @@ const imagePositionLabel = computed(() => badgePositionOptions.find((o) => o.val
  * HTML 定位走 Monaco（真高亮 + 居中滚动），previewFrame 由页面绑定、壳的截图按钮消费。
  */
 
-// ── HTML 搜索定位（Monaco 版）：findMatches 全量命中 + 装饰高亮 + 选中居中 ──
-interface MonacoEditorLike {
-  getModel(): { findMatches: (
-    searchString: string, searchOnlyEditableRange: boolean, isRegex: boolean,
-    matchCase: boolean, wordSeparators: string | null, captureMatches: boolean,
-    limitResultCount: number,
-  ) => { range: unknown }[] } | null
-  setSelection(range: unknown): void
-  revealRangeInCenter(range: unknown): void
-  createDecorationsCollection(decorations: { range: unknown; options: Record<string, unknown> }[]): { clear(): void }
-  focus(): void
-}
-const htmlEditorRef = ref<{ getEditor: () => MonacoEditorLike | null } | null>(null)
-const htmlSearch = ref('')
-const htmlSearchPos = ref<{ index: number; total: number } | null>(null)
-const htmlSearchLast = ref('')
-const htmlSearchCursor = ref(-1)
-let searchDecorations: { clear(): void } | null = null
-
-function locateInHtml(term: string): void {
-  const query = term || htmlSearch.value.trim()
-  if (!query) { ElMessage.warning('请输入搜索内容（url 片段 / 文字 / 属性名）')
-    return }
-  // 换了搜索词就从头开始；同一个词内「查找下一个」逐处推进
-  if (query !== htmlSearchLast.value) {
-    htmlSearchLast.value = query
-    htmlSearchCursor.value = -1
-  }
-  const editor = htmlEditorRef.value?.getEditor()
-  const model = editor?.getModel()
-  if (!editor || !model) return
-  const matches = model.findMatches(query, false, false, true, null, false, 5000)
-  if (matches.length === 0) { ElMessage.warning('未在 HTML 中找到：' + query)
-    return }
-  htmlSearchCursor.value = (htmlSearchCursor.value + 1) % matches.length
-  const range = matches[htmlSearchCursor.value]?.range
-  searchDecorations?.clear()
-  searchDecorations = editor.createDecorationsCollection(
-    matches.map((m) => ({ range: m.range, options: { className: 'badge-search-hit', isWholeLine: false } })),
-  )
-  editor.setSelection(range)
-  editor.revealRangeInCenter(range)
-  editor.focus()
-  htmlSearchPos.value = { index: htmlSearchCursor.value + 1, total: matches.length }
-}
+// ── HTML 搜索定位（Monaco 版）：抽 composable（D-新3），模板变量名经别名保持不变 ──
+const {
+  editorRef: htmlEditorRef,
+  search: htmlSearch,
+  searchPos: htmlSearchPos,
+  locate: locateInHtml,
+} = useMonacoSearch()
+/** 函数式 ref：模板 CodeEditor 实例透传给 composable（字符串 ref 在无 locate 消费者时触发 noUnusedLocals） */
+function bindHtmlEditor(el: unknown): void { htmlEditorRef.value = el as typeof htmlEditorRef.value }
 
 /** 项3：格式化 / 压缩编辑器里的 HTML（仅改编辑区内容，不写回源文件） */
 async function applyFormat(): Promise<void> {
@@ -204,7 +169,7 @@ function askRemoveRecent(item: RecentHtml): void {
             {{ htmlSearchPos ? `第 ${htmlSearchPos.index} / ${htmlSearchPos.total} 处` : '—' }}
           </span>
         </div>
-        <CodeEditor ref="htmlEditorRef" v-model="pastedHtml" language="html" height="300px" />
+        <CodeEditor :ref="bindHtmlEditor" v-model="pastedHtml" language="html" height="300px" />
         <!-- 项3：压缩 HTML 单行无高亮 → 一键格式化 / 压缩，仅改编辑区内容，不落盘原文件 -->
         <!-- 用户约定：工具栏按钮统一居右——说明文字占左侧剩余空间，按钮组贴右 -->
         <div class="cfg-row editor-tool-row" style="margin-top: 6px">
