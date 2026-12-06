@@ -175,7 +175,13 @@ const [sys, cus] = await Promise.all([
 
 ### 5.1 现状问题
 
-族级 meta 多数只有 `code/name/tags:[]` 无 description；版本 description 笼统（`banner/default`=`通栏大图`）；`policy` 全空；`elabscience/template/standard/v1` 是测试数据（fields 含 `theme/channels/gallery/field_1`，njk 仅占位）；`procell/fragment/recommended-events` 有族无版本；`new-arrivals/meta.yaml` 错别字「含产词云、品引用表格」。
+族级 meta 多数只有 `code/name/tags:[]` 无 description；版本 description 笼统（`banner/default`=`通栏大图`）；`policy` 全空（**2026-12-06 狼哥决策：通用、不用管**）。
+
+> **2026-12-06 治理进展**（详见 `docs/02-architecture/2026-12-06-片段库族版本命名与元数据规划.md`）：
+> - `elabscience/template/standard/v1` 测试数据（fields 含 `theme/channels/gallery/field_1`，njk 仅占位）→ **已直接删除**；
+> - `procell/fragment/recommended-events` 有族无版本 → **已补 `default/` 版本目录**；
+> - `new-arrivals/meta.yaml` 错别字 → 现值已正确；该族 **已更名 `indicator-showcase`**（内置判据/回放测试同步）；
+> - `aiHint` 添加原则收紧为「**只在必要时加**」：系统自带片段用内置基线基本够用，不批量铺开。
 
 ### 5.2 建议增加 `ai:` 段（向后兼容）
 
@@ -211,7 +217,14 @@ ai:
 
 ### 5.4 命名与合并结论
 
-现有族命名合适保留；`default` 保留基线、变体用语义名不用 `vN`；`elabscience/template/standard/v1` 建议归档；`image-card/default` 与 `default-bg` 不合并目录（改目录会变确定性 ID）只标 ai 同意图；procell `image-card/default` 与 `product` 不合并（字段差异大）；两品牌 `literature` 不合并（跨品牌硬规定 `mail.ts:assertBindingsSameBrand`）；`recommended-events` 空族补版本或删族；错别字顺手修。
+现有族命名合适保留；`default` 保留基线、变体用语义名不用 `vN`；`image-card/default` 与 `default-bg` 不合并目录（改目录会变确定性 ID）只标 ai 同意图；procell `image-card/default` 与 `product` 不合并（字段差异大）。
+
+**2026-12-06 更新**（决策见 `docs/02-architecture/2026-12-06-片段库族版本命名与元数据规划.md`）：
+- `elabscience/template/standard/v1`：**已直接删除**（原「建议归档」作废）；
+- 两品牌 `literature` 不合并（跨品牌硬规定 `mail.ts:assertBindingsSameBrand`），并固化为**通用规定**：不同品牌结构类似/一样的片段一律用「继承 / 另存为」各存一份、独立演进，不建跨品牌共享实例；
+- `recommended-events` 空族：**已补 `default/`**；错别字已修（且族已更名 `indicator-showcase`）；
+- 带价格产品卡 vs 产品表格：**拆两族** `product-card` + `product-table`（骨架待实现）；
+- procell 补 webinar / elab 补 recommended-events：**暂不做**。
 
 ---
 

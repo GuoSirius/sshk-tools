@@ -177,6 +177,8 @@ docs/
 - composable 文件 `useXxx.ts` 允许 camelCase（约定例外，CR-50）。
 - 禁 `shared.ts` 做工具内文件名（易与 packages/shared 混淆），用 `store.ts` 或按域命名。
 - manifest `name`（展示名）倾向中文统一；`id` 存量不改（toolId 记账/鉴权依赖）。
+- **EDM 片段库跨品牌规定（D60/规1，2026-12-06 用户拍板）**：片段不允许跨品牌共享实例。不同品牌出现结构类似/一样的片段时，一律用「继承 / 另存为」在各品牌各存一份、独立演进（样式/配色/默认 Logo/链接/邮箱按品牌不同）；「结构一样」只是可复用信号，不是跨品牌绑定理由。配合 `mail.ts:assertBindingsSameBrand` 的品牌绑定校验。真相源 `docs/02-architecture/2026-12-06-片段库族版本命名与元数据规划.md` §七。
+- **EDM `aiHint` 添加原则（D60/规2）**：只在必要时添加——系统自带片段用应用内置判据（`fragment-signatures.ts` 基线）基本够用，除非特殊需求才个别在族 `meta.yaml` 填 `aiHint`；不批量铺开。`policy` 黑白名单暂通用、空数组不用管（规3）。
 
 ---
 
