@@ -178,7 +178,7 @@ docs/
 - 禁 `shared.ts` 做工具内文件名（易与 packages/shared 混淆），用 `store.ts` 或按域命名。
 - manifest `name`（展示名）倾向中文统一；`id` 存量不改（toolId 记账/鉴权依赖）。
 - **EDM 片段库跨品牌规定（D60/规1，2026-12-06 用户拍板）**：片段不允许跨品牌共享实例。不同品牌出现结构类似/一样的片段时，一律用「继承 / 另存为」在各品牌各存一份、独立演进（样式/配色/默认 Logo/链接/邮箱按品牌不同）；「结构一样」只是可复用信号，不是跨品牌绑定理由。配合 `mail.ts:assertBindingsSameBrand` 的品牌绑定校验。真相源 `docs/02-architecture/2026-12-06-片段库族版本命名与元数据规划.md` §七。
-- **EDM `aiHint` 添加原则（D60/规2）**：只在必要时添加——系统自带片段用应用内置判据（`fragment-signatures.ts` 基线）基本够用，除非特殊需求才个别在族 `meta.yaml` 填 `aiHint`；不批量铺开。`policy` 黑白名单暂通用、空数组不用管（规3）。
+- **EDM `aiHint` 添加原则（D60/规2，2026-12-06 精确化）**：只在必要时添加——系统自带片段用应用内置判据（`fragment-signatures.ts` 基线）基本够用，除非特殊需求才个别在族 `meta.yaml` 填 `aiHint`；不批量铺开。**变更边界**：日常资产变更（新增族/版本、改 `fields`/样式/`name`/`description`）一律不动内置提示词与判据（`fieldSplitRules`/`excelLabelRules`/`prototypeSectionText`/`AI_HINT_GEN_PROMPT` 等通用文本与具体族无关，字段骨架从版本 `meta.fields` 运行时读取）；识别率不足只在对应族 `meta.yaml` 按需加 `aiHint`（只追加，内置基线永不被覆盖）。**唯一例外：族 code 更名**——`resolveSignatures()` 按 `family === c.family` 匹配基线，必须同步 `fragment-signatures.ts` 的 `family` 绑定键（及 name/anchors 可读性同步），否则该族静默丢失基线；更名不改判据逻辑。`policy` 黑白名单暂通用、空数组不用管（规3）。
 
 ---
 
