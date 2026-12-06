@@ -37,6 +37,12 @@ import {
   unbindMarkdownView,
 } from '../markdown-view-menu'
 import { countText, type TextStats } from '../word-count'
+import {
+  captureImageInsertRange,
+  insertImageAtRange,
+  restoreImageInsertRange,
+  type ImageInsertRange,
+} from '../image-insert'
 import { FilePickerDialog, UploadTargetDialog } from '@sshk/file-picker'
 import type { FilePickerItem, FilePickerSource, FilePickerTarget } from '@sshk/file-picker'
 import SourceViewDialog from './SourceViewDialog.vue'
@@ -178,45 +184,38 @@ function fallbackDataUrl(file: File): Promise<string> {
 // 一起入队（wangEditor 逐张调 customUpload），确认后按同一目标传完这 N 张，随即清空；
 // 下次粘贴重新弹。全程不依赖工具级上传配置。
 const targetDialogOpen = ref(false)
+type ImageInsertFn = (url: string) => void
+interface PasteImageItem {
+  file: File
+  insertFn: ImageInsertFn
+}
 /** 本批次待上传队列（含每项的插入回调） */
-const pasteQueue: { file: File; insertFn: (url: string) => void }[] = []
+const pasteQueue: PasteImageItem[] = []
 /** 本批次已确认目标：非空表示当前批次正在上传，后续同批图片直接复用 */
 let batchTarget: { source: FilePickerSource; target: FilePickerTarget } | null = null
-type ImageInsertFn = (url: string) => void
+/** 本批次插入光标：粘贴瞬间捕获；每插入一张就前移到其后，保证多图按粘贴顺序排列 */
+let pasteCursor: ImageInsertRange | null = null
 
 /**
  * 图片直插通道（plans/13 §9.1 修复①，2026-11-23）：绕开 wangEditor insertFn（=insertImageNode）
  * 的静默守卫（selection 丢失/选区非折叠/光标在 header·blockquote·list·link·pre·void 内时
- * oa(t) ? [2] 直接丢弃、无报错）。有 editor 实例时 restoreSelection + insertNode 直插
- * （与工具栏 dangerouslyInsertHtml 同源思路）；editor 不可用才回落 insertFn。
+ * oa(t) ? [2] 直接丢弃、无报错）。2026-12-06 起插入位置由粘贴瞬间捕获的光标决定，
+ * 不再依赖编辑器内部快照 + focus()（后者无快照会选中文档开头，导致图片插到最前面）。
  */
-function insertImageToEditor(url: string): boolean {
-  const editor = editorRef.value
-  if (!editor) return false
-  const node = { type: 'image', src: url, alt: '', style: {}, children: [{ text: '' }] }
-  try {
-    editor.restoreSelection()
-    if (!editor.selection) editor.focus() // 选区快照丢失：聚焦兜底，仍无选区则插到起始处（不静默丢弃）
-    editor.insertNode(node)
-    return true
-  } catch {
-    return false
-  }
-}
-
-async function uploadPastedImage(file: File, insertFn: ImageInsertFn, picked: { source: FilePickerSource; target: FilePickerTarget }): Promise<void> {
+async function uploadPastedImage(item: PasteImageItem, picked: { source: FilePickerSource; target: FilePickerTarget }): Promise<void> {
   let url: string
   let uploaded = true
   try {
-    url = await props.imageLibrary!.upload(file, picked.source, picked.target)
+    url = await props.imageLibrary!.upload(item.file, picked.source, picked.target)
   } catch {
     // 修复③：dataURL 回退不再静默——离线兜底可用，但必须让用户感知这次没有上传成功
-    url = await fallbackDataUrl(file)
+    url = await fallbackDataUrl(item.file)
     uploaded = false
   }
   // 本地 file:// 直显会被 Chromium 拦，转 localres://；回写由 toStoredHtml 对称还原
   const shown = toDisplaySrc(url)
-  if (!insertImageToEditor(shown) && insertFn) insertFn(shown)
+  if (!insertImageAtRange(editorRef.value, shown, pasteCursor)) item.insertFn(shown)
+  else if (editorRef.value) pasteCursor = captureImageInsertRange(editorRef.value)
   if (!uploaded) ElMessage.warning('图片上传失败，已以内联方式插入（未上传到目标位置）')
 }
 
@@ -228,7 +227,7 @@ async function onUploadTargetConfirm(picked: { source: FilePickerSource; target:
   try {
     for (const q of queued) {
       try {
-        await uploadPastedImage(q.file, q.insertFn, picked)
+        await uploadPastedImage(q, picked)
         ok++
       } catch (err) {
         ElMessage.error(`图片上传失败：${(err as Error)?.message ?? String(err)}（已跳过，其余继续）`)
@@ -236,6 +235,7 @@ async function onUploadTargetConfirm(picked: { source: FilePickerSource; target:
     }
   } finally {
     batchTarget = null
+    pasteCursor = null
   }
   if (queued.length > 0) {
     if (ok === queued.length) ElMessage.success(`已插入 ${ok} 张图片`)
@@ -247,6 +247,7 @@ async function onUploadTargetConfirm(picked: { source: FilePickerSource; target:
 watch(targetDialogOpen, (open) => {
   if (!open && pasteQueue.length > 0) {
     pasteQueue.splice(0)
+    pasteCursor = null
     void ElMessage.warning('已取消上传位置选择，本次粘贴的图片未插入')
   }
 })
@@ -256,9 +257,11 @@ if (props.imageLibrary) {
   conf.uploadImage = {
     customUpload: async (file, insertFn) => {
       if (maxSize > 0 && file.size > maxSize) throw new Error(`图片超过大小上限 ${maxSize} 字节`)
+      // 必须在同步阶段捕获光标：一旦弹框/await，编辑器内部选区就不再可靠
+      if (!batchTarget) pasteCursor = editorRef.value ? captureImageInsertRange(editorRef.value) : null
       if (batchTarget) {
         // 本批次目标已确认、正在上传：同批后续图片复用，不再弹框
-        await uploadPastedImage(file, insertFn, batchTarget)
+        await uploadPastedImage({ file, insertFn }, batchTarget)
         return
       }
       // 新批次：入队并弹轻量目标选择框（N 张连粘贴在用户确认前都会进本队列）
@@ -274,7 +277,11 @@ if (props.imageLibrary) {
   conf.uploadImage = {
     customUpload: async (file, insertFn) => {
       if (maxSize > 0 && file.size > maxSize) throw new Error(`图片超过大小上限 ${maxSize} 字节`)
-      insertFn(await hook(file))
+      const editor = editorRef.value
+      const at = editor ? captureImageInsertRange(editor) : null
+      const url = await hook(file)
+      if (editor) restoreImageInsertRange(editor, at)
+      insertFn(url)
     },
   }
 }
