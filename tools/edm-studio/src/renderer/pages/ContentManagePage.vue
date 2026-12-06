@@ -702,7 +702,7 @@ onUnmounted(() => {
 .editor-toolbar :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
   border-color: var(--el-color-primary) !important;
 }
-.meta-form { overflow: auto; }
+.meta-form { padding-right: 3px; overflow: auto; }
 /* 必填校验提示：与控件同列、红色，校验失败不发 IPC */
 .meta-field-tip { color: var(--el-color-danger); font-size: 12px; line-height: 1.3; }
 /* 方案 C：aiHint 编辑块的按钮行/说明/红 tip */
