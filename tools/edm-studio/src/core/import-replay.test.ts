@@ -82,14 +82,14 @@ const LEGACY_DEMAND_DIRS = [
   '20261203-文献解读文章推广EDM (细胞代谢)',
 ]
 
-type DemandType = 'literature' | 'new-arrivals' | 'webinar' | 'operation'
+type DemandType = 'literature' | 'indicator-showcase' | 'webinar' | 'operation'
 
 /** 目录名 → 需求类型（沿用设计 §2.2 盘点口径） */
 function classify(name: string): DemandType | null {
   if (/页头/.test(name)) return null // 20260521 只更新页头，非完整需求
   if (/webinar/i.test(name)) return 'webinar'
   if (/文献/.test(name)) return 'literature'
-  if (/上新/.test(name)) return 'new-arrivals'
+  if (/上新/.test(name)) return 'indicator-showcase'
   if (/运营|营销|促销|推广|册子|活动|培养基|试剂|血清|抗体|elisa|试剂盒|定制|细胞|产品|分选/.test(name)) return 'operation'
   return null
 }
@@ -102,7 +102,7 @@ function brandOf(name: string): string {
 /** 需求类型 → 期望主片段族 + 理想画像语义标签（模拟输入理解层产出的 blocks/keywords） */
 const PROFILE: Record<DemandType, { family: string; hints: string[] }> = {
   literature: { family: 'literature', hints: ['literature', 'cover', 'abstract', 'cited-products'] },
-  'new-arrivals': { family: 'new-arrivals', hints: ['new-arrivals', 'product', 'product-gallery'] },
+  'indicator-showcase': { family: 'indicator-showcase', hints: ['indicator-showcase', 'product', 'product-gallery'] },
   webinar: { family: 'webinar', hints: ['webinar', 'event', 'schedule'] },
   operation: { family: 'banner', hints: ['banner', 'promotion', 'summary', 'image-card'] },
 }

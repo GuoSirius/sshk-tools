@@ -154,11 +154,11 @@ describe('aiHint.styleRules（族特定样式还原细则，2026-12-04 用户补
   })
   it('extraStyleRules 按族名标注并去重', () => {
     const out = extraStyleRules([
-      cand('new-arrivals', { aiHint: { styleRules: ['词云 color 逐词取色'] } }),
+      cand('indicator-showcase', { aiHint: { styleRules: ['词云 color 逐词取色'] } }),
       cand('summary', { aiHint: { styleRules: ['数字标红加粗', '词云 color 逐词取色'] } }),
       cand('banner', { aiHint: null }),
     ])
-    expect(out).toContain('new-arrivals：词云 color 逐词取色')
+    expect(out).toContain('indicator-showcase：词云 color 逐词取色')
     expect(out).toContain('summary：数字标红加粗')
     expect(out).toContain('summary：词云 color 逐词取色') // 不同族前缀是不同规则，不去重
     expect(out).toHaveLength(3)

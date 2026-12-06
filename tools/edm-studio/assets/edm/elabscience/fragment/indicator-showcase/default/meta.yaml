@@ -1,6 +1,6 @@
 version: 1
 code: default
-name: 上新推广
+name: 指标展示推广：词云 + 优势/指标列表 + 产品图册
 fields:
   - type: image
     key: bannerImage

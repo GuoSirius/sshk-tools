@@ -1,9 +1,9 @@
-code: new-arrivals
-name: 上新推广
+code: indicator-showcase
+name: 指标展示推广
 aiHint:
   styleRules:
     - 'wordCloudLists 每行 text 的 color 取效果图词云里该词的实际字色（如 IgE 紫、CD227 红、IgM 绿），逐词一一对应，不可用统一色或按词名猜；abstractInformation 里数字与亮点词（如 300+/180+/190+）效果图为红色加粗时，用 <strong> 包裹并加 <span style="color: #CF131F"> 还原，®/™ 用 <sup> 上标'
-description: 上新推广，含产品图册与引用表格
+description: 指标展示推广：词云（彩色指标标签）+ 优势列表 + 指标列表 + 产品图册，每项产品带 Learn More 按钮
 policy:
   blacklist: []
   whitelist: []

@@ -1,5 +1,7 @@
 code: recommended-events
 name: 活动推荐
+description: 活动推荐：全大写栏目标题 + 左图右文大卡（图/标题/描述/CTA），用于 Recommended Resources、Cell Culture Academy 等区块
+tags: [event, recommendation, card]
 aiHint:
   name: 活动推荐（栏目标题 + 单张左图右文大卡）
   anchors:
@@ -10,57 +12,6 @@ aiHint:
   avoid: ' 多张卡并列、没有此类全大写栏目标题的是 image-card；有期刊/IF/DOI 的是 literature'
   splitRules:
     - 'lists 单卡一行：title=大标题、description=描述整段（含句号段落）、link/buttonText=按钮；容器 title=栏目标题（如 RECOMMENDED RESOURCES）'
-fields:
-  - type: input
-    key: title
-    label: 标题
-    required: false
-  - type: input
-    key: imageColumnWidth
-    label: 图片列宽
-    required: false
-    default: 36%
-  - type: input
-    key: listGap
-    label: 列表间距
-    required: false
-    default: 24px
-  - type: repeater
-    key: lists
-    label: 列表
-    required: false
-    itemFields:
-      - type: image
-        key: image
-        label: 图片
-        required: false
-      - type: input
-        key: title
-        label: 标题
-        required: false
-      - type: textarea
-        key: description
-        label: 描述
-        required: false
-      - type: url
-        key: link
-        label: 链接
-        required: false
-      - type: input
-        key: buttonText
-        label: 按钮文本
-        required: false
-  - type: input
-    key: topGap
-    label: 上边间距
-    required: false
-  - type: input
-    key: bottomGap
-    label: 下边间距
-    required: false
 policy:
   blacklist: []
   whitelist: []
-version: 1
-slot: body
-order: 45

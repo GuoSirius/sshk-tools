@@ -64,11 +64,11 @@ export const FRAGMENT_SIGNATURES: readonly FragmentSignature[] = [
     avoid: ' 单篇文献完整卡片（有 IF/DOI/摘要）是 literature；单段导语+要点是 summary',
   },
   {
-    family: 'new-arrivals', name: '上新推广（大标题 + 多产品条目）',
+    family: 'indicator-showcase', name: '指标展示推广（彩色词云 + 优势/指标列表 + 多产品图册）',
     fields: ['lists', 'title'],
-    anchors: ['Empowering … Research 大标题', '多条产品条目', 'New Product Highlights'],
-    excelLabel: '上新|New Product Highlights|Empowering.*Research',
-    avoid: ' 文献解读文案（A study published / learn about）不是上新',
+    anchors: ['Empowering … Research 大标题', '彩色指标词云（Indicators）', '多条产品图册条目'],
+    excelLabel: '上新|指标|Empowering.*Research|Indicators',
+    avoid: ' 文献解读文案（A study published / learn about）不是指标展示',
   },
   {
     family: 'webinar', name: '网络研讨会（封面图 + 主讲人头像 + 时间/题目）',

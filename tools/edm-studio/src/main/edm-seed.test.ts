@@ -131,7 +131,7 @@ describe('R8 系统内容播种', () => {
     const repo = makeRepo()
     await seedSystemContent(repo, EDM_ROOT)
 
-    const tv = await repo.get<TemplateVersion>('templateVersions', 'tplv_sys_elabscience_standard_v1')
+    const tv = await repo.get<TemplateVersion>('templateVersions', 'tplv_sys_elabscience_standard_default')
     if (!tv) throw new Error('播种模板版本缺失')
     expect(tv.origin).toBe('system')
     // #213：候选片段不按类型过滤，只按品牌隔离 + 黑白名单
