@@ -5,7 +5,6 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Check } from '@element-plus/icons-vue'
 import { ImagePickField, LabelHint, PickField, ProviderModelSelect, useToolNav } from '@sshk/ui-kit'
 import { UploadTargetDialog, createHostImageLibrary } from '@sshk/file-picker'
 import { api } from '../tool-api'
@@ -14,6 +13,7 @@ import { useToolId } from '@sshk/ui-kit'
 import { useImportWizard, type CutUploader } from '../composables/useImportWizard'
 import ComposeEditor from '../components/ComposeEditor.vue'
 import ImportGroupForm from '../components/ImportGroupForm.vue'
+import ImportPickCard from '../components/ImportPickCard.vue'
 import type { FieldDef } from '@sshk/form-schema'
 import { dataUrlToFile } from '../../core/inline-images'
 import { brandSkeleton, fragmentFamilySkeleton, templateFamilySkeleton, type SkeletonSuggestion } from '../../core/import-skeleton'
@@ -139,6 +139,60 @@ async function nextStep(): Promise<void> {
 watch(step, (n) => {
   if (n === 3 && w.mappingGroups.value.length === 0) void w.buildMapping()
 })
+
+/* ── 第二步候选卡片：模板/片段共用紧凑卡片，示例图批量加载 + 点击查看大图（2026-12-06 布局优化） ── */
+type PickKind = 'template' | 'fragment'
+type PickItem = { brand: { code: string; name: string }; family: { code: string; meta: Record<string, unknown> }; version: { path: string; dir: string; origin: 'system' | 'custom'; meta: Record<string, unknown> } }
+interface PickCandidate { id: string; kind: PickKind; item: PickItem }
+const pickCandidates = computed<PickCandidate[]>(() => {
+  const r = w.recommend.value
+  if (!r) return []
+  return [
+    ...r.templates.map((h) => ({ id: h.item.version.path, kind: 'template' as const, item: h.item as PickItem })),
+    ...r.fragments.map((h) => ({ id: h.item.version.path, kind: 'fragment' as const, item: h.item as PickItem })),
+  ]
+})
+const pickShots = ref<Record<string, string>>({})
+const shotPreviewOpen = ref(false)
+const shotPreviewUrl = ref('')
+const shotPreviewTitle = ref('')
+let shotReqSeq = 0
+
+/** 批量拉示例图（复用视觉选片同一 IPC；打包版 system 走 userData 镜像回退，无图版本显示占位） */
+async function loadPickShots(): Promise<void> {
+  const list = pickCandidates.value
+  if (!list.length) return
+  const seq = ++shotReqSeq
+  try {
+    const shots = await api<{ id: string; dataUrl: string | null }[]>('content:sampleShots', {
+      selectors: list.map((c) => ({
+        id: c.id,
+        source: c.item.version.origin,
+        selector: {
+          brandCode: c.item.brand.code,
+          kind: c.kind,
+          familyCode: c.item.family.code,
+          versionDir: c.item.version.dir || '',
+        },
+      })),
+    })
+    if (seq !== shotReqSeq) return // 推荐已变，丢弃过期响应
+    const next: Record<string, string> = {}
+    for (const s of shots) if (s.dataUrl) next[s.id] = s.dataUrl
+    pickShots.value = next
+  } catch {
+    // 示例图是辅助信息，加载失败不影响候选勾选
+  }
+}
+watch([step, pickCandidates], ([s]) => {
+  if (s === 2 && pickCandidates.value.length) void loadPickShots()
+}, { immediate: true })
+
+function previewShot(url: string, item: PickItem): void {
+  shotPreviewUrl.value = url
+  shotPreviewTitle.value = `${item.brand.name} · ${item.family.code}/${item.version.dir || 'default'} 示例图`
+  shotPreviewOpen.value = true
+}
 
 function toggleFragment(item: { brand: unknown; family: unknown; version: { path: string } }): void {
   const list = w.selectedFragments.value
@@ -455,24 +509,22 @@ async function generate(): Promise<void> {
         />
         <div class="section-title">推荐模板</div>
         <div class="card-grid">
-          <el-card v-for="hit in w.recommend.value?.templates ?? []" :key="hit.item.version.path" shadow="hover"
-                   class="pick-card" :class="{ picked: w.selectedTemplate.value?.version.path === hit.item.version.path }"
-                   @click="w.selectedTemplate.value = hit.item">
-            <template #header>{{ hit.item.brand.name }} · {{ hit.item.family.code }} / {{ hit.item.version.dir }} <el-tag size="small">{{ hit.item.version.origin }}</el-tag></template>
-            <div class="muted">{{ hit.reason || '按语义推荐' }}</div>
-            <div v-if="w.selectedTemplate.value?.version.path === hit.item.version.path" class="pick-badge"><el-icon :size="14"><Check /></el-icon></div>
-          </el-card>
+          <ImportPickCard v-for="hit in w.recommend.value?.templates ?? []" :key="hit.item.version.path"
+                          :item="hit.item" :reason="hit.reason"
+                          :selected="w.selectedTemplate.value?.version.path === hit.item.version.path"
+                          :shot-url="pickShots[hit.item.version.path]"
+                          @select="w.selectedTemplate.value = hit.item"
+                          @preview="previewShot($event, hit.item)" />
           <el-empty v-if="!w.recommend.value?.templates.length" description="无匹配模板（可点下方创建建议）" />
         </div>
         <div class="section-title">片段候选（已按推荐排序 · 推荐漏了的用下方「全部片段」手动勾选）</div>
         <div class="card-grid">
-          <el-card v-for="hit in w.recommend.value?.fragments ?? []" :key="hit.item.version.path" shadow="hover"
-                   class="pick-card" :class="{ picked: w.selectedFragments.value.some((f) => f.version.path === hit.item.version.path) }"
-                   @click="toggleFragment(hit.item)">
-            <template #header>{{ hit.item.brand.name }} · {{ hit.item.family.code }} / {{ hit.item.version.dir }} <el-tag size="small">{{ hit.item.version.origin }}</el-tag></template>
-            <div class="muted">{{ hit.reason || '按语义推荐' }}</div>
-            <div v-if="w.selectedFragments.value.some((f) => f.version.path === hit.item.version.path)" class="pick-badge"><el-icon :size="14"><Check /></el-icon></div>
-          </el-card>
+          <ImportPickCard v-for="hit in w.recommend.value?.fragments ?? []" :key="hit.item.version.path"
+                          :item="hit.item" :reason="hit.reason"
+                          :selected="w.selectedFragments.value.some((f) => f.version.path === hit.item.version.path)"
+                          :shot-url="pickShots[hit.item.version.path]"
+                          @select="toggleFragment(hit.item)"
+                          @preview="previewShot($event, hit.item)" />
           <el-empty v-if="!w.recommend.value?.fragments.length" description="无匹配片段（可点下方创建建议）" />
         </div>
         <el-form-item class="frag-manage">
@@ -542,6 +594,11 @@ async function generate(): Promise<void> {
         </el-descriptions>
       </section>
 
+      <!-- 候选卡片示例图大图预览（点击缩略图打开） -->
+      <el-dialog v-model="shotPreviewOpen" class="pick-shot-dialog" :title="shotPreviewTitle" width="900px" align-center
+                 :close-on-click-modal="false" :close-on-press-escape="false">
+        <img class="pick-shot-large" :src="shotPreviewUrl" alt="示例图大图" />
+      </el-dialog>
       <UploadTargetDialog v-model:open="targetOpen" :library="targetLibrary" state-key="edm::import-cuts" title="选择切图上传目标" @confirm="onTargetConfirm" />
     </div>
 
@@ -563,7 +620,7 @@ async function generate(): Promise<void> {
 .page-foot { flex: none; display: flex; justify-content: flex-end; gap: var(--sshk-gap-sm); }
 .wizard-steps { margin-bottom: 0; }
 .wizard-section { margin-bottom: var(--sshk-gap-lg); }
-.section-title { font-weight: 600; margin: var(--sshk-gap-md) 0 var(--sshk-gap-sm); }
+.section-title { font-weight: 600; margin: var(--sshk-gap-sm) 0 6px; }
 .muted { opacity: 0.65; font-size: 12px; }
 .brand-reason { width: 100%; margin-top: 2px; }
 .scope-alert { margin-bottom: var(--sshk-gap-md); }
@@ -572,17 +629,8 @@ async function generate(): Promise<void> {
 .brand-row .el-select { flex: 1; min-width: 0; }
 .brand-row .el-button { flex: none; }
 .brand-row .el-checkbox { flex: none; white-space: nowrap; }
-.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sshk-gap-md); }
-.pick-card { cursor: pointer; position: relative; }
-.pick-card.picked { border-color: var(--el-color-primary); }
-/* 选中卡片右上角对钩徽章（plans/15 v7 §9.4） */
-.pick-badge {
-  position: absolute; top: 10px; right: 10px; z-index: 1;
-  width: 22px; height: 22px; border-radius: 50%;
-  background: var(--el-color-primary); color: #fff;
-  display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
-}
+/* 候选卡片网格：紧凑间距，卡片样式统一在 ImportPickCard.vue */
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
 .skeleton-card { margin-top: var(--sshk-gap-sm); padding: var(--sshk-gap-md); border: 1px dashed var(--el-border-color); border-radius: 4px; }
 /* 「全部片段」手动增删：select 占满行宽 */
 .frag-manage { margin-top: var(--sshk-gap-md); }
@@ -596,4 +644,11 @@ async function generate(): Promise<void> {
 .step3-preview-bar { display: flex; align-items: center; gap: var(--sshk-gap-md); margin-bottom: var(--sshk-gap-md); }
 .step3-preview-bar .el-alert { flex: 1; }
 .step3-preview { display: block; width: 100%; min-height: 520px; background: #fff; border: 1px solid var(--el-border-color); border-radius: 4px; }
+</style>
+
+<!-- 示例图大图弹窗 teleport 到 body，scoped :deep 打不进，覆盖样式走全局块 -->
+<style>
+.pick-shot-dialog.el-dialog { padding: 12px 16px 16px; }
+.pick-shot-dialog .el-dialog__body { padding: 0; text-align: center; }
+.pick-shot-large { display: block; max-width: 100%; max-height: 72vh; margin: 0 auto; object-fit: contain; background: #fff; }
 </style>
