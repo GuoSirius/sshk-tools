@@ -1,5 +1,30 @@
 # Changelog
 
+## [2.3.1](https://github.com/GuoSirius/sshk-tools/compare/v2.3.0...v2.3.1) (2026-12-06)
+
+### ♻️ 代码重构 (Refactors)
+
+* **edm-assets:** 片段库治理——更名 new-arrivals 为 indicator-showcase、recommended-events 补版本、删 v1 测试数据 ([394931d](https://github.com/GuoSirius/sshk-tools/commit/394931d334f1e0e702a407f7a3847f54b4a272bb))
+
+### 🚀 新功能 (Features)
+
+* **edm-import:** 导入第二步候选卡片紧凑化并统一模板/片段样式 ([7528b2b](https://github.com/GuoSirius/sshk-tools/commit/7528b2b4947b2f1582cc057003a50bc33cafdd2c))
+
+### 🐛 缺陷修复 (Bug Fixes)
+
+* **rich-text:** 纠正粘贴上传判重误报并明确失败原因 ([7dcad13](https://github.com/GuoSirius/sshk-tools/commit/7dcad1340672a48c64ef1f7bfa747ef5f7f8bfec))
+* **rich-text:** 粘贴图片上传后按光标位置插入 ([f483644](https://github.com/GuoSirius/sshk-tools/commit/f483644fccd3c2245bac021e61c4b395c98d43d6))
+
+### 📚 文档 (Documentation)
+
+* 固化内置提示词变更边界（规2 精确化） ([11c5d10](https://github.com/GuoSirius/sshk-tools/commit/11c5d10cb3a4b94bb033b2783f618328505e2252))
+* 片段库族/版本命名与元数据规划定版（D60，狼哥 8 条拍板） ([f3a4573](https://github.com/GuoSirius/sshk-tools/commit/f3a45735da9f05df4f710e3424c37566e1404b98))
+
+### 🏠 其他 (Miscellaneous)
+
+* **edm-studio:** 元信息表单增加右侧内边距 ([2db4d23](https://github.com/GuoSirius/sshk-tools/commit/2db4d23d5734c7af2d0cd49a48caf69b23c649e1))
+* **edm-assets:** 更新 procell 文献片段默认示例图 ([68d556d](https://github.com/GuoSirius/sshk-tools/commit/68d556d06c1f0ad53e1efa362281f0ed782030fb))
+
 ## [2.3.0](https://github.com/GuoSirius/sshk-tools/compare/v2.2.1...v2.3.0) (2026-12-05)
 
 ### ♻️ 代码重构 (Refactors)
