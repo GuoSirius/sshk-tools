@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { IDomEditor, SlateRange } from '@wangeditor/editor'
 import {
   captureImageInsertRange,
+  classifyPasteUploadError,
   insertImageAtRange,
+  isStaleMainProcessError,
   restoreImageInsertRange,
 } from './image-insert'
 
@@ -72,6 +74,22 @@ describe('粘贴图片选区锚定', () => {
     expect(captureImageInsertRange(editor)).toBeNull()
     expect(insertImageAtRange(editor, 'a.png', null)).toBe(false)
     expect(fake.insertNode).not.toHaveBeenCalled()
+  })
+
+  it('判重命中复用已有 URL，不算上传失败', () => {
+    const dup = Object.assign(new Error('目标位置已有相同内容：a.png'), {
+      code: 'duplicate',
+      url: 'https://cdn.example.com/a.png',
+    })
+    expect(classifyPasteUploadError(dup)).toEqual({ url: 'https://cdn.example.com/a.png' })
+    expect(classifyPasteUploadError(new Error('云 SDK 未就绪（ali-oss）')).reason).toContain('云 SDK 未就绪')
+    expect(classifyPasteUploadError(null).reason).toBe('null')
+  })
+
+  it('识别 dev 主进程 chunk 失效的专属提示', () => {
+    expect(isStaleMainProcessError('云 SDK 未就绪（ali-oss）：Cannot find module chunks/client-x.js')).toBe(true)
+    expect(isStaleMainProcessError('重启 pnpm dev 即可恢复')).toBe(true)
+    expect(isStaleMainProcessError('网络超时')).toBe(false)
   })
 
   it('钩子通道在异步上传前恢复选区', () => {

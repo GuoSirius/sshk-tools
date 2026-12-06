@@ -39,7 +39,9 @@ import {
 import { countText, type TextStats } from '../word-count'
 import {
   captureImageInsertRange,
+  classifyPasteUploadError,
   insertImageAtRange,
+  isStaleMainProcessError,
   restoreImageInsertRange,
   type ImageInsertRange,
 } from '../image-insert'
@@ -204,19 +206,32 @@ let pasteCursor: ImageInsertRange | null = null
  */
 async function uploadPastedImage(item: PasteImageItem, picked: { source: FilePickerSource; target: FilePickerTarget }): Promise<void> {
   let url: string
-  let uploaded = true
+  let failure: string | null = null
   try {
     url = await props.imageLibrary!.upload(item.file, picked.source, picked.target)
-  } catch {
-    // 修复③：dataURL 回退不再静默——离线兜底可用，但必须让用户感知这次没有上传成功
-    url = await fallbackDataUrl(item.file)
-    uploaded = false
+  } catch (err) {
+    const outcome = classifyPasteUploadError(err)
+    if (outcome.url) {
+      // B 类内容寻址判重命中：目标已有同内容文件，幂等复用其 URL，不能误报「上传失败」
+      url = outcome.url
+    } else {
+      // 真实失败：原因必须可见（dev 重编译后的旧主进程会报「云 SDK 未就绪」，需重启 dev）
+      failure = outcome.reason ?? String(err)
+      console.error('[rich-text] 粘贴图片上传失败：', failure)
+      url = await fallbackDataUrl(item.file)
+    }
   }
   // 本地 file:// 直显会被 Chromium 拦，转 localres://；回写由 toStoredHtml 对称还原
   const shown = toDisplaySrc(url)
   if (!insertImageAtRange(editorRef.value, shown, pasteCursor)) item.insertFn(shown)
   else if (editorRef.value) pasteCursor = captureImageInsertRange(editorRef.value)
-  if (!uploaded) ElMessage.warning('图片上传失败，已以内联方式插入（未上传到目标位置）')
+  if (failure) {
+    ElMessage.warning(
+      isStaleMainProcessError(failure)
+        ? '上传失败：主进程代码已更新，请重启 pnpm dev 后重试（图片已临时内联插入）'
+        : `图片上传失败（${failure}），已以内联方式插入（未上传到目标位置）`,
+    )
+  }
 }
 
 /** 目标确认（修复②）：本批次逐张容错，单张失败 toast 并继续；finally 复位批次，杜绝坏批次粘滞 */

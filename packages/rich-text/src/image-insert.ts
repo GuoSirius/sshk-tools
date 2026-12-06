@@ -53,3 +53,18 @@ export function insertImageAtRange(editor: IDomEditor | undefined, url: string, 
     return false
   }
 }
+
+/**
+ * 粘贴上传异常分类（2026-12-06）：B 类内容寻址判重命中不是失败——目标已有同内容文件，
+ * 直接复用其 URL（plans/15 §1.2 幂等跳过）；其余才是真实失败，必须把原因带给用户。
+ */
+export function classifyPasteUploadError(err: unknown): { url?: string; reason?: string } {
+  const e = err as { code?: string; url?: string; message?: string } | null
+  if (e?.code === 'duplicate' && typeof e.url === 'string' && e.url) return { url: e.url }
+  return { reason: e?.message ?? String(err) }
+}
+
+/** dev 主进程被重编译后懒加载 chunk 失效的专属提示（日志原文承载判据，避免误判其它失败） */
+export function isStaleMainProcessError(reason: string): boolean {
+  return reason.includes('云 SDK 未就绪') || reason.includes('重启 pnpm dev')
+}
