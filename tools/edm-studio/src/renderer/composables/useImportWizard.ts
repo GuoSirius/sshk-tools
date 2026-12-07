@@ -838,11 +838,13 @@ export function useImportWizard() {
       const prompt = buildMappingPrompt({
         fieldSpec,
         headers,
-        excelCells: JSON.stringify(groupExcelRows(cellList)),
+        // 上限 500→1500（2026-12-07 用户拍板：大需求 EDM 行列多，截断会丢区块丢链接）
+        excelCells: JSON.stringify(groupExcelRows(cellList, 1500)),
         versionSkeletons: collectVersionSkeletons(tplBrand),
         styleRules,
         hintCandidates,
         cutItems,
+        hasEffect: effectImages.value.some((i) => i.url),
       })
       const images = effectImages.value.filter((i) => i.url).slice(0, 3)
       const userContent: string | LlmContentPart[] = images.length
