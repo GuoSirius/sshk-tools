@@ -16,6 +16,7 @@ import type { EdmCatalog, CatalogVersion, CatalogBrand, CatalogFamily } from '..
 import { recommendFromCatalog, type RecommendResult } from '../../core/import-recommend'
 import { buildContactSheet } from './sample-sheet'
 import { buildMappingPrompt } from './wizard-mapping-prompt'
+import { buildRefinePrompt } from './wizard-refine-prompt'
 import type { PlacementItem, SlotDef } from '../compose-types'
 import type { SkeletonSuggestion } from '../../core/import-skeleton'
 
@@ -204,10 +205,10 @@ export function useImportWizard() {
     const sheet = excelBook.value?.sheets.find((s) => s.name === activeSheet.value)
     return recommendFromCatalog(catalog.value!, {
       brandCode,
-      // 线索 = 效果图文件名全量（中文文件名如「文献解读…」是重要语义来源，勿按英文关键词 filter 丢弃）
-      blocks: effectImages.value.map((i) => i.name),
-      // 表头 + 前 20 个单元格文本：推荐打分为 tag 子串反向命中，自由文本进池即可，无需分词
-      keywords: [...(sheet?.headers ?? []), ...cells.value.slice(0, 20).map((c) => c.value)],
+      // 2026-12-07 用户拍板：文件名随机无规律，一律不作判据——blocks 不再喂效果图文件名
+      blocks: [],
+      // 全量单元格文本进池（此前只取前 20 格，品牌词/产品词靠后时 0 分导致品牌推不出）
+      keywords: [...(sheet?.headers ?? []), ...cells.value.map((c) => c.value)],
     })
   }
 
@@ -473,9 +474,10 @@ export function useImportWizard() {
     })))
   }
 
-  /** Excel 结构分析（第二步辅助判据，2026-12-04 用户补充：可选 Excel 结构/截图辅助提升准确率）：
-   * 输出 sheet 名、规模、表头、样例行——结构证据（区块顺序/卡片数/列表结构）比零散文案更能佐证选片；
-   * 明确「辅助」，主判据始终效果图 + 示例图。纯本地已解析数据，不再读盘。 */
+  /** Excel 结构分析（2026-12-07 输入组合感知：无效果图时升级为选片主判据）：
+   * 输出 sheet 名、规模、表头、全量单元格——区块标签/顺序/列表结构/固定文案必须完整可见，
+   * 此前 12 格×6 行采样会漏掉后段品牌词与区块标签（2026-12-07 Procell 文献解读实锤）。
+   * 纯本地已解析数据，不再读盘。 */
   function excelStructureHint(): string {
     const book = excelBook.value
     if (!book) return '（未提供 Excel）'
@@ -485,14 +487,17 @@ export function useImportWizard() {
       sheet: sheet.name,
       range: sheet.ref || `${sheet.rows} 行 × ${sheet.cols} 列`,
       headers: sheet.headers,
-      sampleRows: groupExcelRows(cells.value, 12).slice(0, 6),
+      cells: groupExcelRows(cells.value),
+      // 内嵌图位置事实（图本体另作 content parts 附给模型；这里只给模型位置与数量事实）
+      embeddedImages: (book.images ?? []).map((i) => ({ sheet: i.sheet, row: i.row, col: i.col })),
     })
   }
 
-  /** AI 视觉选片（plans/15 §9.4 + 2026-12-04 分阶段口径：选片以效果图+示例图视觉比对为主、骨架强佐证；sample.webp 是片段视觉真相源）：
+  /** AI 视觉选片（plans/15 §9.4 + 2026-12-07 输入组合感知改造：prompt 与附图随素材组合动态生成，
+   * 见 wizard-refine-prompt.ts；sample.webp 仍是片段视觉真相源）：
    * ① 拉所选品牌全部片段版本的 sample.webp（content:sampleShots 双查，无图版本剔除——宁缺毋滥不猜）；
    * ② canvas 拼成带红字序号的 contact sheet（拍板 D3）；
-   * ③ 一次 LLM 调用：效果图（多张）+ 拼图 → 品牌 + 按组装顺序的片段序号；
+   * ③ 一次 LLM 调用：效果图（若有）+ Excel 内嵌图（无效果图时）+ 拼图 → 品牌 + 按组装顺序的片段序号；
    * ④ applyAiChoice 落地（只接受候选内 id，防编造）；失败静默保留本地结果。
    * fixedBrand（2026-12-04 局部推导）：品牌由用户选定并锁定，模型只出片段、不输出/不应用品牌。 */
   async function aiRefine(opts: { fixedBrand?: string } = {}): Promise<boolean> {
@@ -538,34 +543,30 @@ export function useImportWizard() {
         }
       })
       const sheetNo = shots.map((s, i) => ({ n: i + 1, id: s.id }))
-      const text = [
-        '你是 EDM 邮件组装助手。前 1~N 张附图是目标邮件的效果图（成品完整视觉稿），最后一张附图是「候选片段示例拼图」（每格左上角红字为序号）。',
-        `拼图序号与候选片段的对应关系：${JSON.stringify(sheetNo)}；候选的结构信息（slot=插槽归属，order=同插槽排序）：${JSON.stringify(candMeta)}`,
-        opts.fixedBrand
-          ? '任务：品牌与模板已由用户选定，不要改品牌；只从拼图中找出效果图里出现的每个区块对应的片段，按组装顺序（页头→正文→页尾）输出。'
-          : `任务：看效果图认出品牌（logo/文案），并从拼图中找出效果图里出现的每个区块对应的片段，按组装顺序（页头→正文→页尾）输出。注意：拼图只来自候选品牌「${brand.name}」（code=${brand.code}）——若效果图上的 logo/品牌文案明显不是这个品牌，把观察到的品牌特征写进 brandMismatch 字段提醒人工换品牌；仍能认区块就照常输出 fragments。`,
-        '判据优先级（务必遵守，主辅不可颠倒）：① 主判据=效果图与候选示例图的视觉比对（谁长得像就选谁）；② 强佐证=字段结构骨架是否吻合（区块内有哪些控件、几行几列、同名字段是字符串还是复合数组），视觉与骨架要综合判断，不能只看轮廓；③ 辅助=Excel 结构线索（区块顺序/卡片数/列表结构/固定文案），不可仅凭 Excel 文案相似就选某个片段；④ 仅参考=族名/版本名与规范原型——命名往往不规范，绝不可望文生义，对不上但视觉与骨架吻合照样选。族级 aiHint（若有）是片段作者对本库的补充判据，在认族环节优先采纳，但不参与版本选择。',
-        '比对方法（逐个候选仔细核对，不要只看整体轮廓）：对每个候选片段，与效果图中的区块逐项核对——',
-        '① 内部结构：标题/正文的层级与排版、卡片数量与排布方式（几列几行）、列表行结构、图文方位（左图右文/上图下文）；',
-        '② 视觉特征：按钮形状与文案、标签/徽章、边框圆角、配色、分割线；',
-        '③ 文字内容特征：区块内出现的具体词句（如栏目标题、按钮文字）是否与效果图一致；',
-        '④ 字段结构：对照下方「同族多版本字段骨架」与「片段族结构签名」，核对区块的字段构成——尤其同族有多个版本时，以示例图对应版本的骨架为准；同名字段在不同版本可能是字符串或复合数组，选错版本会导致后续回填错位。',
-        `片段族结构签名（内置基线 + 片段库自定义 aiHint + 真实字段骨架，供参考的结构判据；族名不规范时以视觉与骨架为准）：\n${fragmentSignatureText(resolveSignatures(collectHintCandidates(brand)))}`,
-        `同族多版本字段骨架差异（选片要选到与示例图一致的具体版本，注意同名字段跨版本结构不同）：\n${collectVersionSkeletons(brand)}`,
-        '规范原型口径（CoDesign 6 类模板，仅作区块类型参考，候选库没有对应片段时不要硬选）：Banner 的标题/有效期/CTA 都印在图上；图文卡=图+标题+描述+CTA 同属一张卡；文献=封面+IF/DOI+被引用产品表格。命名或原型不完全一致时以示例图为准。',
-        '判定标准：视觉与字段结构综合吻合才算匹配；轮廓或文案主题相似但结构明显对不上的不选；某族拿不准时对照该族 aiHint 的专属说明（若有）——aiHint 用于认族、且只参与认族；选哪个版本一律看拼图示例图与字段骨架。',
-        '认不出的区块宁缺毋滥放进 missing（输出区块描述），绝不猜一个相近片段凑数；只能从候选 id 中选择，不得编造。',
-        `Excel 结构分析（辅助佐证，非主判据）：\n${excelStructureHint()}`,
-        `效果图文件名辅助线索：${JSON.stringify(effectImages.value.map((i) => i.name))}`,
-        opts.fixedBrand
-          ? '只输出 JSON：{"fragments":["片段id", ...按组装顺序],"missing":["..."]}；不要输出 brand 字段（品牌已固定）'
-          : '只输出 JSON：{"brand":"品牌code","fragments":["片段id", ...按组装顺序],"missing":["..."],"brandMismatch":"品牌不符时的观察，符合则空字符串"}',
-      ].join('\n')
+      // 输入画像（2026-12-07）：有整体效果图维持视觉比对主判据；无效果图切 Excel 结构主判据；
+      // 内嵌图只在无效果图时附（有效果图时品牌证据已充分，省 token）。文件名一律不作判据。
       const effect = effectImages.value.filter((i) => i.url).slice(0, 3)
-      const userContent: string | LlmContentPart[] = effect.length
+      const embeddedAll = excelBook.value?.images ?? []
+      const embedded = effect.length ? [] : embeddedAll.slice(0, 4)
+      const text = buildRefinePrompt({
+        hasEffect: effect.length > 0,
+        embeddedImages: embedded.map((i) => ({ sheet: i.sheet, row: i.row, col: i.col })),
+        hasExcel: cells.value.length > 0,
+        fixedBrand: Boolean(opts.fixedBrand),
+        brandName: brand.name,
+        brandCode: brand.code,
+        sheetNo,
+        candMeta,
+        signatureText: fragmentSignatureText(resolveSignatures(collectHintCandidates(brand))),
+        versionSkeletons: collectVersionSkeletons(brand),
+        excelHint: excelStructureHint(),
+      })
+      // 无效果图时也附拼图（此前纯文本调用模型根本看不到拼图——结构参考失效的隐藏 bug）
+      const userContent: string | LlmContentPart[] = effect.length || embedded.length
         ? [
             { type: 'text', text },
             ...effect.map((i) => ({ type: 'image_url' as const, image_url: { url: i.url } })),
+            ...embedded.map((i) => ({ type: 'image_url' as const, image_url: { url: i.dataUrl } })),
             { type: 'image_url' as const, image_url: { url: sheet.dataUrl } },
           ]
         : text
@@ -590,7 +591,7 @@ export function useImportWizard() {
         ensureHeaderFooter()
         sortFragmentsBySlot()
         const missing = Array.isArray(choice.missing) ? choice.missing.filter(Boolean) : []
-        if (missing.length) ElMessage.warning(`效果图中有 ${missing.length} 个区块未匹配到片段（宁缺毋滥未猜）：${missing.join('、')}；请手动勾选`)
+        if (missing.length) ElMessage.warning(`有 ${missing.length} 个区块未匹配到片段（宁缺毋滥未猜）：${missing.join('、')}；请手动勾选`)
         // 品牌视觉核对（2026-12-04 用户补充：效果图优先，拼图只来自预选品牌——logo/文案明显不符时提醒人工换品牌）
         if (choice.brandMismatch && typeof choice.brandMismatch === 'string' && choice.brandMismatch.trim()) {
           ElMessage.warning(`效果图品牌特征与预选品牌「${brand.name}」不符（${choice.brandMismatch.trim()}）；请核对第二步品牌选择`)
