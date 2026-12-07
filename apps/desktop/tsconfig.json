@@ -2,8 +2,13 @@
   "//": "与根 tsconfig.json 等价（同 base、同 types），供 -p 显式构建与 Volar 就近选用。import.meta.glob 由 src/types/vite-glob.d.ts 本地声明，不再依赖 vite/client 类型包，因此任何 IDE 选中哪一个项目都得到相同结果。",
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2022", "DOM"],
-    "types": ["node"],
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "types": [
+      "node"
+    ],
     "jsx": "preserve"
   },
   "include": [
@@ -11,6 +16,10 @@
     "src/**/*.vue",
     "electron.vite.config.ts",
     "uno.config.ts",
-    "../../tools/*/src/types/*.d.ts"
+    "../../tools/*/src/types/*.d.ts",
+    "../../apps/desktop/src/renderer/env.d.ts",
+    "../../apps/desktop/src/main/env.d.ts",
+    "../../apps/desktop/src/types/vite-glob.d.ts",
+    "../../packages/*/src/*.d.ts"
   ]
 }
