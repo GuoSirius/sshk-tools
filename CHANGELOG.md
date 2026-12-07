@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.4.0](https://github.com/GuoSirius/sshk-tools/compare/v2.3.1...v2.4.0) (2026-12-07)
+
+### 🚀 新功能 (Features)
+
+* **badge-studio:** 海报操作列分享/删除提出更多下拉为内联按钮 ([ff80bb5](https://github.com/GuoSirius/sshk-tools/commit/ff80bb58d0c18219b19b823cdd22e89f9807a416))
+* **badge-studio:** 海报列表链接列对齐邮件分享状态列交互 ([7c173ea](https://github.com/GuoSirius/sshk-tools/commit/7c173eab5d484c9ecd7aa43b3375db6d34028656))
+
+### 🐛 缺陷修复 (Bug Fixes)
+
+* **edm-studio:** 邮件来源列持久化 origin，历史数据按模板版本自愈回填 ([0524923](https://github.com/GuoSirius/sshk-tools/commit/0524923822ddd01d5fd8edf2c024b3c4b8ef5c69))
+* **badge-studio:** 海报操作列表头与按钮居中对齐 ([4e63e94](https://github.com/GuoSirius/sshk-tools/commit/4e63e941774469384a81f4ba1423b561df3652c2))
+
+### 📚 文档 (Documentation)
+
+* 新增 2026-12-07 验证会话记录 ([06312db](https://github.com/GuoSirius/sshk-tools/commit/06312db499791d39cfd18ecffa047145cef7abbb))
+* **edm-assets:** 补齐系统自带模板/片段族与版本的 description ([ff02654](https://github.com/GuoSirius/sshk-tools/commit/ff02654c400fe0d67c673d72c9373026a24b27cc))
+
+### 🏠 其他 (Miscellaneous)
+
+* **edm-assets:** 新增内置资产结构门禁拦截族级散落版本文件 ([df5bb4f](https://github.com/GuoSirius/sshk-tools/commit/df5bb4f7ca3bfd22d92f5c9646c22dff9823d299))
+
 ## [2.3.1](https://github.com/GuoSirius/sshk-tools/compare/v2.3.0...v2.3.1) (2026-12-06)
 
 ### ♻️ 代码重构 (Refactors)
