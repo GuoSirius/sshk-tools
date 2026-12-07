@@ -36,6 +36,9 @@ let latestVersion: string | undefined
 let progressLogMark = 0
 /** 下载阶段标记：error 事件无阶段上下文，用它区分「下载失败」与「检查失败」文案（渲染层横幅直接展示） */
 let downloadStarted = false
+/** 字节下载完成标记：100% 后进入 electron-updater 的 sha512/签名校验窗口（update-downloaded 前无事件），
+ * 错误文案据此区分「下载失败」与「安装包校验失败」 */
+let downloadCompleted = false
 /** 最近一次 download-progress 时间：用于识别「有请求但无字节」的停滞（GitHub 直连常见） */
 let lastProgressAt = 0
 let stallTimer: ReturnType<typeof setInterval> | undefined
@@ -118,6 +121,7 @@ function wireAutoUpdater(services: AppServices | null): void {
     stopStallWatch()
     progressLogMark = 0
     downloadStarted = false
+    downloadCompleted = false
     pushUpdate({ phase: 'checking', error: undefined })
   })
   autoUpdater.on('update-available', (info: { version: string }) => {
@@ -127,6 +131,7 @@ function wireAutoUpdater(services: AppServices | null): void {
     // 要等首字节到达——GitHub 直连经常长时间挂起（2026-11-18 实测 available 卡几分钟无进度）。
     // 乐观推 downloading 0%：UI 立刻进入「下载中」，首字节后真实进度覆盖；出错由 error 事件纠正。
     downloadStarted = true
+    downloadCompleted = false
     startStallWatch()
     pushUpdate({ phase: 'downloading', version: info.version, percent: 0, error: undefined })
   })
@@ -145,6 +150,13 @@ function wireAutoUpdater(services: AppServices | null): void {
       progressLogMark = percent
       logger.info('updater', `下载进度 ${percent}%`)
     }
+    // 100% 后是安装包校验窗口（sha512/签名），不再有 download-progress 事件：
+    // 停掉停滞看门狗，避免校验超过 30s 被误报「连接中断」（2026-12-07 用户实测停在 100% 被误报）
+    if (percent >= 100 && !downloadCompleted) {
+      downloadCompleted = true
+      stopStallWatch()
+      logger.info('updater', '字节下载完成，进入安装包校验（sha512/签名）…')
+    }
   })
   autoUpdater.on('update-downloaded', (info: { version: string }) => {
     stopStallWatch()
@@ -159,7 +171,10 @@ function wireAutoUpdater(services: AppServices | null): void {
       logger.warn('updater', `下载进行中，忽略检查类错误：${err.message}`)
       return
     }
-    pushUpdate({ phase: 'error', error: (downloadStarted ? '下载失败：' : '检查失败：') + err.message })
+    pushUpdate({
+      phase: 'error',
+      error: (downloadCompleted ? '安装包校验失败：' : downloadStarted ? '下载失败：' : '检查失败：') + err.message,
+    })
   })
 }
 

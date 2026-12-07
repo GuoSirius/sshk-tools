@@ -7,10 +7,13 @@
 import { computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useUpdater } from '@renderer/composables/useUpdater'
+import { useUpdateBanner } from '@renderer/composables/useUpdateBanner'
 
 const props = defineProps<{ version: string }>()
 
 const { state: updaterState } = useUpdater()
+// 立即安装走 useUpdateBanner 单一入口：内含二次确认（顶栏胶囊 / 横幅 / 本卡三处口径一致）
+const { installUpdate } = useUpdateBanner()
 
 const updateTagType = computed(() => {
   switch (updaterState.value.phase) {
@@ -27,7 +30,7 @@ const updateStatusText = computed(() => {
     case 'not-available': return '已是最新'
     case 'checking': return '检查中…'
     case 'available': return '有新版本'
-    case 'downloading': return '下载中'
+    case 'downloading': return (updaterState.value.percent ?? 0) >= 100 ? '校验中…' : '下载中'
     case 'downloaded': return '待安装'
     case 'error': return '检查失败'
     case 'dev': return '开发版本'
@@ -44,9 +47,6 @@ async function checkUpdate(): Promise<void> {
   else if (result.updateAvailable) ElMessage.success(`发现新版本 ${String(result.version ?? '')}，已开始下载`)
   else ElMessage.success('当前已是最新版本')
 }
-async function installUpdate(): Promise<void> {
-  await window.api.update.quitAndInstall().catch((err: unknown) => { ElMessage.error('安装失败：' + (err as Error).message) })
-}
 </script>
 
 <template>
@@ -56,7 +56,7 @@ async function installUpdate(): Promise<void> {
     <div class="kv-line">
       <span>更新状态</span>
       <el-tag size="small" :type="updateTagType">{{ updateStatusText }}</el-tag>
-      <span v-if="updaterState.phase === 'downloading'" class="hint">下载中 {{ updaterState.percent }}%</span>
+      <span v-if="updaterState.phase === 'downloading'" class="hint">{{ (updaterState.percent ?? 0) >= 100 ? '校验安装包中…' : `下载中 ${updaterState.percent ?? 0}%` }}</span>
     </div>
     <el-progress v-if="updaterState.phase === 'downloading'" :percentage="updaterState.percent ?? 0" :stroke-width="8" style="margin: 6px 0 10px" />
     <div v-if="updaterState.version && (updaterState.phase === 'available' || updaterState.phase === 'downloading' || updaterState.phase === 'downloaded')" class="kv-line">

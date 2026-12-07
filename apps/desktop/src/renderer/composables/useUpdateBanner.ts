@@ -1,5 +1,5 @@
 import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUpdater, type UpdateState } from './useUpdater'
 
 /**
@@ -57,8 +57,25 @@ function createBanner(): {
     }
   }
 
-  /** 下载完成后点击触发退出并安装（electron-updater 在下次启动时落地） */
+  /**
+   * 下载完成后点击触发退出并安装（electron-updater 在下次启动时落地）。
+   * 退出应用属打断性动作（2026-12-07 用户要求）：先二次确认，取消则不打扰。
+   * 顶栏胶囊 / 更新横幅 / 设置页更新卡三处入口共用本函数，确认口径唯一。
+   */
   async function installUpdate(): Promise<void> {
+    const version = updater.value.version ? `新版本 v${updater.value.version}` : '新版本'
+    const confirmed = await ElMessageBox.confirm(
+      `即将退出应用并安装 ${version}，更新完成后应用会自动重启，未保存的内容可能丢失。`,
+      '立即更新',
+      {
+        confirmButtonText: '立即更新',
+        cancelButtonText: '稍后再说',
+        type: 'warning',
+        closeOnClickModal: false,
+        closeOnPressEscape: false,
+      },
+    ).then(() => true).catch(() => false)
+    if (!confirmed) return
     const r = await window.api.update.quitAndInstall().catch((err: unknown) => {
       ElMessage.error('安装失败：' + (err as Error).message)
       return null

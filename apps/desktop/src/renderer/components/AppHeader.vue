@@ -38,6 +38,8 @@ function onThemeChange(next: ThemeMode): void { void setMode(next) }
 /**
  * 更新簇四态（逻辑原样迁移）：已下载=实底胶囊立即安装 / 发现新版=warning 胶囊状态指示（点它会重新检查，
  * 导致「检查中→发现新版本」来回跳，故不可点）/ 下载中=success 胶囊内进度遮罩 / 其余=success 胶囊检查入口。
+ * 忙碌反馈（2026-12-07）：检查中 + 下载中都让 Refresh 图标自旋；percent 到 100 后是安装包校验窗口
+ * （update-downloaded 尚未触发），文案改「校验中…」避免停在「下载 100%」像卡死。
  */
 const updateCapClass = computed(() => {
   if (updater.value.phase === 'downloaded') return 'cap-success-solid'
@@ -48,7 +50,12 @@ const updateCapTitle = computed(() => {
   if (updater.value.phase === 'available') return '已发现新版本，正在后台下载，请稍候'
   return updater.value.error ?? ''
 })
-const updateCapChecking = computed(() => updater.value.phase === 'checking')
+/** 忙碌态：检查中 + 下载中（含下载完后的校验窗口）图标自旋，给「正在工作」的持续反馈 */
+const updateCapBusy = computed(() => updater.value.phase === 'checking' || updater.value.phase === 'downloading')
+const updateCapDownloadingText = computed(() => {
+  const percent = updater.value.percent ?? 0
+  return percent >= 100 ? '校验中…' : `下载 ${percent}%`
+})
 function onUpdateClick(): void {
   if (updater.value.phase === 'downloaded') void installUpdate()
   else if (updater.value.phase !== 'available') void checkUpdate()
@@ -79,7 +86,7 @@ function onUpdateClick(): void {
     <div
       v-if="updater.phase !== 'disabled'"
       class="cap cap-update"
-      :class="[updateCapClass, { 'is-checking': updateCapChecking }]"
+      :class="[updateCapClass, { 'is-checking': updateCapBusy }]"
       role="button"
       tabindex="0"
       :title="updateCapTitle"
@@ -94,7 +101,7 @@ function onUpdateClick(): void {
       <span class="cap-text">
         <template v-if="updater.phase === 'downloaded'">立即更新 v{{ updater.version }}</template>
         <template v-else-if="updater.phase === 'available'">发现新版本{{ updater.percent !== undefined ? ` ${updater.percent}%` : '' }}</template>
-        <template v-else-if="updater.phase === 'downloading'">下载 {{ updater.percent ?? 0 }}%</template>
+        <template v-else-if="updater.phase === 'downloading'">{{ updateCapDownloadingText }}</template>
         <template v-else-if="updater.phase === 'checking'">检查中…</template>
         <template v-else-if="updater.phase === 'error'">更新出错</template>
         <template v-else-if="updater.phase === 'dev'">开发版</template>
@@ -215,7 +222,7 @@ function onUpdateClick(): void {
 .cap-theme-select :deep(.el-select__selected-item),
 .cap-theme-select :deep(.el-select__placeholder) { color: inherit; font-size: 12px; }
 
-/* 检查中：Refresh 图标自旋（原 el-button loading 语义的胶囊等价实现） */
+/* 忙碌中（检查/下载/校验）：Refresh 图标自旋（原 el-button loading 语义的胶囊等价实现） */
 .cap.is-checking .el-icon { animation: cap-spin 1s linear infinite; }
 @keyframes cap-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 

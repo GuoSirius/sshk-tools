@@ -27,8 +27,10 @@ const emit = defineEmits<{
   <!-- 更新横幅：下载中显示进度条 / 完成提示安装 / 失败重试；均可关闭（项10：允许用户忽略，稍后自行重启） -->
   <div v-if="kind === 'downloading'" class="update-banner update-banner--progress">
     <span class="update-banner-progress">
-      正在下载新版本 v{{ updater.version }} · {{ updater.percent ?? 0 }}%
-      <el-progress :percentage="updater.percent ?? 0" :stroke-width="6" :show-text="false" style="width: 180px; display: inline-block; vertical-align: middle; margin-left: 8px" />
+      <template v-if="(updater.percent ?? 0) >= 100">新版本 v{{ updater.version }} 下载完成，正在校验安装包…</template>
+      <template v-else>正在下载新版本 v{{ updater.version }} · {{ updater.percent ?? 0 }}%
+        <el-progress :percentage="updater.percent ?? 0" :stroke-width="6" :show-text="false" style="width: 180px; display: inline-block; vertical-align: middle; margin-left: 8px" />
+      </template>
     </span>
     <el-button size="small" text type="info" title="关闭提示（下载仍在后台继续）" @click="emit('dismiss-update')">关闭</el-button>
   </div>
