@@ -13,7 +13,7 @@ import ComposeDialog from '../components/ComposeDialog.vue'
  * 表格 9 列（邮件名/操作固定列），行操作 6 项（内联 分享/编辑/组装，更多 导出/另存为/删除）。
  * 新增/编辑只填邮件名（去分步），确认后新邮件自动进组装弹框（Q3）；组装/预览/导出/复制统一走 ComposeDialog。
  * 分享：顶层=所有列表项（root=outputs），行级=每封独立 root（Q5）；分享状态区分顶层/行级并可复制链接。
- * 导出四形态：template（模板源码）/assembled/inlined/final，单封与批量均以邮件名为目录打 zip（修订 14）。
+ * 导出四形态+截图：template（模板源码）/assembled/inlined/final/screenshot.webp，单封与批量均以邮件名为目录打 zip（修订 14）。
  */
 const toolId = useToolId()
 const editorOpen = ref(false)
@@ -150,7 +150,7 @@ async function exportMail(row: MailRow): Promise<void> {
     const save = await osApi().pickSave({ fileName: `${row.name || 'mail'}.zip`, extensions: ['zip'] })
     if (!save) return
     const res = (await api('mail:export', { ids: [row._id], outPath: save })) as { count: number; outPath: string }
-    ElMessage.success(`已导出 ${res.count} 封（含四形态）：${res.outPath}`)
+    ElMessage.success(`已导出 ${res.count} 封（含四形态+截图）：${res.outPath}`)
   } catch (err) { ElMessage.error((err as Error).message) }
 }
 function selectedRows(): MailRow[] {
@@ -163,7 +163,7 @@ async function batchExport(): Promise<void> {
     const save = await osApi().pickSave({ fileName: `sshk-mails-${toFileName()}.zip`, extensions: ['zip'] })
     if (!save) return
     const res = (await api('mail:export', { ids: rows.map((r) => r._id), outPath: save })) as { count: number; outPath: string }
-    ElMessage.success(`已批量导出 ${res.count} 封（zip 含四形态）：${res.outPath}`)
+    ElMessage.success(`已批量导出 ${res.count} 封（zip 含四形态+截图）：${res.outPath}`)
   } catch (err) { ElMessage.error((err as Error).message) }
 }
 async function batchRemove(): Promise<void> {
@@ -346,7 +346,7 @@ function onAction(key: string, row: MailRow): void {
     <EmptyState v-else :description="mails.length === 0 ? '还没有邮件；点「新增邮件」填名称后进入组装' : '没有符合条件的邮件，试试调整筛选条件'" />
 
     <template #footer>
-      <span class="muted foot-hint">产物覆盖式 · ShareHub 安全分享（TTL/可撤销）· 导出 zip 含四形态</span>
+      <span class="muted foot-hint">产物覆盖式 · ShareHub 安全分享（TTL/可撤销）· 导出 zip 含四形态+截图</span>
       <ListPagination v-model:page="table.page.value" v-model:pageSize="table.pageSize.value" :total="table.total.value" />
     </template>
 

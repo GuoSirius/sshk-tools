@@ -10,7 +10,7 @@ export interface MailRow extends Named {
   brandId: string
   templateVersionId: string
   bindings?: PlacementRow[]
-  /** 四形态产物相对路径（template/assembled/inlined/final） */
+  /** 产物相对路径（template/assembled/inlined/final + screenshot.webp 截图） */
   outputs?: Record<string, string>
   lastGeneratedAt?: string
   /** 最近更新时间（BaseEntity.updatedAt，列表「更新时间」列） */

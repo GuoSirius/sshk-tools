@@ -355,6 +355,7 @@ async function generate(): Promise<void> {
     const { templateVersionId, data, bindings } = buildDraft()
     const mail = await api<{ _id: string }>('mail:save', {
       name: `${w.excelBook.value?.name ?? '导入邮件'}-${Date.now()}`,
+      origin: tpl.version.origin,
       brandId: tpl.brand.id,
       templateVersionId,
       bindings,

@@ -6,6 +6,7 @@ import { AppError, EDM_OUTPUT_FILES, TOOL_IDS, now } from '@sshk/shared'
 import {
   edmOutputRel,
   readOutput,
+  readOutputBuffer,
   writeOutput,
   outputSnapshotOptions,
   type Mail,
@@ -13,6 +14,8 @@ import {
   type FragmentVersion,
   type Fragment,
 } from '@sshk/repository'
+
+import { captureHtmlToWebp } from '../sample-shot.js'
 
 import { compose, type ComposePlacement } from '../../core/compose.js'
 import { fillDeclaredFields } from '../../core/import-llm-spec.js'
@@ -98,12 +101,26 @@ export function registerMailActions(ctx: EdmIpcContext, handlers: Map<string, Ac
     }
   }
 
-  handlers.set('mail:list', async () => repo.list<Mail>('mails', { archived: false }))
+  // 来源列自愈（2026-12-07 用户反馈「系统自带显示自定义」）：mail:save 此前未持久化 origin，
+  // 历史邮件 origin 全为 undefined → 前端兜底恒显示「自定义」。读取时按模板版本 origin 回填（幂等）。
+  handlers.set('mail:list', async () => {
+    const list = await repo.list<Mail>('mails', { archived: false })
+    for (const m of list) {
+      if (m.origin) continue
+      const tv = await repo.get<TemplateVersion>('templateVersions', m.templateVersionId)
+      const origin: Mail['origin'] = tv?.origin === 'system' ? 'system' : 'custom'
+      await repo.update<Mail>('mails', m._id, { origin })
+      m.origin = origin
+    }
+    return list
+  })
 
   handlers.set('mail:save', async (data: Payload) => {
     const id = str(data, '_id')
     const meta = {
       name: str(data, 'name'),
+      // 来源标记（2026-12-07 修复：此前 meta 不含 origin，渲染层传值被丢弃 → 列表恒显示「自定义」）
+      origin: (str(data, 'origin') || 'custom') as Mail['origin'],
       brandId: str(data, 'brandId'),
       templateVersionId: str(data, 'templateVersionId'),
       bindings: (data['bindings'] ?? []) as unknown as Mail['bindings'],
@@ -182,13 +199,24 @@ export function registerMailActions(ctx: EdmIpcContext, handlers: Map<string, Ac
       roots: cssResult.roots,
     })
     const snap = outputSnapshotOptions(ctx.config, TOOL_IDS.edmStudio, app.getPath('userData'))
+    const final = writeOutput(ctx.outputRoot, edmOutputRel(mail._id, 'final'), stages.final, snap)
+    // 生成页面截图（2026-12-07 第 5 产物）：离屏渲染 final 截图存 webp；
+    // 截图失败不阻断生成（主产物 HTML 已落盘），只 warn 留排查线索
+    let screenshot: string | undefined
+    try {
+      const buf = await captureHtmlToWebp(stages.final)
+      screenshot = writeOutput(ctx.outputRoot, edmOutputRel(mail._id, 'screenshot'), buf, snap)
+    } catch (err) {
+      console.warn(`[edm] 生成页面截图失败（不阻断）：${(err as Error).message}`)
+    }
     const outputs = {
       template: stages.assembledTemplate
         ? writeOutput(ctx.outputRoot, edmOutputRel(mail._id, 'template'), stages.assembledTemplate, snap)
         : undefined,
       assembled: writeOutput(ctx.outputRoot, edmOutputRel(mail._id, 'assembled'), stages.assembled, snap),
       inlined: writeOutput(ctx.outputRoot, edmOutputRel(mail._id, 'inlined'), stages.inlined, snap),
-      final: writeOutput(ctx.outputRoot, edmOutputRel(mail._id, 'final'), stages.final, snap),
+      final,
+      screenshot,
     }
     return repo.update<Mail>('mails', mail._id, {
       outputs,
@@ -257,7 +285,11 @@ export function registerMailActions(ctx: EdmIpcContext, handlers: Map<string, Ac
     if (ids.length === 0) throw new AppError('ids 必填')
     if (!outPath) throw new AppError('outPath 必填（os.pickSave 结果）')
     const read = async (rel?: string): Promise<string> => (rel ? await readOutput(ctx.outputRoot, rel) : '')
-    const items: { id: string; name: string; template: string; assembled: string; inlined: string; final: string }[] = []
+    const readShot = (rel?: string): Buffer | null => {
+      if (!rel) return null
+      try { return readOutputBuffer(ctx.outputRoot, rel) } catch { return null }
+    }
+    const items: { id: string; name: string; template: string; assembled: string; inlined: string; final: string; screenshot: Buffer | null }[] = []
     for (const id of ids) {
       const mail = await repo.get<Mail>('mails', id)
       if (!mail?.outputs.final) continue
@@ -268,11 +300,12 @@ export function registerMailActions(ctx: EdmIpcContext, handlers: Map<string, Ac
         assembled: await read(mail.outputs.assembled),
         inlined: await read(mail.outputs.inlined),
         final: await read(mail.outputs.final),
+        screenshot: readShot(mail.outputs.screenshot),
       })
     }
     if (items.length === 0) throw new AppError('所选邮件均无产物，请先生成')
     // 修订 14：单封与批量统一走 zip（每封一个邮件名目录，含四形态）；单封 .html 由「复制」承接
-    // zip 内以邮件名为目录：每封一个 safe(name)/ 目录，含四形态（需求 3.1）
+    // zip 内以邮件名为目录：每封一个 safe(name)/ 目录，含四形态 + 截图（需求 3.1；截图 2026-12-07 新增）
     const safe = (s: string): string => s.replace(/[\\/:*?"<>|]/g, '_').trim() || 'mail'
     const enc = (s: string): Uint8Array => new TextEncoder().encode(s)
     const files: Record<string, Uint8Array> = {}
@@ -282,6 +315,7 @@ export function registerMailActions(ctx: EdmIpcContext, handlers: Map<string, Ac
       if (it.assembled) files[`${dir}${EDM_OUTPUT_FILES.assembled}`] = enc(it.assembled)
       if (it.inlined) files[`${dir}${EDM_OUTPUT_FILES.inlined}`] = enc(it.inlined)
       if (it.final) files[`${dir}${EDM_OUTPUT_FILES.final}`] = enc(it.final)
+      if (it.screenshot) files[`${dir}${EDM_OUTPUT_FILES.screenshot}`] = new Uint8Array(it.screenshot)
     }
     await fs.writeFile(outPath, zipSync(files, { level: 6 }))
     return { count: items.length, outPath }

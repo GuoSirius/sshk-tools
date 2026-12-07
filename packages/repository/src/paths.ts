@@ -96,8 +96,13 @@ export function readOutput(root: string, rel: string): string {
   return readFileSync(resolveSafe(root, rel), 'utf8')
 }
 
+/** 二进制产物读取（edm 邮件截图 webp 等非文本产物，mail:export 打 zip 用） */
+export function readOutputBuffer(root: string, rel: string): Buffer {
+  return readFileSync(resolveSafe(root, rel))
+}
+
 /** 邮件产物固定路径（覆盖式，无时间戳） */
-export function edmOutputRel(mailId: string, stage: 'template' | 'assembled' | 'inlined' | 'final'): string {
+export function edmOutputRel(mailId: string, stage: 'template' | 'assembled' | 'inlined' | 'final' | 'screenshot'): string {
   return `outputs/edm/${mailId}/${EDM_OUTPUT_FILES[stage]}`
 }
 

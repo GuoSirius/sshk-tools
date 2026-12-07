@@ -100,6 +100,8 @@ export interface MailOutputs {
   assembled?: string
   inlined?: string
   final?: string
+  /** 生成页面截图（webp）：离屏渲染 final 截图；截图失败不阻断生成（2026-12-07 新增） */
+  screenshot?: string
 }
 
 export interface Mail extends BaseEntity {

@@ -40,6 +40,8 @@ export const EDM_OUTPUT_FILES = {
   assembled: 'assembled.html',
   inlined: 'inlined.html',
   final: 'final.html',
+  /** 生成页面截图（webp）：离屏渲染 final 截图，2026-12-07 新增第 5 产物 */
+  screenshot: 'screenshot.webp',
 } as const
 
 /** 海报产物文件名（覆盖式，固定路径） */
