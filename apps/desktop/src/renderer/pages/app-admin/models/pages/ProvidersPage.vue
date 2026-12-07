@@ -437,7 +437,7 @@ watch(providers, () => {
   padding: 10px 12px;
 }
 .preset-label { font-size: 12px; opacity: .7; margin-bottom: 8px; }
-.preset-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.preset-list { display: flex; flex-wrap: wrap; gap: 0; }
 .model-row { display: flex; gap: 6px; width: 100%; }
 /* 弹框表单定高（52vh，随视口缩放）：新增/编辑内容差异不引起弹框高度跳动，超长时区内滚动 */
 .provider-form-body { height: 52vh; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
