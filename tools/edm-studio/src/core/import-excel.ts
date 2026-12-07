@@ -4,6 +4,7 @@
  * - 跳过 ~$ 临时文件由选择侧负责（见 import:pickExcel）；
  * - 不上传 Excel 本身，只在本地解析。
  */
+import type { ExcelEmbeddedImage } from './import-excel-images.js'
 
 /** 单个单元格：值 + A1 坐标 + 行列号（0 基） */
 export interface ExcelCell {
@@ -33,6 +34,8 @@ interface ExcelSheet {
 export interface ExcelBook {
   name: string
   sheets: ExcelSheet[]
+  /** 内嵌图片（xlsx zip 的 xl/media，按锚点行列排序；.xls/解压失败为空，2026-12-07 识别优化） */
+  images?: ExcelEmbeddedImage[]
 }
 
 /** SheetJS 输出的最小结构（避免本模块直接 import xlsx，便于纯函数单测） */

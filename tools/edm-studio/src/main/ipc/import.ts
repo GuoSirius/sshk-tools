@@ -11,6 +11,7 @@ import { promises as fs } from 'node:fs'
 import { AppError, isKindFileName } from '@sshk/shared'
 import * as XLSX from 'xlsx'
 import { parseExcelBook, type RawWorkbook } from '../../core/import-excel.js'
+import { parseExcelImages } from '../../core/import-excel-images.js'
 import { cutDepthAllowed } from '../../core/import-cut.js'
 import type { SkeletonFile } from '../../core/import-skeleton.js'
 import { seedCustomContent } from '../edm-seed.js'
@@ -33,7 +34,11 @@ export function registerImportActions(ctx: EdmIpcContext, handlers: Map<string, 
       // cellStyles:true 保留富文本 runs 的颜色/加粗（2026-12-04 用户补充：局部样式辅助回填还原）；
       // cellHTML:false 避免 SheetJS 把富文本转成 <span> 混进纯文本 value。
       const wb = XLSX.read(buf, { type: 'buffer', cellFormula: false, cellHTML: false, cellStyles: true })
-      return parseExcelBook(wb as unknown as RawWorkbook, path.basename(file))
+      const book = parseExcelBook(wb as unknown as RawWorkbook, path.basename(file))
+      // 内嵌图片提取（2026-12-07 导入识别优化）：logo 横幅=品牌识别证据、封面/产品图=内容素材；
+      // .xls 或解压失败返回空数组，不阻断文本解析主流程。
+      const images = /\.xlsx$/i.test(file) ? parseExcelImages(buf) : []
+      return { ...book, images }
     } catch (err) {
       throw new AppError(`Excel 解析失败：${(err as Error).message}`, 'validation')
     }
