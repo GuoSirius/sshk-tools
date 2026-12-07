@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const SCAN_DIRS = ['apps/desktop/src', 'packages', 'tools']
+const SKIP = new Set(['node_modules', '.git', '.tmp', 'dist', 'out', 'coverage'])
 const COMPUTED_HEAD = /computed(?:<[^>()]*>)?\s*\(/g
 const SIDE_EFFECT = [/\bawait\b/, /\.then\s*\(/, /\basync\s*(?:\(|[^)=]*=>)/]
 
@@ -20,8 +21,11 @@ const offenders = []
 
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
+    if (SKIP.has(name)) continue
     const full = join(dir, name)
-    const st = statSync(full)
+    let st
+    // pnpm 符号链接在 Windows 上 stat 可能抛 UNKNOWN（-4094），跳过不可达条目
+    try { st = statSync(full) } catch { continue }
     if (st.isDirectory()) yield* walk(full)
     else if (/\.(ts|vue)$/.test(name) && !name.endsWith('.test.ts')) yield full
   }
