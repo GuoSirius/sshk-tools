@@ -199,7 +199,7 @@ watch(() => shareDialog.open, (open) => { if (!open) void refreshShareLinks() })
             </el-tooltip>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="180" align="right" fixed="right">
+        <el-table-column label="操作" width="180" align="center" fixed="right">
           <template #default="{ row }">
             <!-- 操作列条件化（2026-12-07：复制链接入口移到「链接」列，避免双入口）；编辑/删除恒可用；
                  导出/复制代码/分享依赖 badged 产物、下载图片依赖截图产物、重新打标依赖源更新——全部条件显示。
