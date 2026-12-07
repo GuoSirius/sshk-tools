@@ -17,8 +17,8 @@ import {
  * Badge Studio——海报列表页：
  * 「编辑」把海报完整载入工作区并跳回生成页（草稿海报只回显名称/配置，回路完整）；
  * 状态/批量导出/删除在 ../state，删除确认弹框在壳页 actions 外统一挂载。
- * 操作列条件化（用户 2026-11-18）：复制链接/导出/复制代码/下载图片/分享/重新打标
- * 均按产物与链接状态条件显示，编辑/删除恒可用。
+ * 链接列 2026-12-07 对齐邮件管理「分享状态」列：未分享=tag、已分享=tooltip+复制链接按钮、
+ * 失效=tag（海报特有状态）；复制入口只在链接列，操作列条件化 导出/复制代码/下载图片/分享/重新打标，编辑/删除恒可用。
  *
  * P6-1 收尾（#156）：接 useTablePage（草稿/生效筛选+分页+内置 useSelection）/ListPageShell/ListPagination
  * 公共组件栈（布局 CSS 全部上收 theme.css .lp-*；flush=嵌在 ToolPageLayout 留白体内去根 padding）。
@@ -184,32 +184,27 @@ watch(() => shareDialog.open, (open) => { if (!open) void refreshShareLinks() })
             <TimeText :value="row.lastGeneratedAt ?? row.updatedAt" />
           </template>
         </el-table-column>
-        <el-table-column label="链接" width="140" align="center">
+        <el-table-column label="链接" width="120" align="center">
           <template #default="{ row }">
-            <!-- 用户 2026-11-18：产物列取消，改为链接 tag——类型（复制链接的来源：自身票优先→顶部前缀）+ 可访问性 -->
-            <template v-if="posterLinkState(row).type">
-              <el-tag size="small" :type="posterLinkState(row).type === '自身' ? 'primary' : 'warning'" effect="plain">
-                {{ posterLinkState(row).type }}
-              </el-tag>
-              <el-tag size="small" :type="posterLinkState(row).alive ? 'success' : 'danger'" effect="plain" style="margin-left: 4px">
-                {{ posterLinkState(row).alive ? '可访问' : '已失效' }}
-              </el-tag>
-            </template>
-            <el-tag v-else size="small" type="info" effect="plain">未分享</el-tag>
+            <!-- 2026-12-07 对齐邮件管理「分享状态」列：未分享=tag、失效=tag、可访问=复制链接按钮
+                 （颜色口径同邮件：公用/顶部=蓝，私有/自身=橙；tooltip 区分来源） -->
+            <el-tag v-if="!posterLinkState(row).type" size="small" type="info" effect="plain">未分享</el-tag>
+            <el-tag v-else-if="!posterLinkState(row).alive" size="small" type="danger" effect="plain">已失效</el-tag>
+            <el-tooltip
+              v-else
+              :content="posterLinkState(row).type === '顶部' ? '公用分享：全部海报共用一个链接前缀' : '私有分享：仅本海报的独立链接'"
+              placement="top"
+            >
+              <el-button size="small" text :type="posterLinkState(row).type === '顶部' ? 'primary' : 'warning'" @click="copyPosterLink(row)">复制链接</el-button>
+            </el-tooltip>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="220" align="right" fixed="right">
+        <el-table-column label="操作" width="180" align="right" fixed="right">
           <template #default="{ row }">
-            <!-- 操作列条件化（用户 2026-11-18 定版，顺序 2026-11-18：复制链接在编辑前）；编辑/删除恒可用；复制链接有可用票才显示；
+            <!-- 操作列条件化（2026-12-07：复制链接入口移到「链接」列，避免双入口）；编辑/删除恒可用；
                  导出/复制代码/分享依赖 badged 产物、下载图片依赖截图产物、重新打标依赖源更新——全部条件显示。
                  （条件随行变化，TableOpsColumn 静态 actions 表达不了 per-row v-if，保持手写 op-row） -->
             <div class="op-row">
-              <el-button
-                v-if="posterLinkState(row).type"
-                size="small" type="warning" plain
-                title="优先复制本海报自己的分享链接；没有则用列表分享前缀拼本行产物路径"
-                @click="copyPosterLink(row)"
-              >复制链接</el-button>
               <el-button size="small" type="primary" plain @click="editPoster(row)">
                 {{ row.outputs.badged ? '编辑' : '去生成' }}
               </el-button>
