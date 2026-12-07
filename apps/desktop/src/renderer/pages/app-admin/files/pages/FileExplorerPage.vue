@@ -969,7 +969,8 @@ onMounted(() => {
 .fs-spacer { flex: 1; }
 .hint { font-size: 12px; opacity: .6; line-height: 1.5; }
 
-.fs-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fs-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fs-toolbar .el-button + .el-button { margin-left: 0; }
 
 /* 不能给滚动容器垂直 padding：内容裁切在 padding box，顶缝会露出滚动的行（sticky 表头盖不到） */
 .fs-list { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--el-border-color-lighter); border-radius: 8px; position: relative; }

@@ -86,6 +86,7 @@ const viewMode = defineModel<'list' | 'grid'>('viewMode', { default: 'list' })
 
 <style scoped>
 .fs-path-bar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fs-path-bar .el-button + .el-button { margin-left: 0; }
 .fs-crumbs { display: flex; align-items: center; min-width: 0; overflow: hidden; flex: 1; white-space: nowrap; }
 .fs-crumb { cursor: pointer; padding: 2px 4px; border-radius: 4px; font-size: 13px; }
 .fs-crumb:hover { background: var(--el-fill-color); }
@@ -98,8 +99,8 @@ const viewMode = defineModel<'list' | 'grid'>('viewMode', { default: 'list' })
 .fs-filter { width: 200px; margin-left: auto; }
 /* 类型/链接下拉过滤（用户 2026-11-19）：紧跟搜索框左侧 */
 .fs-dd-filter { width: 92px; margin-left: auto; }
-.fs-dd-filter + .fs-dd-filter { margin-left: 8px; }
-.fs-dd-filter + .fs-filter { margin-left: 8px; }
+.fs-dd-filter + .fs-dd-filter { margin-left: 0; }
+.fs-dd-filter + .fs-filter { margin-left: 0; }
 .fs-view-toggle { margin-left: 4px; }
 /* 导航图标（后退/刷新）：small 按钮默认图标 12px 太细小，放大加主色 */
 /* 上一级/刷新：图标+文字按钮（2026-11-17 用户反馈纯图标不明显） */
