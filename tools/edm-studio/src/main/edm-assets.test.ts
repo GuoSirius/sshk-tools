@@ -4,7 +4,7 @@
  * ② 显式 link 在预览侧被剥离并注入 <style>；
  * ③ `| safe` 字段必须在 meta.fields 声明（所有文本输入都可能含 HTML，不限字段类型；slot_* 例外）。
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,6 +18,47 @@ const OUTPUT = mkdtempSync(path.join(tmpdir(), 'sshk-edm-assets-'))
 afterAll(() => rmSync(OUTPUT, { recursive: true, force: true }))
 
 describe('系统 EDM 资产迁移不变量', () => {
+  /**
+   * 加载器保留「无版本子目录时族目录自身折叠为默认版本」（edm-manifest.ts loadVersions）
+   * 用于兼容用户自定义族；但内置资产禁止使用该形态——族级 meta 会混入版本级字段，
+   * 元数据编辑时族/版本配置混淆（recommended-events 曾因此缺版本目录）。
+   */
+  it('内置资产结构：族必须有版本子目录，版本级文件与字段不得散落在族级', () => {
+    const problems: string[] = []
+    const looseFiles = new Set(['sample.yaml', 'sample.webp', 'sample.png'])
+    const versionOnlyKeys = new Set(['fields', 'version', 'slot', 'order'])
+    for (const brand of ['elabscience', 'procell']) {
+      for (const kind of ['fragment', 'template']) {
+        const kindRoot = path.join(EDM_ROOT, brand, kind)
+        if (!existsSync(kindRoot)) continue
+        for (const fam of readdirSync(kindRoot, { withFileTypes: true })) {
+          if (!fam.isDirectory()) continue
+          const famDir = path.join(kindRoot, fam.name)
+          const rel = `${brand}/${kind}/${fam.name}`
+          const entries = readdirSync(famDir, { withFileTypes: true })
+          // css/ 是族级样式目录，不是版本目录
+          const hasVersionDir = entries.some((e) => e.isDirectory() && e.name !== 'css' && existsSync(path.join(famDir, e.name, 'meta.yaml')))
+          if (!hasVersionDir) problems.push(`${rel}：无版本子目录（会被折叠为默认版本）`)
+          for (const e of entries) {
+            if (e.isFile() && (e.name.endsWith('.njk') || looseFiles.has(e.name))) {
+              problems.push(`${rel}/${e.name}：版本级文件散落在族级，应迁入版本子目录`)
+            }
+          }
+          const famMetaPath = path.join(famDir, 'meta.yaml')
+          if (existsSync(famMetaPath)) {
+            for (const line of readFileSync(famMetaPath, 'utf8').split('\n')) {
+              const m = /^([A-Za-z_][\w-]*):/.exec(line)
+              if (m && versionOnlyKeys.has(m[1]!)) {
+                problems.push(`${rel}/meta.yaml：族级混入版本级字段 ${m[1]}，应写入版本 meta`)
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(problems.length, `内置资产结构违规（${problems.length} 处）：\n${problems.join('\n')}`).toBe(0)
+  })
+
   it('所有版本：显式 link 生效、njk 全字段可渲染、safe 字段均已声明', async () => {
     const model = await loadEdmModel(EDM_ROOT)
     const env = new nunjucks.Environment(null, { autoescape: true, throwOnUndefined: true })
