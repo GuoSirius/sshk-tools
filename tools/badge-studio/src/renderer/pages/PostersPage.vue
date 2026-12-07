@@ -18,7 +18,7 @@ import {
  * 「编辑」把海报完整载入工作区并跳回生成页（草稿海报只回显名称/配置，回路完整）；
  * 状态/批量导出/删除在 ../state，删除确认弹框在壳页 actions 外统一挂载。
  * 链接列 2026-12-07 对齐邮件管理「分享状态」列：未分享=tag、已分享=tooltip+复制链接按钮、
- * 失效=tag（海报特有状态）；复制入口只在链接列，操作列条件化 导出/复制代码/下载图片/分享/重新打标，编辑/删除恒可用。
+ * 失效=tag（海报特有状态）；操作列 #246 定版：分享/删除内联、其余收进「更多」，编辑恒可用。
  *
  * P6-1 收尾（#156）：接 useTablePage（草稿/生效筛选+分页+内置 useSelection）/ListPageShell/ListPagination
  * 公共组件栈（布局 CSS 全部上收 theme.css .lp-*；flush=嵌在 ToolPageLayout 留白体内去根 padding）。
@@ -103,6 +103,11 @@ async function doBatchExport(): Promise<void> {
 function posterState(row: PosterRecord): 'stale' | 'draft' | 'generated' {
   if (sourceStates.value[row._id]?.stale) return 'stale'
   return row.outputs.badged ? 'generated' : 'draft'
+}
+
+/** 「更多」下拉是否还有剩余项（分享/删除已提为内联 #246；全空则隐藏「更多」按钮） */
+function hasMoreOps(row: PosterRecord): boolean {
+  return Boolean(row.outputs.badged) || Boolean(row.outputs.poster) || Boolean(sourceStates.value[row._id]?.stale)
 }
 
 // 事件订阅类（ipcRenderer.on 包装，无 invoke 语义）保留直通——H2 豁免
@@ -199,25 +204,26 @@ watch(() => shareDialog.open, (open) => { if (!open) void refreshShareLinks() })
             </el-tooltip>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="180" align="center" fixed="right">
+        <el-table-column label="操作" width="240" align="center" fixed="right">
           <template #default="{ row }">
-            <!-- 操作列条件化（2026-12-07：复制链接入口移到「链接」列，避免双入口）；编辑/删除恒可用；
-                 导出/复制代码/分享依赖 badged 产物、下载图片依赖截图产物、重新打标依赖源更新——全部条件显示。
+            <!-- 操作列 #246 定版（2026-12-07）：分享/删除提出「更多」外层内联（对齐邮件管理内联优先口径），
+                 复制链接入口在「链接」列；编辑恒可用；分享依赖 badged 产物；
+                 复制代码/导出依赖 badged、下载图片依赖截图产物、重新打标依赖源更新——全部条件显示，全空隐藏「更多」。
                  （条件随行变化，TableOpsColumn 静态 actions 表达不了 per-row v-if，保持手写 op-row） -->
             <div class="op-row">
+              <el-button v-if="row.outputs.badged" size="small" type="success" plain @click="onPosterCommand('share', row)">分享</el-button>
               <el-button size="small" type="primary" plain @click="editPoster(row)">
                 {{ row.outputs.badged ? '编辑' : '去生成' }}
               </el-button>
-              <el-dropdown trigger="click" @command="(cmd: string) => onPosterCommand(cmd, row)">
+              <el-button size="small" type="danger" plain @click="onPosterCommand('delete', row)">删除</el-button>
+              <el-dropdown v-if="hasMoreOps(row)" trigger="click" @command="(cmd: string) => onPosterCommand(cmd, row)">
                 <el-button size="small" plain>更多</el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item v-if="row.outputs.badged" command="share">分享页面</el-dropdown-item>
                     <el-dropdown-item v-if="row.outputs.badged" command="copy">复制代码</el-dropdown-item>
                     <el-dropdown-item v-if="row.outputs.badged" command="export">导出（HTML+长图）</el-dropdown-item>
                     <el-dropdown-item v-if="row.outputs.poster" command="download-png">下载图片</el-dropdown-item>
                     <el-dropdown-item v-if="sourceStates[row._id]?.stale" command="regenerate">重新打标（用新源覆盖）</el-dropdown-item>
-                    <el-dropdown-item command="delete" style="color: var(--el-color-danger)">删除</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
               </el-dropdown>
