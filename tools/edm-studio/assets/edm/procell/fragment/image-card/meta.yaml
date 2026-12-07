@@ -1,5 +1,6 @@
 code: image-card
 name: 图文卡
+description: 图文卡区块：栏目标题 + 多张卡片，分优势介绍（应用+标题+介绍）/ 产品（产品名+货号+描述+应用）两版
 aiHint:
   name: 图文卡（多张卡片并列，每卡左图右文）
   anchors:

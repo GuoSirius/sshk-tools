@@ -1,6 +1,7 @@
 version: 1
 code: default
 name: 指标展示推广：词云 + 优势/指标列表 + 产品图册
+description: 指标展示基线版：彩色指标词云 + 优势列表 + 指标列表 + 产品图册
 fields:
   - type: image
     key: bannerImage

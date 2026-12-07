@@ -1,6 +1,7 @@
 version: 1
 code: default
 name: 网络研讨会
+description: 网络研讨会基线版：banner + 介绍/预定要点 + 主讲人信息 + 提问邮箱
 fields:
   - type: image
     key: bannerImage

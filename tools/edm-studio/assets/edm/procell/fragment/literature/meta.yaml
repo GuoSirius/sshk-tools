@@ -1,5 +1,6 @@
 code: literature
 name: 文献推广
+description: 文献推广区块：单篇文献封面 + 期刊/影响因子/DOI + 摘要 + 被引用产品表格 + 详情图
 policy:
   blacklist: []
   whitelist: []

@@ -1,5 +1,6 @@
 code: summary
 name: 摘要信息
+description: 摘要信息区块：导语 + learn about 要点列表 + 单个 CTA 按钮
 policy:
   blacklist: []
   whitelist: []

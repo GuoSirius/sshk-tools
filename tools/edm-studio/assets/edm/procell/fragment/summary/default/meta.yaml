@@ -1,6 +1,7 @@
 version: 1
 code: default
 name: 摘要信息
+description: 摘要信息基线版：背景色可配 + 摘要要点列表（支持嵌套子项）+ 单个按钮
 fields:
   - type: color
     key: backgroundColor

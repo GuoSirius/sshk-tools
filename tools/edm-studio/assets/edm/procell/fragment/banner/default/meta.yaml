@@ -1,6 +1,7 @@
 version: 1
 code: default
 name: 横幅
+description: 通栏横幅基线版：一张通栏大图 + 可选点击链接（标题/CTA 印在图上，不填表单）
 fields:
   - type: image
     key: image
@@ -21,6 +22,5 @@ fields:
 policy:
   blacklist: []
   whitelist: []
-description: 通栏大图
 slot: header
 order: 10

@@ -1,5 +1,6 @@
 code: header
 name: 页头
+description: 页头区块：品牌 logo + 顶部三栏导航
 policy:
   blacklist: []
   whitelist: []

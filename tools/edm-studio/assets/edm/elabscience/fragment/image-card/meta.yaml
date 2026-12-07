@@ -1,5 +1,6 @@
 code: image-card
 name: 图文卡
+description: 图文卡区块：栏目标题 + 多张左图右文卡片，分无背景/带背景两版
 policy:
   blacklist: []
   whitelist: []

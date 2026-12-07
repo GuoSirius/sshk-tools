@@ -1,6 +1,6 @@
 code: banner
 name: 横幅
-description: 通栏大图
+description: 通栏横幅：图片本身即文案载体，字段仅含图片 + 点击链接
 policy:
   blacklist: []
   whitelist: []

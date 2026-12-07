@@ -1,6 +1,7 @@
 version: 1
 code: default
 name: 标准默认骨架
+description: 标准邮件骨架默认版本：页头/正文/页尾三槽，含邮件主题、预览摘要与左右边距设置
 fields:
   - type: input
     key: subject
