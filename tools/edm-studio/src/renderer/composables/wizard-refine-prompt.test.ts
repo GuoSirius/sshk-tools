@@ -4,6 +4,7 @@ import { buildRefinePrompt, type RefinePromptInput } from './wizard-refine-promp
 function baseInput(over: Partial<RefinePromptInput> = {}): RefinePromptInput {
   return {
     hasEffect: true,
+    layoutShot: false,
     embeddedImages: [],
     hasExcel: true,
     fixedBrand: false,
@@ -60,6 +61,14 @@ describe('buildRefinePrompt', () => {
   it('无效果图无内嵌图：品牌识别降级为 Excel 全量文本线索', () => {
     const p = buildRefinePrompt(baseInput({ hasEffect: false }))
     expect(p).toContain('从 Excel 全量文本线索（公司名/产品名/栏目文案）认出品牌')
+  })
+
+  it('无效果图有版面图：声明版面图定位（看区块分组，禁做邮件布局比对）', () => {
+    const p = buildRefinePrompt(baseInput({ hasEffect: false, layoutShot: true }))
+    expect(p).toContain('第一张附图是「Excel 版面图」')
+    expect(p).toContain('合并范围=区块标签的管辖范围')
+    expect(p).toContain('禁止把它与拼图做邮件布局比对')
+    expect(p).toContain('版面图只看结构，不读文案')
   })
 
   it('无 Excel：判定标准声明证据不足宁缺毋滥', () => {

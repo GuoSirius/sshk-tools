@@ -29,6 +29,8 @@ export interface MappingPromptInput {
   cutItems: { name: string; url: string }[]
   /** 是否有整体效果图（2026-12-07 输入组合感知：无图时区块归属改走 Excel 区块标签+字段结构） */
   hasEffect: boolean
+  /** 合并单元格事实（excelMergeFacts 文本；空 = 无合并） */
+  mergeFacts: string
 }
 
 /** 构建字段映射的 system prompt（纯函数，无副作用） */
@@ -74,6 +76,7 @@ export function buildMappingPrompt(input: MappingPromptInput): string {
     `字段清单（target=template 是模板字段，其余为对应片段的字段；repeater/table 按 itemFields/columns 组对象）：${input.fieldSpec}`,
     headers.length ? `Excel 首行表头：${JSON.stringify(headers)}` : 'Excel 无表头（素材清单形态，见上文说明）',
     `Excel 单元格（按行组织，row 为 1 基行号，link=超链接地址，styles=该格富文本里的局部样式线索如「粗体+色#FF0000:'300+'」用于⑦⑧还原样式）：${input.excelCells}`,
+    ...(input.mergeFacts ? [`合并单元格（合并范围=标签的管辖范围，如 B3:E3(跨3列，内容='主旨栏') 表示「主旨栏」这个标签管着 B 到 E 列；据此判断区块边界与内容归属）：${input.mergeFacts}`] : []),
     cutItems.length ? `切图清单（name=文件名，url=图片地址）：${JSON.stringify(cutItems)}` : '（本次没有已上传切图，图片字段留空）',
     '复合字段（type=repeater/table/image-list/checkbox/select-multi）的 value 必须输出 JSON 数组，其余字段输出字符串。',
     '只输出 JSON 数组，元素形如 {"target":"template 或 片段path","key":"...","value":"...","source":"..."}，必须覆盖上面列出的全部 target×key（无内容的字段 value 给空字符串）。',

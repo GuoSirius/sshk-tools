@@ -12,6 +12,7 @@ import { AppError, isKindFileName } from '@sshk/shared'
 import * as XLSX from 'xlsx'
 import { parseExcelBook, type RawWorkbook } from '../../core/import-excel.js'
 import { parseExcelImages } from '../../core/import-excel-images.js'
+import { captureHtmlToWebp } from '../sample-shot.js'
 import { cutDepthAllowed } from '../../core/import-cut.js'
 import type { SkeletonFile } from '../../core/import-skeleton.js'
 import { seedCustomContent } from '../edm-seed.js'
@@ -80,6 +81,16 @@ export function registerImportActions(ctx: EdmIpcContext, handlers: Map<string, 
     }
     await walk(dir, '', 0)
     return { root: dir, files: out.sort((a, b) => a.localeCompare(b)), truncated: out.length >= MAX }
+  })
+
+  /** 通用 HTML → 离屏截图（2026-12-07「看 Excel」：Excel 版面图走此入口；复用 sample-shot 链路，
+   * width 可传更大值渲染宽表格）。html 来自 renderer 本地拼装（sheetToHtml），不上传不落盘（临时文件用完即删）。 */
+  handlers.set('import:captureHtml', async (data: Payload) => {
+    const html = ctx.str(data, 'html')
+    if (!html) throw new AppError('html 必填', 'validation')
+    const width = Number(data['width']) > 0 ? Number(data['width']) : undefined
+    const buf = await captureHtmlToWebp(html, width)
+    return { dataUrl: `data:image/webp;base64,${buf.toString('base64')}` }
   })
 
   /** 批量写骨架到 custom-edm 根；只接受相对路径且在根内，禁止 .. 越界 */

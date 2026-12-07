@@ -11,6 +11,7 @@ function baseInput(over: Partial<MappingPromptInput> = {}): MappingPromptInput {
     hintCandidates: [],
     cutItems: [],
     hasEffect: true,
+    mergeFacts: '',
     ...over,
   }
 }

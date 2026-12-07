@@ -28,8 +28,9 @@ function delay(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms))
 }
 
-/** HTML → webp Buffer（宽度 680，高度按内容自适应） */
-export async function captureHtmlToWebp(html: string): Promise<Buffer> {
+/** HTML → webp Buffer（宽度默认 680=邮件标准宽度，可传更大值渲染宽版面如 Excel 表格；高度按内容自适应） */
+export async function captureHtmlToWebp(html: string, width = CAPTURE_WIDTH): Promise<Buffer> {
+  const CAPTURE_W = Math.max(200, Math.min(width, 2400))
   const tmpDir = path.join(os.tmpdir(), 'sshk-media', 'edm-sample-shot')
   await fs.mkdir(tmpDir, { recursive: true })
   const tmpFile = path.join(tmpDir, `shot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.html`)
@@ -37,7 +38,7 @@ export async function captureHtmlToWebp(html: string): Promise<Buffer> {
 
   const win = new BrowserWindow({
     show: false,
-    width: CAPTURE_WIDTH,
+    width: CAPTURE_W,
     height: INITIAL_HEIGHT,
     webPreferences: { backgroundThrottling: false },
   })
@@ -72,7 +73,7 @@ export async function captureHtmlToWebp(html: string): Promise<Buffer> {
       prev = height
       await win.webContents.executeJavaScript('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))')
     }
-    win.setContentSize(CAPTURE_WIDTH, Math.min(Math.max(height, 100), MAX_HEIGHT))
+    win.setContentSize(CAPTURE_W, Math.min(Math.max(height, 100), MAX_HEIGHT))
     await delay(150) // 等重排完成
     const image = await win.webContents.capturePage()
     const png = image.toDataURL()

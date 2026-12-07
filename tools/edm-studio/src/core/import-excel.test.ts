@@ -112,3 +112,31 @@ describe('richTextStyleHint（Excel 富文本样式线索，2026-12-04 用户补
     expect(cell.styles).toBe("粗体+色#CF131F:'300+'")
   })
 })
+
+describe('parseExcelBook 合并单元格', () => {
+  const raw = {
+    SheetNames: ['S'],
+    Sheets: {
+      S: {
+        '!ref': 'E6',
+        B3: '主旨栏',
+        '!merges': [
+          { s: { r: 2, c: 1 }, e: { r: 2, c: 4 } },  // B3:E3 横跨 4 列（B/C/D/E）
+          { s: { r: 5, c: 0 }, e: { r: 5, c: 0 } },  // 单格：无意义，剔除
+          { s: { r: 9, c: 0 }, e: { r: 11, c: 1 } }, // A10:B12 跨行跨列
+          { s: {}, e: {} },                           // 非法：剔除
+        ],
+      },
+    },
+  }
+  it('解析合并范围：左上角 ref + 行列跨度，单格与非剔除', () => {
+    const sheet = parseExcelBook(raw as unknown as RawWorkbook, 'x.xlsx').sheets[0]!
+    expect(sheet.merges).toHaveLength(2)
+    expect(sheet.merges[0]).toEqual({ ref: 'B3', row: 2, col: 1, rowSpan: 1, colSpan: 4 })
+    expect(sheet.merges[1]).toEqual({ ref: 'A10', row: 9, col: 0, rowSpan: 3, colSpan: 2 })
+  })
+  it('无 !merges 的 sheet 输出空数组', () => {
+    const book = parseExcelBook({ SheetNames: ['S'], Sheets: { S: { '!ref': 'A1', A1: 'x' } } }, 'x.xlsx')
+    expect(book.sheets[0]!.merges).toEqual([])
+  })
+})

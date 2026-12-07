@@ -12,6 +12,8 @@
 export interface RefinePromptInput {
   /** 是否有整体效果图（已上传成功的） */
   hasEffect: boolean
+  /** 是否附了 Excel 版面图（无效果图时的视觉佐证：表格版式渲染，合并单元格呈现区块分组） */
+  layoutShot: boolean
   /** Excel 内嵌图片（按 sheet+行列排序后的位置元信息；图本身作为 content parts 附在 prompt 之后） */
   embeddedImages: { sheet: string; row: number; col: number }[]
   /** 是否有已解析的 Excel 单元格 */
@@ -66,6 +68,9 @@ export function buildRefinePrompt(input: RefinePromptInput): string {
   }
 
   // 无整体效果图：Excel 全量结构 × 字段骨架 × aiHint 为主判据（2026-12-07 输入组合感知）
+  const layoutLine = input.layoutShot
+    ? '第一张附图是「Excel 版面图」——素材清单按表格版式渲染（合并单元格已呈现）：合并范围=区块标签的管辖范围（如 B3:E3 合并的「主旨栏」管着 B 到 E 列），据此看清区块分组、区块顺序与内容排布。它是制作素材清单的版面，不是邮件效果图——禁止把它与拼图做邮件布局比对；表格里的文字仍以下方 Excel 结构数据原文为准（版面图只看结构，不读文案）。'
+    : ''
   const embeddedLine = embedded.length
     ? `另附 ${embedded.length} 张 Excel 内嵌图片（按工作表+行列位置排序）：页首附近的横幅/logo 图是品牌识别的主要证据；封面图/文献结果图/产品图等内容素材原图不是邮件区块效果图——禁止把它们与拼图做布局比对，只能作内容类型佐证。`
     : ''
@@ -76,6 +81,7 @@ export function buildRefinePrompt(input: RefinePromptInput): string {
       : `任务：从 Excel 全量文本线索（公司名/产品名/栏目文案）认出品牌，再从拼图中找出 Excel 素材清单里每个区块对应的片段，按组装顺序（页头→正文→页尾）输出。注意：拼图只来自候选品牌「${brandName}」（code=${brandCode}）——若品牌证据明显不是这个品牌，把观察到的品牌特征写进 brandMismatch 字段提醒人工换品牌；仍能认区块就照常输出 fragments。`
   return [
     '你是 EDM 邮件组装助手。本次没有整体效果图；最后一张附图是「候选片段示例拼图」（每格左上角红字为序号），只作片段结构形态参考，不做视觉比对。',
+    layoutLine,
     embeddedLine,
     sheetLine,
     brandTask,

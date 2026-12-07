@@ -7,7 +7,7 @@
  * 纯函数无 DOM，主进程/渲染层均可引用。
  */
 import type { FieldDef } from '@sshk/form-schema'
-import type { ExcelCell } from './import-excel.js'
+import type { ExcelCell, ExcelMerge } from './import-excel.js'
 
 /** LLM 字段规格节点：容器字段带 itemFields/columns 子结构（嵌套 repeater 递归展开，2026-12-04 实锤：
  *  procell image-card 的 description 是嵌套 repeater[value]，只展开一层时模型看不到子键、按扁平示例填字符串，
@@ -142,6 +142,34 @@ export function groupExcelRows(cells: ExcelCell[], maxCells = 500): ExcelRowSpec
     used++
   }
   return [...map.values()].sort((a, b) => a.row - b.row)
+}
+
+const MERGE_COL_A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+
+/** 0 基列号 → A1 列字母（0→A, 25→Z, 26→AA）；与 import-excel 内部换算同口径 */
+function mergeColLetter(col: number): string {
+  let s = ''
+  for (let n = col; n >= 0; n = Math.floor(n / 26) - 1) s = MERGE_COL_A[n % 26]! + s
+  return s
+}
+
+/**
+ * 合并单元格事实文本（2026-12-07「看 Excel」优化）：合并范围=视觉分组的骨架，
+ * 区块标签横跨几列是「标签管着哪些内容」的关键归属证据（如 B3:E3 合并=「主旨栏」管整行）。
+ * 输出形如 "B3:E3(跨2行3列，内容='主旨栏')" 的列表；内容取左上角格原文。
+ * 上限 maxFacts 条防 token 失控；无合并返回空字符串。
+ */
+export function excelMergeFacts(merges: ExcelMerge[] | undefined, cells: ExcelCell[], maxFacts = 30): string {
+  if (!merges?.length) return ''
+  const valueByRef = new Map(cells.map((c) => [c.ref, c.value]))
+  const lines: string[] = []
+  for (const m of merges.slice(0, maxFacts)) {
+    const endRef = `${mergeColLetter(m.col + m.colSpan - 1)}${m.row + m.rowSpan}`
+    const span = m.rowSpan > 1 && m.colSpan > 1 ? `跨${m.rowSpan}行${m.colSpan}列` : m.rowSpan > 1 ? `跨${m.rowSpan}行` : `跨${m.colSpan}列`
+    const v = valueByRef.get(m.ref)
+    lines.push(`${m.ref}:${endRef}(${span}${v ? `，内容='${v.slice(0, 40).replace(/[\n\r]+/g, ' ')}'` : ''})`)
+  }
+  return lines.join('\n')
 }
 
 /** 数组类控件（值 = 数组）：与 form-schema ARRAY_TYPES 同口径 */

@@ -20,6 +20,17 @@ export interface ExcelCell {
   styles?: string
 }
 
+/** 合并单元格范围（2026-12-07「看 Excel」优化：合并=视觉分组的骨架，区块标签横跨几列是归属关键事实） */
+export interface ExcelMerge {
+  /** 左上角 A1 坐标（内容所在格） */
+  ref: string
+  row: number
+  col: number
+  /** 跨行数/跨列数（均 ≥2 才输出） */
+  rowSpan: number
+  colSpan: number
+}
+
 interface ExcelSheet {
   name: string
   /** 有效区域（含数据的最大行/列，0 基） */
@@ -29,6 +40,8 @@ interface ExcelSheet {
   cells: ExcelCell[]
   /** 首行作为表头时的候选列名（去重、过滤空） */
   headers: string[]
+  /** 合并单元格（只含跨行或跨列 ≥2 的；无合并为空数组） */
+  merges: ExcelMerge[]
 }
 
 export interface ExcelBook {
@@ -138,6 +151,18 @@ export function parseExcelBook(raw: RawWorkbook, name: string): ExcelBook {
     const headers = [...new Set(
       cells.filter((c) => c.row === 0).sort((a, b) => a.col - b.col).map((c) => c.value.trim()),
     )].filter(Boolean)
+    // 合并单元格（SheetJS !merges，{s:{r,c},e:{r,c}} 0 基）：内容恒在左上角格；
+    // 跨行/跨列 ≥2 才算合并事实（单格无意义）
+    const rawMerges = Array.isArray(sheet['!merges']) ? (sheet['!merges'] as { s?: { r?: unknown; c?: unknown }; e?: { r?: unknown; c?: unknown } }[]) : []
+    const merges: ExcelMerge[] = []
+    for (const m of rawMerges) {
+      const sr = Number(m?.s?.r), sc = Number(m?.s?.c), er = Number(m?.e?.r), ec = Number(m?.e?.c)
+      if (![sr, sc, er, ec].every(Number.isFinite) || sr < 0 || sc < 0) continue
+      const rowSpan = er - sr + 1, colSpan = ec - sc + 1
+      if (rowSpan < 2 && colSpan < 2) continue
+      merges.push({ ref: `${colLetter(sc)}${sr + 1}`, row: sr, col: sc, rowSpan, colSpan })
+    }
+    merges.sort((a, b) => a.row - b.row || a.col - b.col)
     sheets.push({
       name: sheetName,
       ref: sheet['!ref'] ? String(sheet['!ref']) : '',
@@ -145,7 +170,15 @@ export function parseExcelBook(raw: RawWorkbook, name: string): ExcelBook {
       cols: maxCol + 1,
       cells,
       headers,
+      merges,
     })
   }
   return { name, sheets }
+}
+
+/** 0 基列号 → A1 列字母（0→A, 25→Z, 26→AA） */
+function colLetter(col: number): string {
+  let s = ''
+  for (let n = col; n >= 0; n = Math.floor(n / 26) - 1) s = String.fromCharCode((n % 26) + 65) + s
+  return s
 }

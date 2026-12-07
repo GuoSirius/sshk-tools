@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FieldDef } from '@sshk/form-schema'
 import type { ExcelCell } from './import-excel.js'
-import { coerceFieldValueFor, fillDeclaredFields, fieldSkeletonText, fieldSpecOf, groupExcelRows, normalizeFillColor, sanitizeRichTextHtml, stripUnknownImageUrls, versionSkeletonText } from './import-llm-spec.js'
+import { coerceFieldValueFor, excelMergeFacts, fillDeclaredFields, fieldSkeletonText, fieldSpecOf, groupExcelRows, normalizeFillColor, sanitizeRichTextHtml, stripUnknownImageUrls, versionSkeletonText } from './import-llm-spec.js'
 
 describe('fieldSpecOf', () => {
   it('普通字段只带 key/label/type；容器字段展开 itemFields/columns 子结构', () => {
@@ -407,5 +407,27 @@ describe('normalizeFillColor（颜色值规范化，2026-12-04 用户补充）',
   it('coerceFieldValueFor 对 color 字段走规范化', () => {
     const f = { key: 'c', label: 'c', type: 'color' } as FieldDef
     expect(coerceFieldValueFor(f, '蓝色')).toBe('#0000FF')
+  })
+})
+
+describe('excelMergeFacts', () => {
+  const cells: ExcelCell[] = [
+    { ref: 'B3', row: 2, col: 1, value: '主旨栏' },
+  ]
+  it('输出范围+跨度+内容文本', () => {
+    const facts = excelMergeFacts([{ ref: 'B3', row: 2, col: 1, rowSpan: 1, colSpan: 4 }], cells)
+    expect(facts).toBe("B3:E3(跨4列，内容='主旨栏')")
+  })
+  it('跨行跨列措辞区分', () => {
+    const facts = excelMergeFacts([{ ref: 'A10', row: 9, col: 0, rowSpan: 3, colSpan: 2 }], [])
+    expect(facts).toBe('A10:B12(跨3行2列)')
+  })
+  it('undefined/空数组返回空字符串', () => {
+    expect(excelMergeFacts(undefined, [])).toBe('')
+    expect(excelMergeFacts([], [])).toBe('')
+  })
+  it('maxFacts 截断', () => {
+    const many = Array.from({ length: 40 }, (_, i) => ({ ref: `A${i + 1}`, row: i, col: 0, rowSpan: 1, colSpan: 2 }))
+    expect(excelMergeFacts(many, []).split('\n')).toHaveLength(30)
   })
 })

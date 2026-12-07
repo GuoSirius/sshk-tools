@@ -9,12 +9,13 @@ import { host } from '../host'
 import { applyDefaults, normalizeFields, validateModel, type FieldDef } from '@sshk/form-schema'
 import type { ExcelBook } from '../../core/import-excel'
 import { cutFirstSubDir } from '../../core/import-cut'
-import { coerceFieldValueFor, fieldSkeletonText, fieldSpecOf, groupExcelRows, stripUnknownImageUrls, versionSkeletonText } from '../../core/import-llm-spec'
+import { coerceFieldValueFor, excelMergeFacts, fieldSkeletonText, fieldSpecOf, groupExcelRows, stripUnknownImageUrls, versionSkeletonText } from '../../core/import-llm-spec'
 import { fragmentSignatureText } from '../../core/fragment-signatures'
 import { extraStyleRules, parseAiHint, resolveSignatures, type FragmentHintCandidate } from '../../core/ai-hint'
 import type { EdmCatalog, CatalogVersion, CatalogBrand, CatalogFamily } from '../../core/catalog-union'
 import { recommendFromCatalog, type RecommendResult } from '../../core/import-recommend'
 import { buildContactSheet } from './sample-sheet'
+import { sheetToHtml } from '../../core/excel-sheet-html'
 import { buildMappingPrompt } from './wizard-mapping-prompt'
 import { buildRefinePrompt } from './wizard-refine-prompt'
 import type { PlacementItem, SlotDef } from '../compose-types'
@@ -488,6 +489,8 @@ export function useImportWizard() {
       range: sheet.ref || `${sheet.rows} 行 × ${sheet.cols} 列`,
       headers: sheet.headers,
       cells: groupExcelRows(cells.value),
+      // 合并单元格=视觉分组的骨架（区块标签横跨几列→管辖范围），「看 Excel」的核心结构事实
+      mergedCells: excelMergeFacts(sheet.merges, cells.value),
       // 内嵌图位置事实（图本体另作 content parts 附给模型；这里只给模型位置与数量事实）
       embeddedImages: (book.images ?? []).map((i) => ({ sheet: i.sheet, row: i.row, col: i.col })),
     })
@@ -548,8 +551,23 @@ export function useImportWizard() {
       const effect = effectImages.value.filter((i) => i.url).slice(0, 3)
       const embeddedAll = excelBook.value?.images ?? []
       const embedded = effect.length ? [] : embeddedAll.slice(0, 4)
+      // Excel 版面图（「看 Excel」）：无效果图时把素材清单渲染成表格版式截图作视觉佐证
+      // （合并单元格呈现区块分组）；失败降级不阻断选片。文案取值不受影响（仍以 Excel 原文为准）。
+      let layoutShot = ''
+      if (!effect.length) {
+        const sheetData = excelBook.value?.sheets.find((s) => s.name === activeSheet.value)
+        const html = sheetData ? sheetToHtml(sheetData, sheetData.name) : ''
+        if (html) {
+          try {
+            layoutShot = (await api<{ dataUrl: string }>('import:captureHtml', { html, width: 1100 })).dataUrl
+          } catch {
+            console.warn('[edm-import] Excel 版面图生成失败，降级为无版面图选片')
+          }
+        }
+      }
       const text = buildRefinePrompt({
         hasEffect: effect.length > 0,
+        layoutShot: Boolean(layoutShot),
         embeddedImages: embedded.map((i) => ({ sheet: i.sheet, row: i.row, col: i.col })),
         hasExcel: cells.value.length > 0,
         fixedBrand: Boolean(opts.fixedBrand),
@@ -561,11 +579,13 @@ export function useImportWizard() {
         versionSkeletons: collectVersionSkeletons(brand),
         excelHint: excelStructureHint(),
       })
-      // 无效果图时也附拼图（此前纯文本调用模型根本看不到拼图——结构参考失效的隐藏 bug）
-      const userContent: string | LlmContentPart[] = effect.length || embedded.length
+      // 无效果图时也附拼图（此前纯文本调用模型根本看不到拼图——结构参考失效的隐藏 bug）；
+      // 附图顺序：效果图 → Excel 版面图 → 内嵌图 → 拼图（与 prompt 描述顺序一一对应）
+      const userContent: string | LlmContentPart[] = effect.length || embedded.length || layoutShot
         ? [
             { type: 'text', text },
             ...effect.map((i) => ({ type: 'image_url' as const, image_url: { url: i.url } })),
+            ...(layoutShot ? [{ type: 'image_url' as const, image_url: { url: layoutShot } }] : []),
             ...embedded.map((i) => ({ type: 'image_url' as const, image_url: { url: i.dataUrl } })),
             { type: 'image_url' as const, image_url: { url: sheet.dataUrl } },
           ]
@@ -845,6 +865,7 @@ export function useImportWizard() {
         hintCandidates,
         cutItems,
         hasEffect: effectImages.value.some((i) => i.url),
+        mergeFacts: excelMergeFacts(excelBook.value?.sheets.find((s) => s.name === activeSheet.value)?.merges, cellList),
       })
       const images = effectImages.value.filter((i) => i.url).slice(0, 3)
       const userContent: string | LlmContentPart[] = images.length
