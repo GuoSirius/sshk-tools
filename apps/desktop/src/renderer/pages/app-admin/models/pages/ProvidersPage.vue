@@ -15,7 +15,7 @@ import type { LlmCapabilities, ProbeResult } from '@sshk/llm-gateway'
 import { applyFallbackModels } from '../model-fallback'
 import { host } from '../host'
 import {
-  providers, presets, health, testHistory, pushTestHistory, clearTestHistory,
+  providers, presets, health,
   persist, newProviderId, ensureLoaded,
   type Provider, type ModelPreset,
 } from '../store'
@@ -55,12 +55,6 @@ const form = ref<Provider & { apiKey: string }>({
   _id: '', name: '', kind: 'remote', baseURL: '', protocol: 'chat', model: '', fallbackModel: '', maxRetries: 0, enabled: true, apiKey: '',
 })
 const testingId = ref<string | null>(null)
-
-/** 弹框「最近测试」只显示当前编辑 Provider 的记录（台账#258）：testHistory 是模块级共享单例，
- *  不加过滤会把其他 Provider 的测试记录带进弹框；新增（无 id）一律不显示 */
-const dialogHistory = computed(() =>
-  editingId.value ? testHistory.value.filter((h) => h.providerId === editingId.value) : [],
-)
 
 function openCreate(): void {
   editingId.value = null
@@ -166,18 +160,6 @@ async function testDraft(): Promise<void> {
     }
     const result = await host.llm.test(draft, form.value.apiKey.trim() || undefined, form.value.model)
     testResult.value = result
-    // 台账#258：仅编辑已有 Provider 时入史（且弹框只显示本 Provider 的记录）；
-    // 新增草稿的结果已在「测试结果」条完整展示，入史只会污染其他弹框
-    if (editingId.value) {
-      pushTestHistory({
-        providerId: draft._id,
-        providerName: draft.name || '未命名',
-        model: form.value.model,
-        ok: result.ok,
-        message: result.message,
-        latencyMs: result.stages.chat.latencyMs,
-      })
-    }
     // 探测拉到的模型并入下拉，测试成功即可直接选，不必再点「拉取模型列表」
     if (result.models.length) {
       modelOptions.value = Array.from(new Set([...modelOptions.value, ...result.models]))
@@ -194,19 +176,6 @@ async function testDraft(): Promise<void> {
   } finally {
     testing.value = false
   }
-}
-
-/** 清空测试历史：危险操作二次确认（不设草稿态例外） */
-async function askClearHistory(): Promise<void> {
-  try {
-    await ElMessageBox.confirm(
-      '确定清空本次会话的测试历史？清空后不可恢复。',
-      '清空确认',
-      { type: 'warning', confirmButtonText: '确认清空', cancelButtonText: '取消', closeOnClickModal: false, closeOnPressEscape: false },
-    )
-  } catch { return }
-  clearTestHistory()
-  ElMessage.success('已清空测试历史')
 }
 
 async function saveProvider(): Promise<void> {
@@ -550,17 +519,6 @@ watch(providers, () => {
                 </div>
               </div>
             </el-form-item>
-            <el-form-item v-if="dialogHistory.length" label="最近测试" class="full">
-              <div class="history-list">
-                <div v-for="item in dialogHistory.slice(0, 5)" :key="item.id" class="history-item" :class="item.ok ? 'ok' : 'bad'">
-                  <span class="history-time">{{ item.at }}</span>
-                  <span>{{ item.providerName }} · {{ item.model }}</span>
-                  <span class="muted">{{ item.latencyMs ?? '-' }}ms</span>
-                  <span class="history-msg" :title="item.message">{{ item.message }}</span>
-                </div>
-                <el-button size="small" text type="danger" @click="askClearHistory">清空历史</el-button>
-              </div>
-            </el-form-item>
             <el-form-item prop="maxRetries">
               <template #label>重试次数<LabelHint detail="仅 5xx 等服务端错误按此次数重试同一模型；网络故障/密钥错误不重试，0 表示不重试" /></template>
               <el-input-number v-model="form.maxRetries" :min="0" :max="5" :step="1" :precision="0" />
@@ -596,7 +554,7 @@ watch(providers, () => {
   padding: 10px 12px;
 }
 .preset-label { font-size: 12px; opacity: .7; margin-bottom: 8px; }
-.preset-list { display: flex; flex-wrap: wrap; gap: 0; }
+.preset-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .model-row { display: flex; gap: 6px; width: 100%; }
 /* 弹框表单定高（52vh，随视口缩放）：新增/编辑内容差异不引起弹框高度跳动，超长时区内滚动 */
 .provider-form-body { height: 52vh; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
@@ -619,12 +577,4 @@ watch(providers, () => {
 .test-result.bad { border-color: var(--el-color-danger); background: var(--el-color-danger-light-9); }
 .test-result-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .test-result-msg { white-space: pre-wrap; }
-.history-list { width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; }
-.history-item {
-  display: flex; align-items: center; gap: 8px;
-  font-size: 11px; border: 1px solid rgba(128,128,128,.2);
-  border-radius: 4px; padding: 4px 6px;
-}
-.history-time { opacity: .6; flex: none; }
-.history-msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
