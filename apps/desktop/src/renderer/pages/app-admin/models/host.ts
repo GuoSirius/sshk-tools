@@ -10,6 +10,7 @@ export const host = createSafeHost({
     chat: C.llmChat,
     listModels: C.llmListModels,
     healthCheck: C.llmHealthCheck,
+    test: C.llmTest,
     setApiKey: C.llmSetApiKey,
     getApiKey: C.llmGetApiKey,
     providers: C.llmProviders,

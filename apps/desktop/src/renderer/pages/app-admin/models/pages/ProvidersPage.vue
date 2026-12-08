@@ -8,8 +8,10 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { CircleCheck, CircleClose } from '@element-plus/icons-vue'
 import { EmptyState, ConfirmDialog, FormGrid, FormHint, ListPagination } from '@sshk/ui-kit'
 import { format } from '@sshk/shared'
+import type { ProbeResult } from '@sshk/llm-gateway'
 import { applyFallbackModels } from '../model-fallback'
 import { host } from '../host'
 import {
@@ -24,14 +26,17 @@ const modelOptions = ref<string[]>([])
 const presetId = ref('')
 const fetchingModels = ref(false)
 const dialogOpen = ref(false)
-// 必填校验（红星由 el-form rules 自动标注；kind=local 时 baseURL 不要求，编辑时 apiKey 可留空不改）
+// 必填校验（红星由 el-form rules 自动标注）：baseURL 一律必填，与 saveProvider 后端校验同口径
 const formRef = ref<{ validate: () => Promise<boolean> } | null>(null)
 const formRules = computed(() => ({
   name: [{ required: true, message: '请输入名称', trigger: 'blur' }],
-  baseURL: [{ required: form.value.kind === 'remote', message: '云端 Provider 必须填写 baseURL', trigger: 'blur' }],
+  baseURL: [{ required: true, message: '请输入 API 端点地址', trigger: 'blur' }],
   model: [{ required: true, message: '请输入模型名', trigger: 'blur' }],
   apiKey: [{ required: !editingId.value && form.value.kind === 'remote', message: '云端 Provider 必须填写 API Key', trigger: 'blur' }],
 }))
+/** 弹框测试结果（含两阶段明细）；每次打开/切换预设清空，避免展示上一次的旧结论 */
+const testResult = ref<ProbeResult | null>(null)
+const testing = ref(false)
 const saving = ref(false)
 const editingId = ref<string | null>(null)
 const form = ref<Provider & { apiKey: string }>({
@@ -43,12 +48,14 @@ function openCreate(): void {
   editingId.value = null
   presetId.value = ''
   modelOptions.value = []
+  testResult.value = null
   Object.assign(form.value, { _id: '', name: '', kind: 'remote', baseURL: '', model: '', fallbackModel: '', maxRetries: 0, enabled: true, apiKey: '' })
   dialogOpen.value = true
 }
 
 function openEdit(row: Provider): void {
   editingId.value = row._id
+  testResult.value = null
   const matched = presets.value.find((p) => p.baseURL === row.baseURL)
   presetId.value = matched?.id ?? ''
   modelOptions.value = matched ? [...matched.models] : row.model ? [row.model] : []
@@ -112,6 +119,45 @@ async function fetchModels(): Promise<void> {
   }
 }
 
+/** 弹框「测试连接」（台账#254 P0）：用当前表单值真实探测，未保存的 Key 也能测；绝不要求先保存 */
+async function testDraft(): Promise<void> {
+  if (!/^https?:\/\//i.test(form.value.baseURL.trim())) {
+    ElMessage.warning('请先填写 http(s) 格式的 baseURL')
+    return
+  }
+  testing.value = true
+  testResult.value = null
+  try {
+    const draft: Provider = {
+      _id: form.value._id || 'prv_preview',
+      name: form.value.name || '预览',
+      kind: form.value.kind,
+      baseURL: form.value.baseURL.trim(),
+      model: form.value.model,
+      fallbackModel: form.value.fallbackModel,
+      maxRetries: form.value.maxRetries,
+      enabled: true,
+    }
+    const result = await host.llm.test(draft, form.value.apiKey.trim() || undefined, form.value.model)
+    testResult.value = result
+    // 探测拉到的模型并入下拉，测试成功即可直接选，不必再点「拉取模型列表」
+    if (result.models.length) {
+      modelOptions.value = Array.from(new Set([...modelOptions.value, ...result.models]))
+    }
+  } catch (err) {
+    // probe 本身不抛错；这里是 IPC 层异常兜底，仍以结构化结果展示给用户
+    testResult.value = {
+      ok: false,
+      models: [],
+      reply: '',
+      message: `测试请求失败：${(err as Error).message}`,
+      stages: { models: { ok: false, message: '' }, chat: { ok: false, message: '' } },
+    }
+  } finally {
+    testing.value = false
+  }
+}
+
 async function saveProvider(): Promise<void> {
   // 必填校验统一走 el-form rules（红星标注入口），通过后才执行保存
   try {
@@ -127,6 +173,23 @@ async function saveProvider(): Promise<void> {
   if (!/^https?:\/\//i.test(form.value.baseURL.trim())) {
     ElMessage.warning('baseURL 必须是 http(s) 地址')
     return
+  }
+  // 重复检测（危险操作二次确认）：同名或同端点+模型的新增需明确确认，避免建出多份配置
+  if (!editingId.value) {
+    const base = form.value.baseURL.trim().replace(/\/+$/, '')
+    const dup = providers.value.find((p) =>
+      p.name.trim() === form.value.name.trim()
+      || (p.baseURL.trim().replace(/\/+$/, '') === base && p.model.trim() === form.value.model.trim()),
+    )
+    if (dup) {
+      try {
+        await ElMessageBox.confirm(
+          `已存在「${dup.name}」（${dup.baseURL} · ${dup.model}）。确实要再新增一份吗？`,
+          '可能重复',
+          { type: 'warning', confirmButtonText: '仍然新增', cancelButtonText: '取消', closeOnClickModal: false, closeOnPressEscape: false },
+        )
+      } catch { return }
+    }
   }
   saving.value = true
   try {
@@ -198,8 +261,9 @@ async function doRemove(): Promise<void> {
 async function testProvider(row: Provider): Promise<void> {
   testingId.value = row._id
   try {
-    const result = await host.llm.healthCheck(row)
-    health.value[row._id] = { ...result, at: format() }
+    // 统一为真实对话探测（台账#254）：/models 通但模型无权限的问题也能被发现
+    const result = await host.llm.test(row, undefined, row.model)
+    health.value[row._id] = { ok: result.ok, message: result.message, at: format() }
   } catch (err) {
     health.value[row._id] = { ok: false, message: (err as Error).message, at: format() }
   } finally {
@@ -347,7 +411,7 @@ watch(providers, () => {
                 <el-radio value="remote">云端</el-radio>
               </el-radio-group>
             </el-form-item>
-            <el-form-item label="baseURL" prop="baseURL" class="full">
+            <el-form-item label="Base URL" prop="baseURL" class="full">
               <el-input clearable v-model="form.baseURL" placeholder="http://127.0.0.1:11434/v1" />
             </el-form-item>
             <el-form-item label="模型名" prop="model" class="full">
@@ -379,11 +443,11 @@ watch(providers, () => {
               >
                 <el-option v-for="m in modelOptions" :key="m" :label="m" :value="m" />
               </el-select>
-              <FormHint>调用优先级：工具自选 → 默认 → 回退模型；全链失败才报错</FormHint>
+              <FormHint>调用优先级：工具自选 → 默认 → 回退模型；网络故障立即终止，HTTP 业务错误不重试</FormHint>
             </el-form-item>
             <el-form-item label="重试次数">
               <el-input-number v-model="form.maxRetries" :min="0" :max="5" :step="1" :precision="0" style="width: 120px" />
-              <FormHint>每个模型失败后的额外重试次数（应对网络抖动等瞬时错误），0 表示不重试</FormHint>
+              <FormHint>仅 5xx 等服务端错误按此次数重试同一模型；网络故障/密钥错误不重试，0 表示不重试</FormHint>
             </el-form-item>
             <el-form-item label="apiKey" prop="apiKey" class="full">
               <div class="model-row">
@@ -391,10 +455,24 @@ watch(providers, () => {
                   v-model="form.apiKey"
                   type="password"
                   show-password
-                  :placeholder="editingId ? '留空则不修改；可点右侧查看已存密钥' : '本地服务可留空'"
+                  :placeholder="editingId ? '留空则用已存密钥；可填临时 Key 直接测试' : '本地服务可留空'"
                   style="flex: 1"
                 />
                 <el-button v-if="editingId" size="small" @click="revealKey">查看已存</el-button>
+                <el-button size="small" type="primary" plain :loading="testing" class="!ml-0" @click="testDraft">测试连接</el-button>
+              </div>
+            </el-form-item>
+            <el-form-item v-if="testResult" label="测试结果" class="full">
+              <div class="test-result" :class="testResult.ok ? 'ok' : 'bad'">
+                <div class="test-result-head">
+                  <el-icon :size="14"><CircleCheck v-if="testResult.ok" /><CircleClose v-else /></el-icon>
+                  <strong>{{ testResult.ok ? '连接成功' : '连接失败' }}</strong>
+                  <span class="muted">对话耗时 {{ testResult.stages.chat.latencyMs ?? '-' }}ms</span>
+                </div>
+                <div class="test-result-msg">{{ testResult.message }}</div>
+                <div v-if="testResult.models.length" class="test-result-msg muted">
+                  可用模型：{{ testResult.models.slice(0, 10).join('、') }}
+                </div>
               </div>
             </el-form-item>
             <el-form-item label="启用">
@@ -445,4 +523,19 @@ watch(providers, () => {
 .ok { color: var(--el-color-success); }
 .bad { color: var(--el-color-danger); }
 .muted { opacity: 0.6; }
+/* 测试结果条：语义色边框 + 背景，长错误文案自动换行 */
+.test-result {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 6px;
+  padding: 8px 10px;
+  border: 1px solid rgba(128,128,128,.3);
+  font-size: 12px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+.test-result.ok { border-color: var(--el-color-success); background: var(--el-color-success-light-9); }
+.test-result.bad { border-color: var(--el-color-danger); background: var(--el-color-danger-light-9); }
+.test-result-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.test-result-msg { white-space: pre-wrap; }
 </style>

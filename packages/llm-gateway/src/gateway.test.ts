@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AppError } from '@sshk/shared'
-import { chat, chatWithFallback, resolveChatTimeoutMs } from './gateway'
+import { chat, chatWithFallback, httpAppError, probe, resolveChatTimeoutMs } from './gateway'
 import type { LlmProvider } from './types'
 
 const provider: LlmProvider = {
@@ -117,6 +117,98 @@ describe('llm-gateway（本地 mock fetch）', () => {
       expect((err as Error).message).toContain('20ms')
     } finally {
       globalThis.fetch = original
+    }
+  })
+})
+
+describe('httpAppError（HTTP 业务错误归类）', () => {
+  it('401/403→permission、404→validation、429/5xx→upstream、其它 4xx→validation', () => {
+    const cases: [number, string][] = [
+      [401, 'permission'], [403, 'permission'], [404, 'validation'],
+      [429, 'upstream'], [500, 'upstream'], [502, 'upstream'], [400, 'validation'],
+    ]
+    for (const [status, code] of cases) {
+      const err = httpAppError(status, 'bad key', 'https://unit.test/v1/chat/completions', 'm1')
+      expect(err).toBeInstanceOf(AppError)
+      expect((err as AppError).code).toBe(code)
+      expect(err.message).toContain(`HTTP ${status}`)
+      expect(err.message).toContain('https://unit.test/v1/chat/completions')
+      expect(err.message).toContain('m1')
+    }
+  })
+
+  it('chat 的 HTTP 错误经统一归类，不再抛裸 Error', async () => {
+    const original = globalThis.fetch
+    globalThis.fetch = (async () => new Response('unauthorized', { status: 401 })) as typeof fetch
+    try {
+      const err = await chat({ provider, messages: [] }).catch((e: unknown) => e)
+      expect(err).toBeInstanceOf(AppError)
+      expect((err as AppError).code).toBe('permission')
+      expect((err as Error).message).toContain('API Key')
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+})
+
+describe('probe（弹框测试连接）', () => {
+  const originalFetch = globalThis.fetch
+
+  it('两段成功：返回模型列表、对话回显与耗时', async () => {
+    globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).endsWith('/models')) {
+        return new Response(JSON.stringify({ data: [{ id: 'm1' }, { id: 'm2' }] }), { status: 200 })
+      }
+      const body = JSON.parse(String(init?.body) ?? '{}') as Record<string, unknown>
+      expect(body['max_tokens']).toBe(32)
+      expect(body['stream']).toBe(false)
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'OK' } }], model: body['model'] }), { status: 200 })
+    }) as typeof fetch
+    try {
+      const res = await probe(provider, 'sk-test', 'm1')
+      expect(res.ok).toBe(true)
+      expect(res.models).toEqual(['m1', 'm2'])
+      expect(res.reply).toBe('OK')
+      expect(res.stages.models.ok).toBe(true)
+      expect(res.stages.chat.ok).toBe(true)
+      expect(res.message).toContain('连接正常')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('chat 阶段 401：返回结构化失败结果不抛错，提示含密钥排查建议', async () => {
+    globalThis.fetch = (async (url: string | URL | Request) =>
+      String(url).endsWith('/models')
+        ? new Response(JSON.stringify({ data: [] }), { status: 200 })
+        : new Response('unauthorized', { status: 401 })) as typeof fetch
+    try {
+      const res = await probe(provider, 'sk-bad', 'm1')
+      expect(res.ok).toBe(false)
+      expect(res.stages.models.ok).toBe(true)
+      expect(res.stages.chat.ok).toBe(false)
+      expect(res.message).toContain('API Key')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('/models 失败不阻断对话探测，结果仍标记模型列表不可用', async () => {
+    let calls = 0
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      calls++
+      if (String(url).endsWith('/models')) return new Response('nope', { status: 404 })
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'OK' } }], model: 'm1' }), { status: 200 })
+    }) as typeof fetch
+    try {
+      const res = await probe(provider, undefined, 'm1')
+      expect(calls).toBe(2)
+      expect(res.ok).toBe(true)
+      expect(res.models).toEqual([])
+      expect(res.stages.models.ok).toBe(false)
+      expect(res.message).toContain('模型列表不可用')
+    } finally {
+      globalThis.fetch = originalFetch
     }
   })
 })

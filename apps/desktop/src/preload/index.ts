@@ -113,6 +113,13 @@ const api = {
       invoke(IPC_CHANNELS.llmListModels, provider, apiKey),
     healthCheck: (provider: LlmProvider, apiKey?: string): Promise<{ ok: boolean; message: string; latencyMs?: number }> =>
       invoke(IPC_CHANNELS.llmHealthCheck, provider, apiKey),
+    /** 弹框测试连接：可用未保存的表单 Key；临时值只在这次调用内存活，不落盘 */
+    test: (
+      provider: LlmProvider,
+      apiKey?: string,
+      model?: string,
+    ): Promise<import('@sshk/llm-gateway').ProbeResult> =>
+      invoke(IPC_CHANNELS.llmTest, provider, apiKey, model),
     setApiKey: (providerId: string, apiKey: string): Promise<boolean> =>
       invoke(IPC_CHANNELS.llmSetApiKey, providerId, apiKey),
     /** 编辑时按需查看已存密钥（用户主动点击） */

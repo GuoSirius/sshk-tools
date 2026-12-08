@@ -57,4 +57,23 @@ export interface HealthResult {
   latencyMs?: number
 }
 
+/** 连接探测单阶段结果（models / chat） */
+export interface ProbeStage {
+  ok: boolean
+  message: string
+  latencyMs?: number
+}
+
+/** 弹框「测试连接」的结构化结果：不抛错，失败也带可读原因 */
+export interface ProbeResult {
+  ok: boolean
+  /** /models 拉到的模型名（失败时为空数组） */
+  models: string[]
+  /** 真实对话回显，结果条直接展示 */
+  reply: string
+  /** 汇总结论（含失败原因与排查建议） */
+  message: string
+  stages: { models: ProbeStage; chat: ProbeStage }
+}
+
 export type ProviderOrigin = Origin

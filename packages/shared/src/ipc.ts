@@ -42,6 +42,8 @@ export const IPC_CHANNELS = {
   llmChat: 'llm:chat',
   llmListModels: 'llm:listModels',
   llmHealthCheck: 'llm:healthCheck',
+  /** Provider 弹框「测试连接」：可用未保存的表单 Key/端点，临时值不落盘、不进日志 */
+  llmTest: 'llm:test',
   llmSetApiKey: 'llm:setApiKey',
   /** 编辑时按需查看已存密钥（用户主动点击，不默认下发） */
   llmGetApiKey: 'llm:getApiKey',

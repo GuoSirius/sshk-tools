@@ -1,5 +1,5 @@
-import { AppError } from '@sshk/shared'
-import type { ChatRequest, ChatResponse, HealthResult, LlmProvider } from './types.js'
+import { AppError, type IpcErrorCode } from '@sshk/shared'
+import type { ChatRequest, ChatResponse, HealthResult, LlmProvider, ProbeResult, ProbeStage } from './types.js'
 
 /** 网关默认超时（与 app.modules.modelManager.chatTimeoutMs 默认值一致） */
 export const DEFAULT_CHAT_TIMEOUT_MS = 30_000
@@ -43,6 +43,38 @@ function headers(apiKey?: string): Record<string, string> {
   return h
 }
 
+/**
+ * HTTP 业务错误统一归类（台账#254 P0）：裸 Error 会被 ipc-wrap 判为 unknown 刷堆栈，
+ * 这里按状态码给语义码 + 可读排查建议，让页面提示用户而非当成程序崩溃。
+ * 401/403→permission（密钥）、404→validation（端点/模型不存在）、429/5xx→upstream（服务端）、
+ * 其余 4xx→validation。响应体截断 300 字，避免把上游长 HTML 塞进提示。
+ */
+export function httpAppError(status: number, body: string, url: string, model: string): AppError {
+  const detail = body.replace(/\s+/g, ' ').trim().slice(0, 300) || '无响应内容'
+  let code: IpcErrorCode
+  let hint: string
+  if (status === 401 || status === 403) {
+    code = 'permission'
+    hint = 'API Key 无效、缺失或无访问权限；请检查密钥与账户权限'
+  } else if (status === 404) {
+    code = 'validation'
+    hint = '端点地址或模型名不存在；请核对 baseURL 与模型名'
+  } else if (status === 429) {
+    code = 'upstream'
+    hint = '请求被限流，请稍后重试或降低调用频率'
+  } else if (status >= 500) {
+    code = 'upstream'
+    hint = '服务端暂时不可用，请稍后重试'
+  } else {
+    code = 'validation'
+    hint = '请求被拒绝；请检查请求参数与端点配置'
+  }
+  return new AppError(
+    `模型请求失败 HTTP ${status}（${url}${model ? `，模型 ${model}` : ''}）：${detail}。${hint}`,
+    code,
+  )
+}
+
 /** OpenAI 兼容 /v1/chat/completions；onDelta 存在时走 SSE 流式。
  *  模型优先级：req.model（工具自选）> provider.model（默认）> provider.fallbackModel（回退，
  *  由 chatWithFallback 展开为模型链依次尝试）。 */
@@ -78,8 +110,7 @@ export async function chat(req: ChatRequest): Promise<ChatResponse> {
     throw new AppError(`无法连接模型端点 ${url}（模型 ${model}）：${reason}。${hint}`, 'timeout')
   }
   if (!res.ok) {
-    const text = await res.text().catch(() => '')
-    throw new Error(`模型请求失败 HTTP ${res.status}: ${text.slice(0, 300)}`)
+    throw httpAppError(res.status, await res.text().catch(() => ''), url, model)
   }
 
   if (!stream) {
@@ -191,41 +222,115 @@ export async function chatWithFallback(
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr))
 }
 
-/** /v1/models 列表 */
+/** /v1/models 列表（HTTP 错误同样归类，避免刷 unknown 堆栈） */
 export async function listModels(provider: LlmProvider, apiKey?: string): Promise<string[]> {
+  const url = `${trimBase(provider.baseURL)}/models`
   let res: Response
   try {
-    res = await fetch(`${trimBase(provider.baseURL)}/models`, {
+    res = await fetch(url, {
       headers: headers(apiKey),
       signal: AbortSignal.timeout(8000),
     })
   } catch (err) {
-    throw new Error(`无法连接 ${provider.baseURL}/models：${(err as Error).message}；可手动输入模型名`)
+    throw new AppError(`无法连接 ${url}：${networkReason(err)}；可手动输入模型名，不影响保存`, 'timeout')
   }
   if (!res.ok) {
-    const hint = res.status === 401 || res.status === 403
-      ? '（API Key 无效 / 未配置 / 无权限）'
-      : res.status === 404
-        ? '（该端点不支持 /models）'
-        : ''
-    throw new Error(`获取模型列表失败 HTTP ${res.status}${hint}；可手动输入模型名，不影响保存`)
+    const err = httpAppError(res.status, await res.text().catch(() => ''), url, '')
+    throw new AppError(`${err.message}；可手动输入模型名，不影响保存`, err.code)
   }
   const json = (await res.json()) as { data?: { id?: string }[] }
   return (json.data ?? []).map((m) => m.id ?? '').filter(Boolean)
 }
 
-/** 健康检查：models 或 chat 轻探测，返回时延 */
+/** 健康检查：models 轻探测，返回时延与归类后的可读原因 */
 export async function healthCheck(provider: LlmProvider, apiKey?: string): Promise<HealthResult> {
   const started = performance.now()
+  const url = `${trimBase(provider.baseURL)}/models`
   try {
-    const res = await fetch(`${trimBase(provider.baseURL)}/models`, {
+    const res = await fetch(url, {
       headers: headers(apiKey),
       signal: AbortSignal.timeout(8000),
     })
     const latencyMs = Math.round(performance.now() - started)
-    if (!res.ok) return { ok: false, message: `HTTP ${res.status}`, latencyMs }
+    if (!res.ok) {
+      const err = httpAppError(res.status, await res.text().catch(() => ''), url, '')
+      return { ok: false, message: err.message, latencyMs }
+    }
     return { ok: true, message: `连接正常（${latencyMs}ms）`, latencyMs }
   } catch (err) {
-    return { ok: false, message: (err as Error).message }
+    return { ok: false, message: `无法连接 ${url}：${networkReason(err)}` }
   }
+}
+
+/**
+ * Provider 连接探测（弹框「测试连接」，台账#254 P0）：
+ * ① GET /models 拉取可用模型（失败不阻断）；② POST /chat/completions 真实对话验证。
+ * 永远返回结构化结果而非抛错——测试按钮必须能展示「哪里失败、为什么」。
+ * 临时 apiKey 只经参数传入本次调用，不落盘、不进配置、不写日志。
+ */
+export async function probe(
+  provider: LlmProvider,
+  apiKey: string | undefined,
+  model: string,
+  timeoutMs = DEFAULT_CHAT_TIMEOUT_MS,
+): Promise<ProbeResult> {
+  const base = trimBase(provider.baseURL)
+  const timeout = resolveChatTimeoutMs(timeoutMs)
+
+  const modelsStarted = performance.now()
+  let models: string[] = []
+  let modelsStage: ProbeStage
+  try {
+    const res = await fetch(`${base}/models`, {
+      headers: headers(apiKey),
+      signal: AbortSignal.timeout(Math.min(8000, timeout)),
+    })
+    const latencyMs = Math.round(performance.now() - modelsStarted)
+    if (!res.ok) {
+      const err = httpAppError(res.status, await res.text().catch(() => ''), `${base}/models`, '')
+      modelsStage = { ok: false, message: err.message, latencyMs }
+    } else {
+      const json = (await res.json()) as { data?: { id?: string }[] }
+      models = (json.data ?? []).map((m) => m.id ?? '').filter(Boolean)
+      modelsStage = { ok: true, message: `模型列表 ${models.length} 个`, latencyMs }
+    }
+  } catch (err) {
+    modelsStage = {
+      ok: false,
+      message: `无法连接 ${base}/models：${networkReason(err)}`,
+      latencyMs: Math.round(performance.now() - modelsStarted),
+    }
+  }
+
+  const chatStarted = performance.now()
+  let chatStage: ProbeStage
+  let reply = ''
+  try {
+    const res = await chat({
+      provider,
+      apiKey,
+      model: model.trim() || provider.model,
+      messages: [{ role: 'user', content: '请只回复 OK' }],
+      maxTokens: 32,
+      timeoutMs: timeout,
+    })
+    reply = res.content
+    chatStage = {
+      ok: true,
+      message: `对话成功（${res.model}）：${res.content.slice(0, 80) || '(空响应)'}`,
+      latencyMs: Math.round(performance.now() - chatStarted),
+    }
+  } catch (err) {
+    chatStage = {
+      ok: false,
+      message: err instanceof Error ? err.message : String(err),
+      latencyMs: Math.round(performance.now() - chatStarted),
+    }
+  }
+
+  const ok = chatStage.ok
+  const message = ok
+    ? `连接正常 · ${chatStage.message}；${modelsStage.ok ? modelsStage.message : `模型列表不可用（${modelsStage.message}），不影响对话`}`
+    : `连接失败 · ${chatStage.message}`
+  return { ok, models, reply, message, stages: { models: modelsStage, chat: chatStage } }
 }

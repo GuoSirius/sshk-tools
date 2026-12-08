@@ -1,4 +1,4 @@
-import { chatWithFallback, healthCheck, listModels, resolveChatTimeoutMs, type LlmProvider } from '@sshk/llm-gateway'
+import { chatWithFallback, healthCheck, listModels, probe, resolveChatTimeoutMs, type LlmProvider } from '@sshk/llm-gateway'
 import { AppError, IPC_CHANNELS } from '@sshk/shared'
 import { handleOk } from '../ipc-wrap'
 import { logger } from '../logger'
@@ -98,6 +98,17 @@ export function registerLlmIpc(ctx: IpcContext): void {
       ctx.readProvider(_event, provider),
       typeof apiKey === 'string' && apiKey ? apiKey : ctx.services.getApiKey(provider?._id ?? ''),
     ))
+  // 弹框「测试连接」（台账#254 P0）：表单临时 Key 只在这次调用内存活，绝不落盘、不进日志；
+  // 日志只记密钥来源（表单临时/已存）与探测结论，不记明文。probe 不抛错，失败以结构化结果返回页面。
+  handleOk(IPC_CHANNELS.llmTest, async (_event, provider: LlmProvider, apiKey?: string, model?: string) => {
+    const p = ctx.readProvider(_event, provider)
+    const fromForm = typeof apiKey === 'string' && apiKey.length > 0
+    const key = fromForm ? (apiKey as string) : ctx.services.getApiKey(p._id ?? '')
+    const started = Date.now()
+    const result = await probe(p, key, typeof model === 'string' ? model : p.model)
+    logger.info('llm', `test name=${p.name} endpoint=${p.baseURL} ok=${result.ok} ${Date.now() - started}ms key=${fromForm ? '表单临时' : '已存'}`)
+    return result
+  })
   handleOk(IPC_CHANNELS.llmSetApiKey, async (_event, providerId: string, apiKey: string) => {
     // F-02（2026-11-22 复核）：await 密钥落盘成功才返回——此前 fire-and-forget，失败被静默吞掉
     await ctx.services.setApiKey(providerId, String(apiKey ?? ''))
