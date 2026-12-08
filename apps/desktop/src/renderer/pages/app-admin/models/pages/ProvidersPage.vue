@@ -56,6 +56,12 @@ const form = ref<Provider & { apiKey: string }>({
 })
 const testingId = ref<string | null>(null)
 
+/** 弹框「最近测试」只显示当前编辑 Provider 的记录（台账#258）：testHistory 是模块级共享单例，
+ *  不加过滤会把其他 Provider 的测试记录带进弹框；新增（无 id）一律不显示 */
+const dialogHistory = computed(() =>
+  editingId.value ? testHistory.value.filter((h) => h.providerId === editingId.value) : [],
+)
+
 function openCreate(): void {
   editingId.value = null
   presetId.value = ''
@@ -160,14 +166,18 @@ async function testDraft(): Promise<void> {
     }
     const result = await host.llm.test(draft, form.value.apiKey.trim() || undefined, form.value.model)
     testResult.value = result
-    pushTestHistory({
-      providerId: draft._id,
-      providerName: draft.name || '未命名',
-      model: form.value.model,
-      ok: result.ok,
-      message: result.message,
-      latencyMs: result.stages.chat.latencyMs,
-    })
+    // 台账#258：仅编辑已有 Provider 时入史（且弹框只显示本 Provider 的记录）；
+    // 新增草稿的结果已在「测试结果」条完整展示，入史只会污染其他弹框
+    if (editingId.value) {
+      pushTestHistory({
+        providerId: draft._id,
+        providerName: draft.name || '未命名',
+        model: form.value.model,
+        ok: result.ok,
+        message: result.message,
+        latencyMs: result.stages.chat.latencyMs,
+      })
+    }
     // 探测拉到的模型并入下拉，测试成功即可直接选，不必再点「拉取模型列表」
     if (result.models.length) {
       modelOptions.value = Array.from(new Set([...modelOptions.value, ...result.models]))
@@ -540,9 +550,9 @@ watch(providers, () => {
                 </div>
               </div>
             </el-form-item>
-            <el-form-item v-if="testHistory.length" label="最近测试" class="full">
+            <el-form-item v-if="dialogHistory.length" label="最近测试" class="full">
               <div class="history-list">
-                <div v-for="item in testHistory.slice(0, 5)" :key="item.id" class="history-item" :class="item.ok ? 'ok' : 'bad'">
+                <div v-for="item in dialogHistory.slice(0, 5)" :key="item.id" class="history-item" :class="item.ok ? 'ok' : 'bad'">
                   <span class="history-time">{{ item.at }}</span>
                   <span>{{ item.providerName }} · {{ item.model }}</span>
                   <span class="muted">{{ item.latencyMs ?? '-' }}ms</span>
@@ -580,6 +590,7 @@ watch(providers, () => {
 <style scoped>
 /* 快速预设条（ListPageShell filter 槽位）：带边框的预填区，其余 .lp-* 布局间距由 theme.css 统一提供 */
 .preset-bar {
+  flex: 1 1 auto;
   border: 1px solid rgba(128,128,128,.25);
   border-radius: 6px;
   padding: 10px 12px;
