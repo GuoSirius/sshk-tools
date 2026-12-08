@@ -82,23 +82,6 @@
           "hint": "防数据注入"
         }
       ]
-    },
-    {
-      "id": "config-export",
-      "label": "导出",
-      "fields": [
-        {
-          "key": "export.defaultFileName",
-          "label": "默认文件名",
-          "type": "string",
-          "hint": "生成 EDM 时使用的文件名"
-        },
-        {
-          "key": "export.openAfterGenerate",
-          "label": "生成后打开",
-          "type": "boolean"
-        }
-      ]
     }
   ],
   "defaults": {
@@ -112,13 +95,6 @@
     "ai": {
       "providerId": "",
       "model": ""
-    },
-    "export": {
-      "defaultStages": [
-        "final"
-      ],
-      "defaultFileName": "edm.html",
-      "openAfterGenerate": false
     }
   },
   "package": {
