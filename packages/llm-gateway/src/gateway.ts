@@ -1,5 +1,5 @@
 import { AppError, type IpcErrorCode } from '@sshk/shared'
-import type { ChatRequest, ChatResponse, HealthResult, LlmProvider, ProbeResult, ProbeStage } from './types.js'
+import type { ChatMessage, ChatRequest, ChatResponse, HealthResult, LlmProtocol, LlmProvider, ProbeResult, ProbeStage } from './types.js'
 
 /** 网关默认超时（与 app.modules.modelManager.chatTimeoutMs 默认值一致） */
 export const DEFAULT_CHAT_TIMEOUT_MS = 30_000
@@ -75,31 +75,233 @@ export function httpAppError(status: number, body: string, url: string, model: s
   )
 }
 
-/** OpenAI 兼容 /v1/chat/completions；onDelta 存在时走 SSE 流式。
+/** 协议归一：未声明/非法值一律回落 chat，避免坏配置让请求走错端点 */
+function protocolOf(provider: LlmProvider): LlmProtocol {
+  return provider.protocol === 'responses' || provider.protocol === 'messages' ? provider.protocol : 'chat'
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
+}
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : []
+}
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+/** Chat Completions 消息 → Responses 结构化 input（system 保留 role，图片转 input_image） */
+function toResponsesInput(messages: ChatMessage[]): unknown[] {
+  return messages.map((m) => ({
+    role: m.role,
+    content: typeof m.content === 'string'
+      ? [{ type: 'input_text', text: m.content }]
+      : m.content.map((part) => part.type === 'text'
+        ? { type: 'input_text', text: part.text }
+        : { type: 'input_image', image_url: part.image_url.url }),
+  }))
+}
+
+/** Chat Completions 消息 → Anthropic Messages（system 抽到顶层，图片走 source.url） */
+function toAnthropic(messages: ChatMessage[]): { system?: string; messages: unknown[] } {
+  const system = messages
+    .filter((m) => m.role === 'system')
+    .map((m) => typeof m.content === 'string'
+      ? m.content
+      : m.content.map((p) => p.type === 'text' ? p.text : '').join(''))
+    .filter(Boolean)
+    .join('\n')
+  const rest = messages.filter((m) => m.role !== 'system').map((m) => ({
+    role: m.role === 'assistant' ? 'assistant' : 'user',
+    content: typeof m.content === 'string'
+      ? m.content
+      : m.content.map((part) => part.type === 'text'
+        ? { type: 'text', text: part.text }
+        : { type: 'image', source: { type: 'url', url: part.image_url.url } }),
+  }))
+  return { ...(system ? { system } : {}), messages: rest }
+}
+
+interface BuiltRequest {
+  path: string
+  headers: Record<string, string>
+  body: Record<string, unknown>
+}
+
+/** 按协议拼端点路径、认证头与请求体；三协议共用同一超时/错误/SSE 框架 */
+function buildRequest(
+  protocol: LlmProtocol,
+  apiKey: string | undefined,
+  model: string,
+  messages: ChatMessage[],
+  temperature: number | undefined,
+  maxTokens: number | undefined,
+  stream: boolean,
+): BuiltRequest {
+  if (protocol === 'responses') {
+    return {
+      path: '/responses',
+      headers: headers(apiKey),
+      body: {
+        model,
+        input: toResponsesInput(messages),
+        ...(Number.isFinite(temperature) ? { temperature } : {}),
+        ...(maxTokens ? { max_output_tokens: maxTokens } : {}),
+        ...(stream ? { stream: true } : {}),
+      },
+    }
+  }
+  if (protocol === 'messages') {
+    // Anthropic 认证走 x-api-key + anthropic-version，不能用 Bearer
+    const h = headers(apiKey)
+    delete h['authorization']
+    h['x-api-key'] = apiKey ?? ''
+    h['anthropic-version'] = '2023-06-01'
+    return {
+      path: '/messages',
+      headers: h,
+      body: {
+        model,
+        // Messages API 的 max_tokens 必填，未指定时给安全默认值
+        max_tokens: maxTokens ?? 1024,
+        ...toAnthropic(messages),
+        ...(Number.isFinite(temperature) ? { temperature } : {}),
+        ...(stream ? { stream: true } : {}),
+      },
+    }
+  }
+  return {
+    path: '/chat/completions',
+    headers: headers(apiKey),
+    body: { model, messages, temperature, max_tokens: maxTokens, stream },
+  }
+}
+
+/** 三协议响应归一：正文 / 模型 / token 双命名 / 思考链 */
+function parseTextResponse(protocol: LlmProtocol, json: unknown, fallbackModel: string): ChatResponse {
+  const root = asRecord(json) ?? {}
+  const usageRaw = asRecord(root['usage'])
+  const usage = usageRaw
+    ? {
+        promptTokens: typeof usageRaw['prompt_tokens'] === 'number'
+          ? usageRaw['prompt_tokens']
+          : typeof usageRaw['input_tokens'] === 'number' ? usageRaw['input_tokens'] : undefined,
+        completionTokens: typeof usageRaw['completion_tokens'] === 'number'
+          ? usageRaw['completion_tokens']
+          : typeof usageRaw['output_tokens'] === 'number' ? usageRaw['output_tokens'] : undefined,
+      }
+    : undefined
+  const model = asString(root['model']) || fallbackModel
+
+  if (protocol === 'responses') {
+    let content = ''
+    let reasoning = ''
+    for (const item of asArray(root['output'])) {
+      const rec = asRecord(item)
+      if (!rec) continue
+      if (rec['type'] === 'reasoning') {
+        for (const p of asArray(rec['content'])) reasoning += asString(asRecord(p)?.['reasoning_text'])
+        for (const s of asArray(rec['summary'])) reasoning += asString(asRecord(s)?.['summary_text'])
+      } else if (rec['type'] === 'message') {
+        for (const p of asArray(rec['content'])) {
+          const part = asRecord(p)
+          if (part && part['type'] === 'output_text') content += asString(part['text'])
+        }
+      }
+    }
+    return { content, model, usage, reasoning: reasoning || undefined }
+  }
+  if (protocol === 'messages') {
+    let content = ''
+    for (const p of asArray(root['content'])) {
+      const part = asRecord(p)
+      if (part && part['type'] === 'text') content += asString(part['text'])
+    }
+    return { content, model, usage }
+  }
+  const first = asRecord(asArray(root['choices'])[0])
+  const message = asRecord(first?.['message']) ?? {}
+  const reasoning = message['reasoning_content'] ?? message['reasoning']
+  return {
+    content: asString(message['content']),
+    model,
+    usage,
+    reasoning: typeof reasoning === 'string' ? reasoning : undefined,
+  }
+}
+
+/** 三协议 SSE 增量归一：chat delta.content / responses output_text.delta / messages text_delta */
+async function parseSseStream(
+  protocol: LlmProtocol,
+  body: ReadableStream<Uint8Array>,
+  onDelta: ((delta: string) => void) | undefined,
+  fallbackModel: string,
+): Promise<ChatResponse> {
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let content = ''
+  let model = fallbackModel
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    let idx: number
+    while ((idx = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, idx).trim()
+      buffer = buffer.slice(idx + 1)
+      if (!line.startsWith('data:')) continue
+      const payload = line.slice(5).trim()
+      if (payload === '[DONE]') continue
+      try {
+        const chunk = asRecord(JSON.parse(payload))
+        if (!chunk) continue
+        if (asString(chunk['model'])) model = asString(chunk['model'])
+        let delta = ''
+        if (protocol === 'responses') {
+          if (chunk['type'] === 'response.output_text.delta') delta = asString(chunk['delta'])
+        } else if (protocol === 'messages') {
+          if (chunk['type'] === 'content_block_delta') {
+            const d = asRecord(chunk['delta'])
+            if (d && d['type'] === 'text_delta') delta = asString(d['text'])
+          }
+        } else {
+          const first = asRecord(asArray(chunk['choices'])[0])
+          delta = asString(asRecord(first?.['delta'])?.['content'])
+        }
+        if (delta) {
+          content += delta
+          onDelta?.(delta)
+        }
+      } catch {
+        // 非 JSON 心跳行，忽略
+      }
+    }
+  }
+  return { content, model }
+}
+
+/** 统一模型调用：按 provider.protocol 适配三协议，onDelta 存在时走 SSE 流式。
  *  模型优先级：req.model（工具自选）> provider.model（默认）> provider.fallbackModel（回退，
  *  由 chatWithFallback 展开为模型链依次尝试）。 */
 export async function chat(req: ChatRequest): Promise<ChatResponse> {
   const { provider, messages, apiKey, temperature, maxTokens, onDelta, signal } = req
   const model = req.model?.trim() || provider.model
   const stream = typeof onDelta === 'function'
+  const protocol = protocolOf(provider)
   // 单次请求硬超时：配置侧已做 1000~120000 校验，这里只防御非正数并允许单测用小值
   const timeoutMs = Number.isFinite(req.timeoutMs) ? Math.max(1, Math.floor(req.timeoutMs as number)) : DEFAULT_CHAT_TIMEOUT_MS
   const timeoutSignal = AbortSignal.timeout(timeoutMs)
   const activeSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal
-  const url = `${trimBase(provider.baseURL)}/chat/completions`
+  const built = buildRequest(protocol, apiKey, model, messages, temperature, maxTokens, stream)
+  const url = `${trimBase(provider.baseURL)}${built.path}`
   let res: Response
   try {
     res = await fetch(url, {
       method: 'POST',
-      headers: headers(apiKey),
+      headers: built.headers,
       signal: activeSignal,
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature,
-        max_tokens: maxTokens,
-        stream,
-      }),
+      body: JSON.stringify(built.body),
     })
   } catch (err) {
     const reason = networkReason(err)
@@ -113,73 +315,17 @@ export async function chat(req: ChatRequest): Promise<ChatResponse> {
     throw httpAppError(res.status, await res.text().catch(() => ''), url, model)
   }
 
-  if (!stream) {
-    const json = (await res.json()) as {
-      choices?: { message?: { content?: string } }[]
-      model?: string
-      usage?: { prompt_tokens?: number; completion_tokens?: number }
-    }
-    return {
-      content: json.choices?.[0]?.message?.content ?? '',
-      model: json.model ?? model,
-      usage: {
-        promptTokens: json.usage?.prompt_tokens,
-        completionTokens: json.usage?.completion_tokens,
-      },
-    }
-  }
-
   // D-V3：端点不支持 SSE 时（请求了 stream 但 content-type 是 JSON）降级为整包解析，
   // 避免 JSON 文本进 SSE 行解析后 content 为空导致回复空白；streamed=false 供 UI 标注
   const contentType = res.headers.get('content-type') ?? ''
-  if (!contentType.includes('text/event-stream')) {
-    const json = (await res.json()) as {
-      choices?: { message?: { content?: string } }[]
-      model?: string
-      usage?: { prompt_tokens?: number; completion_tokens?: number }
-    }
-    return {
-      content: json.choices?.[0]?.message?.content ?? '',
-      model: json.model ?? model,
-      usage: {
-        promptTokens: json.usage?.prompt_tokens,
-        completionTokens: json.usage?.completion_tokens,
-      },
-      streamed: false,
-    }
+  if (!stream || !contentType.includes('text/event-stream')) {
+    const parsed = parseTextResponse(protocol, await res.json(), model)
+    return stream ? { ...parsed, streamed: false } : parsed
   }
 
-  // SSE：data: {...} 行解析，[DONE] 结束
   const body = res.body
   if (!body) throw new Error('模型响应无内容流')
-  const reader = body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  let content = ''
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    let idx: number
-    while ((idx = buffer.indexOf('\n')) >= 0) {
-      const line = buffer.slice(0, idx).trim()
-      buffer = buffer.slice(idx + 1)
-      if (!line.startsWith('data:')) continue
-      const payload = line.slice(5).trim()
-      if (payload === '[DONE]') continue
-      try {
-        const chunk = JSON.parse(payload) as { choices?: { delta?: { content?: string } }[] }
-        const delta = chunk.choices?.[0]?.delta?.content
-        if (delta) {
-          content += delta
-          onDelta?.(delta)
-        }
-      } catch {
-        // 非 JSON 心跳行，忽略
-      }
-    }
-  }
-  return { content, model }
+  return parseSseStream(protocol, body, onDelta, model)
 }
 
 /**

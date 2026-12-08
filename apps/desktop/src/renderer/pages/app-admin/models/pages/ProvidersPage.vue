@@ -11,7 +11,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { CircleCheck, CircleClose } from '@element-plus/icons-vue'
 import { EmptyState, ConfirmDialog, FormGrid, FormHint, ListPagination } from '@sshk/ui-kit'
 import { format } from '@sshk/shared'
-import type { ProbeResult } from '@sshk/llm-gateway'
+import type { LlmCapabilities, ProbeResult } from '@sshk/llm-gateway'
 import { applyFallbackModels } from '../model-fallback'
 import { host } from '../host'
 import {
@@ -37,6 +37,18 @@ const formRules = computed(() => ({
 /** 弹框测试结果（含两阶段明细）；每次打开/切换预设清空，避免展示上一次的旧结论 */
 const testResult = ref<ProbeResult | null>(null)
 const testing = ref(false)
+/** 端点能力勾选项（协议/能力层元数据，台账#254 P1） */
+const capabilityKeys = ['vision', 'video', 'tools', 'reasoning'] as const
+type CapabilityKey = typeof capabilityKeys[number]
+const capsChecked = ref<CapabilityKey[]>([])
+function capsFrom(c?: LlmCapabilities): CapabilityKey[] {
+  return c ? capabilityKeys.filter((k) => c[k] === true) : []
+}
+function capsTo(keys: CapabilityKey[]): LlmCapabilities | undefined {
+  const result: LlmCapabilities = {}
+  for (const k of keys) result[k] = true
+  return Object.keys(result).length ? result : undefined
+}
 const saving = ref(false)
 const editingId = ref<string | null>(null)
 const form = ref<Provider & { apiKey: string }>({
@@ -49,13 +61,15 @@ function openCreate(): void {
   presetId.value = ''
   modelOptions.value = []
   testResult.value = null
-  Object.assign(form.value, { _id: '', name: '', kind: 'remote', baseURL: '', model: '', fallbackModel: '', maxRetries: 0, enabled: true, apiKey: '' })
+  capsChecked.value = []
+  Object.assign(form.value, { _id: '', name: '', kind: 'remote', baseURL: '', protocol: undefined, capabilities: undefined, model: '', fallbackModel: '', maxRetries: 0, enabled: true, apiKey: '' })
   dialogOpen.value = true
 }
 
 function openEdit(row: Provider): void {
   editingId.value = row._id
   testResult.value = null
+  capsChecked.value = capsFrom(row.capabilities)
   const matched = presets.value.find((p) => p.baseURL === row.baseURL)
   presetId.value = matched?.id ?? ''
   modelOptions.value = matched ? [...matched.models] : row.model ? [row.model] : []
@@ -72,12 +86,16 @@ function applyPreset(id: string): void {
     name: preset.name,
     kind: preset.kind,
     baseURL: preset.baseURL,
+    protocol: preset.protocol,
+    capabilities: preset.capabilities,
     model: preset.defaultModel || preset.models[0] || '',
     fallbackModel: '',
     maxRetries: 0,
     enabled: true,
     apiKey: '',
   })
+  capsChecked.value = capsFrom(preset.capabilities)
+  testResult.value = null
   modelOptions.value = [...preset.models]
 }
 
@@ -133,6 +151,8 @@ async function testDraft(): Promise<void> {
       name: form.value.name || '预览',
       kind: form.value.kind,
       baseURL: form.value.baseURL.trim(),
+      protocol: form.value.protocol,
+      capabilities: capsTo(capsChecked.value),
       model: form.value.model,
       fallbackModel: form.value.fallbackModel,
       maxRetries: form.value.maxRetries,
@@ -197,13 +217,15 @@ async function saveProvider(): Promise<void> {
     if (editingId.value) {
       const idx = providers.value.findIndex((p) => p._id === editingId.value)
       if (idx >= 0) {
-        const { apiKey, ...meta } = form.value
+        const { apiKey, ...metaRaw } = form.value
+        const meta = { ...metaRaw, capabilities: capsTo(capsChecked.value) }
         if (apiKey) await host.llm.setApiKey(meta._id, apiKey)
         providers.value[idx] = { ...providers.value[idx]!, ...meta }
       }
     } else {
       const id = newProviderId()
-      const { apiKey, ...meta } = form.value
+      const { apiKey, ...metaRaw } = form.value
+      const meta = { ...metaRaw, capabilities: capsTo(capsChecked.value) }
       if (apiKey) await host.llm.setApiKey(id, apiKey)
       providers.value.push({ ...meta, _id: id })
     }
@@ -414,6 +436,23 @@ watch(providers, () => {
             <el-form-item label="Base URL" prop="baseURL" class="full">
               <el-input clearable v-model="form.baseURL" placeholder="http://127.0.0.1:11434/v1" />
             </el-form-item>
+            <el-form-item label="API 协议" class="full">
+              <el-select v-model="form.protocol" style="width: 100%">
+                <el-option label="OpenAI Chat Completions（默认）" value="chat" />
+                <el-option label="OpenAI Responses（input / output_text）" value="responses" />
+                <el-option label="Anthropic Messages（x-api-key）" value="messages" />
+              </el-select>
+              <FormHint>决定请求端点与参数格式；不确定时保持默认。Agnes 三种协议均支持</FormHint>
+            </el-form-item>
+            <el-form-item label="端点能力" class="full">
+              <el-checkbox-group v-model="capsChecked">
+                <el-checkbox value="vision">图片输入</el-checkbox>
+                <el-checkbox value="video">视频输入</el-checkbox>
+                <el-checkbox value="tools">工具调用</el-checkbox>
+                <el-checkbox value="reasoning">推理思考链</el-checkbox>
+              </el-checkbox-group>
+              <FormHint>仅供界面提示与未来能力选择，不影响基础对话；不确定可留空</FormHint>
+            </el-form-item>
             <el-form-item label="模型名" prop="model" class="full">
               <div class="model-row">
                 <el-select
@@ -446,7 +485,7 @@ watch(providers, () => {
               <FormHint>调用优先级：工具自选 → 默认 → 回退模型；网络故障立即终止，HTTP 业务错误不重试</FormHint>
             </el-form-item>
             <el-form-item label="重试次数">
-              <el-input-number v-model="form.maxRetries" :min="0" :max="5" :step="1" :precision="0" style="width: 120px" />
+              <el-input-number v-model="form.maxRetries" :min="0" :max="5" :step="1" :precision="0" />
               <FormHint>仅 5xx 等服务端错误按此次数重试同一模型；网络故障/密钥错误不重试，0 表示不重试</FormHint>
             </el-form-item>
             <el-form-item label="apiKey" prop="apiKey" class="full">

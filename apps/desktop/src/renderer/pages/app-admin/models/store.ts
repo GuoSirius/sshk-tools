@@ -22,6 +22,10 @@ export interface Provider {
   name: string
   kind: 'local' | 'remote'
   baseURL: string
+  /** API 协议形态；缺省 chat（OpenAI Chat Completions） */
+  protocol?: 'chat' | 'responses' | 'messages'
+  /** 端点能力声明；仅供 UI 提示与未来能力选择 */
+  capabilities?: { vision?: boolean; video?: boolean; tools?: boolean; reasoning?: boolean }
   /** 默认模型名：调用链首位 */
   model: string
   /** 回退模型名：默认模型失败（含重试耗尽）后自动回退再试，可留空 */
@@ -37,6 +41,10 @@ export interface ModelPreset {
   name: string
   baseURL: string
   kind: 'local' | 'remote'
+  /** 预设推荐的 API 协议形态 */
+  protocol?: 'chat' | 'responses' | 'messages'
+  /** 预设声明的端点能力 */
+  capabilities?: { vision?: boolean; video?: boolean; tools?: boolean; reasoning?: boolean }
   defaultModel: string
   models: string[]
   hint?: string

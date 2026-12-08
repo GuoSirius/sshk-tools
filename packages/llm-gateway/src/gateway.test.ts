@@ -369,3 +369,151 @@ describe('chatWithFallback（模型链回退）', () => {
     }
   })
 })
+
+describe('三协议适配（台账#254 P1）', () => {
+  const originalFetch = globalThis.fetch
+
+  it('responses：请求用 input/max_output_tokens，正文取 output_text，思考链取 summary', async () => {
+    let call: { url: string; init: RequestInit } | undefined
+    globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      call = { url: String(url), init: init ?? {} }
+      return new Response(JSON.stringify({
+        model: 'agnes-3.0-pro',
+        output: [
+          { type: 'reasoning', summary: [{ summary_text: '想一想' }] },
+          { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '答案' }] },
+        ],
+        usage: { input_tokens: 10, output_tokens: 5 },
+      }), { status: 200 })
+    }) as typeof fetch
+    try {
+      const res = await chat({
+        provider: { ...provider, protocol: 'responses' },
+        messages: [{ role: 'system', content: '你是助手' }, { role: 'user', content: '你好' }],
+        maxTokens: 1024,
+      })
+      expect(res.content).toBe('答案')
+      expect(res.reasoning).toBe('想一想')
+      expect(res.usage?.promptTokens).toBe(10)
+      expect(res.usage?.completionTokens).toBe(5)
+      expect(call?.url).toBe('https://unit.test/v1/responses')
+      const body = JSON.parse(String(call?.init.body) ?? '{}') as Record<string, unknown>
+      expect(body['max_output_tokens']).toBe(1024)
+      expect(body['messages']).toBeUndefined()
+      const input = body['input'] as { role: string; content: { text?: string }[] }[]
+      expect(input[0]?.role).toBe('system')
+      expect(input[1]?.content[0]?.text).toBe('你好')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('messages：走 x-api-key + anthropic-version，system 抽到顶层，正文取 content[].text', async () => {
+    let call: { url: string; init: RequestInit } | undefined
+    globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      call = { url: String(url), init: init ?? {} }
+      return new Response(JSON.stringify({
+        model: 'claude-3',
+        content: [{ type: 'text', text: '来自 Messages' }],
+        usage: { input_tokens: 7, output_tokens: 3 },
+      }), { status: 200 })
+    }) as typeof fetch
+    try {
+      const res = await chat({
+        provider: { ...provider, protocol: 'messages' },
+        apiKey: 'sk-ant',
+        messages: [{ role: 'system', content: '简洁回答' }, { role: 'user', content: '你好' }],
+      })
+      expect(res.content).toBe('来自 Messages')
+      expect(res.usage?.promptTokens).toBe(7)
+      expect(call?.url).toBe('https://unit.test/v1/messages')
+      const h = call?.init.headers as Record<string, string>
+      expect(h['x-api-key']).toBe('sk-ant')
+      expect(h['anthropic-version']).toBe('2023-06-01')
+      expect(h['authorization']).toBeUndefined()
+      const body = JSON.parse(String(call?.init.body) ?? '{}') as Record<string, unknown>
+      expect(body['system']).toBe('简洁回答')
+      expect(body['max_tokens']).toBe(1024)
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('chat：兼容 reasoning_content 思考链', async () => {
+    globalThis.fetch = (async () => new Response(JSON.stringify({
+      choices: [{ message: { content: '正文', reasoning_content: '思考' } }],
+      model: 'test-model',
+    }), { status: 200 })) as typeof fetch
+    try {
+      const res = await chat({ provider, messages: [] })
+      expect(res.content).toBe('正文')
+      expect(res.reasoning).toBe('思考')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('responses 流式：解析 response.output_text.delta', async () => {
+    const sse = [
+      'data: {"type":"response.output_text.delta","delta":"你"}',
+      '',
+      'data: {"type":"response.output_text.delta","delta":"好"}',
+      '',
+      'data: [DONE]',
+      '',
+    ].join('\n')
+    globalThis.fetch = (async () => new Response(sse, {
+      status: 200, headers: { 'content-type': 'text/event-stream' },
+    })) as typeof fetch
+    try {
+      const deltas: string[] = []
+      const res = await chat({
+        provider: { ...provider, protocol: 'responses' },
+        messages: [{ role: 'user', content: 'hi' }],
+        onDelta: (d) => deltas.push(d),
+      })
+      expect(deltas.join('')).toBe('你好')
+      expect(res.content).toBe('你好')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('messages 流式：解析 content_block_delta.text_delta', async () => {
+    const sse = [
+      'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"OK"}}',
+      '',
+      'data: [DONE]',
+      '',
+    ].join('\n')
+    globalThis.fetch = (async () => new Response(sse, {
+      status: 200, headers: { 'content-type': 'text/event-stream' },
+    })) as typeof fetch
+    try {
+      const deltas: string[] = []
+      const res = await chat({
+        provider: { ...provider, protocol: 'messages' },
+        messages: [{ role: 'user', content: 'hi' }],
+        onDelta: (d) => deltas.push(d),
+      })
+      expect(deltas.join('')).toBe('OK')
+      expect(res.content).toBe('OK')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('非法 protocol 回落 chat 端点', async () => {
+    let url = ''
+    globalThis.fetch = (async (u: string | URL | Request) => {
+      url = String(u)
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200 })
+    }) as typeof fetch
+    try {
+      await chat({ provider: { ...provider, protocol: 'unknown' as never }, messages: [] })
+      expect(url).toBe('https://unit.test/v1/chat/completions')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+})

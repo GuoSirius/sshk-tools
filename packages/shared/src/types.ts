@@ -108,6 +108,10 @@ export interface LlmProviderInfo {
   model: string
   /** 回退模型名：默认模型失败后自动回退再试，可留空 */
   fallbackModel?: string
+  /** API 协议形态（缺省 chat）；内联联合避免 shared→llm-gateway 反向依赖 */
+  protocol?: 'chat' | 'responses' | 'messages'
+  /** 端点能力声明（只读元信息，不含密钥） */
+  capabilities?: { vision?: boolean; video?: boolean; tools?: boolean; reasoning?: boolean }
   enabled: boolean
   /** 是否已配置密钥（布尔标记，不含明文） */
   hasApiKey: boolean
