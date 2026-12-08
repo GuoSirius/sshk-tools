@@ -622,6 +622,7 @@ async function generate(): Promise<void> {
 .wizard-steps { margin-bottom: 0; }
 .wizard-section { margin-bottom: var(--sshk-gap-lg); }
 .section-title { font-weight: 600; margin: var(--sshk-gap-sm) 0 6px; }
+.wizard-section :deep(.el-form-item--label-right .el-form-item__label) { align-items: center; }
 .muted { opacity: 0.65; font-size: 12px; }
 .brand-reason { width: 100%; margin-top: 2px; }
 .scope-alert { margin-bottom: var(--sshk-gap-md); }

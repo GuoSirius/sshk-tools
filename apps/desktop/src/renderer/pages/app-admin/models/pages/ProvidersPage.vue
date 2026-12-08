@@ -1,15 +1,15 @@
 <script setup lang="ts">
 /**
  * 模型管理 · 模型配置页（P4-5 迁即重构）：Provider CRUD / 内置预设 / 连接测试 / 连通性列。
- * 页头由 AppAdminPage 统一提供（menus.ts PAGE_META「模型配置」），本页自管留白（var(--sshk-page-padding)）；
- * 表单区走 FormGrid，行内说明统一 FormHint；连通性为表格列（health 内存态）而非表单字段，
- * ConnectivityField（表单「测试连接+结果」形态）结构不适配，按敲板保持原列但语义色对齐。
+ * 页头由 AppAdminPage 统一提供（menus.ts PAGE_META「模型配置」）；列表区套 ListPageShell 四段式
+ * （筛选=快速预设条、操作=新增、表格、分页；台账#257 与其他列表页观感统一）；
+ * 表单区走 FormGrid，行内说明统一 FormHint，长说明走 LabelHint；连通性为表格列（health 内存态）。
  * 初始化走 state.ensureLoaded()（幂等）：壳直引 / AppAdminPage 直引两形态共用。
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { CircleCheck, CircleClose } from '@element-plus/icons-vue'
-import { EmptyState, ConfirmDialog, FormGrid, FormHint, LabelHint, ListPagination } from '@sshk/ui-kit'
+import { EmptyState, ConfirmDialog, FormGrid, FormHint, LabelHint, ListPagination, ListPageShell } from '@sshk/ui-kit'
 import { format } from '@sshk/shared'
 import type { LlmCapabilities, ProbeResult } from '@sshk/llm-gateway'
 import { applyFallbackModels } from '../model-fallback'
@@ -338,25 +338,29 @@ watch(providers, () => {
 </script>
 
 <template>
-  <div class="providers-page">
-    <div class="page-actions">
-      <el-button type="primary" size="small" @click="openCreate">新增 Provider</el-button>
-    </div>
-
-    <div v-if="presets.length" class="preset-bar">
-      <div class="preset-label">常用模型 · 一键预填（只需填 API Key）</div>
-      <div class="preset-list">
-        <el-button
-          v-for="p in presets"
-          :key="p.id"
-          size="small"
-          :title="p.hint ?? p.baseURL"
-          @click="quickAdd(p)"
-        >
-          {{ p.name }}
-        </el-button>
+  <ListPageShell>
+    <!-- 筛选栏位：快速预设（一键预填，只需填 API Key） -->
+    <template v-if="presets.length" #filter>
+      <div class="preset-bar">
+        <div class="preset-label">常用模型 · 一键预填（只需填 API Key）</div>
+        <div class="preset-list">
+          <el-button
+            v-for="p in presets"
+            :key="p.id"
+            size="small"
+            :title="p.hint ?? p.baseURL"
+            @click="quickAdd(p)"
+          >
+            {{ p.name }}
+          </el-button>
+        </div>
       </div>
-    </div>
+    </template>
+
+    <!-- 操作栏：居右（列表页规范） -->
+    <template #ops>
+      <el-button type="primary" size="small" @click="openCreate">新增 Provider</el-button>
+    </template>
 
     <EmptyState
       v-if="providers.length === 0"
@@ -415,14 +419,16 @@ watch(providers, () => {
       </el-table-column>
     </el-table>
 
-    <ListPagination
-      v-if="providers.length > 0"
-      v-model:page="listPage"
-      v-model:pageSize="listPageSize"
-      :total="providers.length"
-    />
+    <template v-if="providers.length > 0" #footer>
+      <ListPagination
+        v-model:page="listPage"
+        v-model:pageSize="listPageSize"
+        :total="providers.length"
+      />
+    </template>
+  </ListPageShell>
 
-    <el-dialog
+  <el-dialog
       v-model="dialogOpen"
       :title="editingId ? '编辑 Provider' : '新增 Provider'"
       width="680px"
@@ -505,13 +511,8 @@ watch(providers, () => {
                 <el-option v-for="m in modelOptions" :key="m" :label="m" :value="m" />
               </el-select>
             </el-form-item>
-            <el-form-item prop="maxRetries">
-              <template #label>重试次数<LabelHint detail="仅 5xx 等服务端错误按此次数重试同一模型；网络故障/密钥错误不重试，0 表示不重试" /></template>
-              <el-input-number v-model="form.maxRetries" :min="0" :max="5" :step="1" :precision="0" />
-            </el-form-item>
-            <el-form-item prop="timeoutMs">
-              <template #label>请求超时<LabelHint detail="Provider 级超时（毫秒，1000-120000）；留空则用全局「请求超时」配置，默认 30s" /></template>
-              <el-input-number v-model="form.timeoutMs" :min="1000" :max="120000" :step="1000" :precision="0" />
+            <el-form-item label="启用">
+              <el-switch v-model="form.enabled" />
             </el-form-item>
             <el-form-item label="apiKey" prop="apiKey" class="full">
               <div class="model-row">
@@ -539,9 +540,6 @@ watch(providers, () => {
                 </div>
               </div>
             </el-form-item>
-            <el-form-item label="启用">
-              <el-switch v-model="form.enabled" />
-            </el-form-item>
             <el-form-item v-if="testHistory.length" label="最近测试" class="full">
               <div class="history-list">
                 <div v-for="item in testHistory.slice(0, 5)" :key="item.id" class="history-item" :class="item.ok ? 'ok' : 'bad'">
@@ -552,6 +550,14 @@ watch(providers, () => {
                 </div>
                 <el-button size="small" text type="danger" @click="askClearHistory">清空历史</el-button>
               </div>
+            </el-form-item>
+            <el-form-item prop="maxRetries">
+              <template #label>重试次数<LabelHint detail="仅 5xx 等服务端错误按此次数重试同一模型；网络故障/密钥错误不重试，0 表示不重试" /></template>
+              <el-input-number v-model="form.maxRetries" :min="0" :max="5" :step="1" :precision="0" />
+            </el-form-item>
+            <el-form-item prop="timeoutMs">
+              <template #label>请求超时<LabelHint detail="Provider 级超时（毫秒，1000-120000）；留空则用全局「请求超时」配置，默认 30s" /></template>
+              <el-input-number v-model="form.timeoutMs" :min="1000" :max="120000" :step="1000" :precision="0" />
             </el-form-item>
           </FormGrid>
         </el-form>
@@ -569,21 +575,10 @@ watch(providers, () => {
       confirm-text="删除"
       @confirm="doRemove"
     />
-  </div>
 </template>
 
 <style scoped>
-/* P4-5 直引后自管留白：根容器吃满高度、内容超高整页滚动（与 .lp-page 同口径的 padding token） */
-.providers-page {
-  height: 100%;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: var(--sshk-page-padding);
-  overflow-y: auto;
-}
-.page-actions { display: flex; justify-content: flex-end; }
+/* 快速预设条（ListPageShell filter 槽位）：带边框的预填区，其余 .lp-* 布局间距由 theme.css 统一提供 */
 .preset-bar {
   border: 1px solid rgba(128,128,128,.25);
   border-radius: 6px;

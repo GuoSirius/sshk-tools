@@ -19,7 +19,7 @@ withDefaults(defineProps<{ detail?: string }>(), { detail: '' })
   display: inline-block;
   width: 14px;
   height: 14px;
-  margin-top: 8px;
+  /* margin-top: 8px; */
   margin-left: 4px;
   border: 1px solid currentColor;
   border-radius: 50%;
