@@ -3,10 +3,14 @@ import { AppError, IPC_CHANNELS } from '@sshk/shared'
 import { handleOk } from '../ipc-wrap'
 import { logger } from '../logger'
 import { recordUsage } from '../usage'
+import { MODEL_MANAGER_PRESETS } from '../modules/llm/presets-data'
 import type { IpcContext } from './context'
 
 /** LLM（P3-1 registerIpc 拆分：宿主能力，工具可依赖，应用不依赖工具） */
 export function registerLlmIpc(ctx: IpcContext): void {
+  // 快速预设：永远下发代码内默认清单，不读 app.modules.modelManager.modelPresets
+  // （老安装持久化的旧数组会覆盖新默认值，导致已替换的端点仍在下拉出现；台账#255）
+  handleOk(IPC_CHANNELS.llmPresets, () => MODEL_MANAGER_PRESETS)
   handleOk(IPC_CHANNELS.llmChat, (_event, provider: LlmProvider, messages: unknown, options?: { onDelta?: boolean; model?: string }) => {
     const p = ctx.readProvider(_event, provider)
     // 禁用拦截（2026-11-18）：应用级 Provider 被禁用后，即使渲染层缓存了元数据直连调用也拒绝

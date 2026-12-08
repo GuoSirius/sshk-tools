@@ -100,9 +100,17 @@ async function load(): Promise<void> {
   const saved = (await host.config.get('app.llm.providers')) as Provider[] | null
   providers.value = Array.isArray(saved) ? saved : []
   // CR-37（P1-6）：连通状态不再持久化（app.llm.health 双轨已清）——内存态随会话，测速结果本就是临时诊断信息
-  const rawPresets = (await host.config.get(configKey('modelPresets'))) as ModelPreset[] | null
+  // 快速预设走 llm:presets 主进程下发代码内默认清单（台账#255）：
+  // 不读持久化的 app.modules.modelManager.modelPresets——老安装的旧数组会覆盖新默认值，
+  // 导致已替换的端点仍在下拉出现；该配置键无写入口，纯静态数据
+  const rawPresets = (await host.llm.presets()) as unknown
   presets.value = Array.isArray(rawPresets)
-    ? rawPresets.filter((p) => p && typeof p.baseURL === 'string' && Array.isArray(p.models))
+    ? rawPresets.filter(
+        (p): p is ModelPreset =>
+          Boolean(p) && typeof p === 'object'
+          && typeof (p as ModelPreset).baseURL === 'string'
+          && Array.isArray((p as ModelPreset).models),
+      )
     : []
   // 记忆上次选择的模型（Provider）：下次进入对话调试保持同一选择
   const savedChat = (await host.config.get(configKey('chat.providerId'))) as string | null

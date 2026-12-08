@@ -108,6 +108,8 @@ const api = {
       ipcRenderer.on(IPC_CHANNELS.llmChat, listener)
       return () => { ipcRenderer.removeListener(IPC_CHANNELS.llmChat, listener) }
     },
+    /** 快速预设：主进程下发代码内默认清单（不读持久化旧值）；形状与 renderer ModelPreset 一致 */
+    presets: (): Promise<unknown> => invoke(IPC_CHANNELS.llmPresets),
     /** 保存 Provider 前也能用刚填的 key 探测；不传则读主进程 safeStorage */
     listModels: (provider: LlmProvider, apiKey?: string): Promise<string[]> =>
       invoke(IPC_CHANNELS.llmListModels, provider, apiKey),

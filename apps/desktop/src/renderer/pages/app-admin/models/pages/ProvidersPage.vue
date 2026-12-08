@@ -9,7 +9,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { CircleCheck, CircleClose } from '@element-plus/icons-vue'
-import { EmptyState, ConfirmDialog, FormGrid, FormHint, ListPagination } from '@sshk/ui-kit'
+import { EmptyState, ConfirmDialog, FormGrid, FormHint, LabelHint, ListPagination } from '@sshk/ui-kit'
 import { format } from '@sshk/shared'
 import type { LlmCapabilities, ProbeResult } from '@sshk/llm-gateway'
 import { applyFallbackModels } from '../model-fallback'
@@ -52,7 +52,7 @@ function capsTo(keys: CapabilityKey[]): LlmCapabilities | undefined {
 const saving = ref(false)
 const editingId = ref<string | null>(null)
 const form = ref<Provider & { apiKey: string }>({
-  _id: '', name: '', kind: 'remote', baseURL: '', model: '', fallbackModel: '', maxRetries: 0, enabled: true, apiKey: '',
+  _id: '', name: '', kind: 'remote', baseURL: '', protocol: 'chat', model: '', fallbackModel: '', maxRetries: 0, enabled: true, apiKey: '',
 })
 const testingId = ref<string | null>(null)
 
@@ -62,7 +62,7 @@ function openCreate(): void {
   modelOptions.value = []
   testResult.value = null
   capsChecked.value = []
-  Object.assign(form.value, { _id: '', name: '', kind: 'remote', baseURL: '', protocol: undefined, capabilities: undefined, model: '', fallbackModel: '', maxRetries: 0, enabled: true, apiKey: '' })
+  Object.assign(form.value, { _id: '', name: '', kind: 'remote', baseURL: '', protocol: 'chat', capabilities: undefined, model: '', fallbackModel: '', maxRetries: 0, enabled: true, apiKey: '' })
   dialogOpen.value = true
 }
 
@@ -73,7 +73,7 @@ function openEdit(row: Provider): void {
   const matched = presets.value.find((p) => p.baseURL === row.baseURL)
   presetId.value = matched?.id ?? ''
   modelOptions.value = matched ? [...matched.models] : row.model ? [row.model] : []
-  Object.assign(form.value, { ...row, fallbackModel: row.fallbackModel ?? '', maxRetries: row.maxRetries ?? 0, apiKey: '' })
+  Object.assign(form.value, { ...row, protocol: row.protocol ?? 'chat', fallbackModel: row.fallbackModel ?? '', maxRetries: row.maxRetries ?? 0, apiKey: '' })
   dialogOpen.value = true
 }
 
@@ -86,7 +86,7 @@ function applyPreset(id: string): void {
     name: preset.name,
     kind: preset.kind,
     baseURL: preset.baseURL,
-    protocol: preset.protocol,
+    protocol: preset.protocol ?? 'chat',
     capabilities: preset.capabilities,
     model: preset.defaultModel || preset.models[0] || '',
     fallbackModel: '',
@@ -491,7 +491,8 @@ watch(providers, () => {
               </div>
               <FormHint>「拉取模型列表」会真实请求该端点的 /models；端点不支持时可直接手动输入模型名</FormHint>
             </el-form-item>
-            <el-form-item label="回退模型">
+            <el-form-item prop="fallbackModel">
+              <template #label>回退模型<LabelHint detail="调用优先级：工具自选 → 默认 → 回退模型；网络故障立即终止，HTTP 业务错误不重试" /></template>
               <el-select
                 v-model="form.fallbackModel"
                 filterable
@@ -503,15 +504,14 @@ watch(providers, () => {
               >
                 <el-option v-for="m in modelOptions" :key="m" :label="m" :value="m" />
               </el-select>
-              <FormHint>调用优先级：工具自选 → 默认 → 回退模型；网络故障立即终止，HTTP 业务错误不重试</FormHint>
             </el-form-item>
-            <el-form-item label="重试次数">
+            <el-form-item prop="maxRetries">
+              <template #label>重试次数<LabelHint detail="仅 5xx 等服务端错误按此次数重试同一模型；网络故障/密钥错误不重试，0 表示不重试" /></template>
               <el-input-number v-model="form.maxRetries" :min="0" :max="5" :step="1" :precision="0" />
-              <FormHint>仅 5xx 等服务端错误按此次数重试同一模型；网络故障/密钥错误不重试，0 表示不重试</FormHint>
             </el-form-item>
-            <el-form-item label="请求超时">
-              <el-input-number v-model="form.timeoutMs" :min="1000" :max="120000" :step="1000" :precision="0" style="width: 150px" />
-              <FormHint>Provider 级超时（毫秒，1000-120000）；留空则用全局「请求超时」配置，默认 30s</FormHint>
+            <el-form-item prop="timeoutMs">
+              <template #label>请求超时<LabelHint detail="Provider 级超时（毫秒，1000-120000）；留空则用全局「请求超时」配置，默认 30s" /></template>
+              <el-input-number v-model="form.timeoutMs" :min="1000" :max="120000" :step="1000" :precision="0" />
             </el-form-item>
             <el-form-item label="apiKey" prop="apiKey" class="full">
               <div class="model-row">

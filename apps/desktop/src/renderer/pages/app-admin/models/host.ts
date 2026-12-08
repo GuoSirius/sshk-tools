@@ -8,6 +8,7 @@ import { createSafeHost } from '@sshk/ui-kit'
 export const host = createSafeHost({
   llm: {
     chat: C.llmChat,
+    presets: C.llmPresets,
     listModels: C.llmListModels,
     healthCheck: C.llmHealthCheck,
     test: C.llmTest,

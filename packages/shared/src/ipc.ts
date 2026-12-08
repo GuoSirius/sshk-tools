@@ -40,6 +40,8 @@ export const IPC_CHANNELS = {
   shareHubDeleteLogs: 'shareHub:deleteLogs',
   shareHubClearLogs: 'shareHub:clearLogs',
   llmChat: 'llm:chat',
+  /** 快速预设只下发代码内默认清单；不读持久化配置，避免老安装的旧端点残留（台账#255） */
+  llmPresets: 'llm:presets',
   llmListModels: 'llm:listModels',
   llmHealthCheck: 'llm:healthCheck',
   /** Provider 弹框「测试连接」：可用未保存的表单 Key/端点，临时值不落盘、不进日志 */
