@@ -520,8 +520,10 @@ export async function healthCheck(provider: LlmProvider, apiKey?: string): Promi
 }
 
 /**
- * Provider 连接探测（弹框「测试连接」，台账#254 P0）：
+ * Provider 连接探测（弹框「测试连接」，台账#254 P0；#256 补回退链）：
  * ① GET /models 拉取可用模型（失败不阻断）；② POST /chat/completions 真实对话验证。
+ * 对话验证与真实调用 chatWithFallback 同口径走模型链（默认 → 回退），但每个模型只试一次
+ * （不按重试次数放大，测试关注链路可用性而非抖动恢复）；超时=链路不通，换模型无意义，立即失败。
  * 永远返回结构化结果而非抛错——测试按钮必须能展示「哪里失败、为什么」。
  * 临时 apiKey 只经参数传入本次调用，不落盘、不进配置、不写日志。
  */
@@ -560,28 +562,45 @@ export async function probe(
   }
 
   const chatStarted = performance.now()
-  let chatStage: ProbeStage
+  const chain = [...new Set([model.trim() || provider.model, provider.fallbackModel?.trim() ?? ''].filter(Boolean))]
+  const attempts: string[] = []
+  // 防御初值：链去空后理论上非空，但 TS 无法证明循环体至少执行一次
+  let chatStage: ProbeStage = { ok: false, message: '对话探测未执行' }
   let reply = ''
-  try {
-    const res = await chat({
-      provider,
-      apiKey,
-      model: model.trim() || provider.model,
-      messages: [{ role: 'user', content: '请只回复 OK' }],
-      maxTokens: 32,
-      timeoutMs: timeout,
-    })
-    reply = res.content
-    chatStage = {
-      ok: true,
-      message: `对话成功（${res.model}）：${res.content.slice(0, 80) || '(空响应)'}`,
-      latencyMs: Math.round(performance.now() - chatStarted),
-    }
-  } catch (err) {
-    chatStage = {
-      ok: false,
-      message: err instanceof Error ? err.message : String(err),
-      latencyMs: Math.round(performance.now() - chatStarted),
+  for (let i = 0; i < chain.length; i++) {
+    const current = chain[i]!
+    const label = i === 0 ? '默认模型' : '回退模型'
+    try {
+      const res = await chat({
+        provider,
+        apiKey,
+        model: current,
+        messages: [{ role: 'user', content: '请只回复 OK' }],
+        maxTokens: 32,
+        timeoutMs: timeout,
+      })
+      reply = res.content
+      const viaFallback = i > 0 ? `（默认模型 ${chain[0]} 失败后回退成功）` : ''
+      chatStage = {
+        ok: true,
+        message: `对话成功（${res.model}）${viaFallback}：${res.content.slice(0, 80) || '(空响应)'}`,
+        latencyMs: Math.round(performance.now() - chatStarted),
+      }
+      break
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      attempts.push(`${label} ${current}：${msg}`)
+      // 与 chatWithFallback 同口径：超时=链路不通，换模型无意义，立即失败不再回退
+      if (err instanceof AppError && err.code === 'timeout') {
+        chatStage = { ok: false, message: msg, latencyMs: Math.round(performance.now() - chatStarted) }
+        break
+      }
+      if (i < chain.length - 1) continue
+      chatStage = {
+        ok: false,
+        message: attempts.length > 1 ? `模型链 ${chain.join(' → ')} 均失败：${attempts.join('；')}` : msg,
+        latencyMs: Math.round(performance.now() - chatStarted),
+      }
     }
   }
 

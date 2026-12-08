@@ -211,6 +211,60 @@ describe('probe（弹框测试连接）', () => {
       globalThis.fetch = originalFetch
     }
   })
+
+  it('默认模型业务失败后自动走回退模型（台账#256，与 chatWithFallback 同口径）', async () => {
+    const chatModels: string[] = []
+    globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).endsWith('/models')) return new Response(JSON.stringify({ data: [] }), { status: 200 })
+      const body = JSON.parse(String(init?.body) ?? '{}') as Record<string, unknown>
+      chatModels.push(String(body['model']))
+      if (body['model'] === 'm1') return new Response('quota exceeded', { status: 403 })
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'OK' } }], model: 'm2' }), { status: 200 })
+    }) as typeof fetch
+    try {
+      const res = await probe({ ...provider, fallbackModel: 'm2' }, 'sk-test', 'm1')
+      expect(chatModels).toEqual(['m1', 'm2'])
+      expect(res.ok).toBe(true)
+      expect(res.reply).toBe('OK')
+      expect(res.stages.chat.ok).toBe(true)
+      expect(res.stages.chat.message).toContain('回退成功')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('默认与回退模型均业务失败：合并两段原因返回，不抛错', async () => {
+    globalThis.fetch = (async (url: string | URL | Request) =>
+      String(url).endsWith('/models')
+        ? new Response(JSON.stringify({ data: [] }), { status: 200 })
+        : new Response('quota exceeded', { status: 403 })) as typeof fetch
+    try {
+      const res = await probe({ ...provider, fallbackModel: 'm2' }, 'sk-test', 'm1')
+      expect(res.ok).toBe(false)
+      expect(res.message).toContain('均失败')
+      expect(res.message).toContain('默认模型 m1')
+      expect(res.message).toContain('回退模型 m2')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('默认模型超时：链路不通，不再尝试回退模型', async () => {
+    let chatCalls = 0
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      if (String(url).endsWith('/models')) return new Response(JSON.stringify({ data: [] }), { status: 200 })
+      chatCalls++
+      return Promise.reject(new Error('connect ETIMEDOUT'))
+    }) as typeof fetch
+    try {
+      const res = await probe({ ...provider, fallbackModel: 'm2' }, 'sk-test', 'm1')
+      expect(chatCalls).toBe(1)
+      expect(res.ok).toBe(false)
+      expect(res.message).toContain('ETIMEDOUT')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
 })
 
 describe('chatWithFallback（模型链回退）', () => {
