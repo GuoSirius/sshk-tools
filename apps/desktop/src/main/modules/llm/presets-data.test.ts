@@ -17,7 +17,7 @@ describe('DEFAULT_PROVIDER_SEEDS（播种数据）', () => {
     ])
     expect(seeds[0]).toMatchObject({
       _id: 'prv_agnesai',
-      baseURL: 'https://apihub.agnes-ai.com/v1',
+      baseURL: 'https://api.agnes-ai.cn/v1',
       model: 'agnes-3.0-flash',
       enabled: true,
     })
@@ -34,7 +34,7 @@ describe('MODEL_MANAGER_PRESETS（快速预设 7 家）', () => {
   it('含常用端点与可选模型，且不含任何密钥字段', () => {
     expect(MODEL_MANAGER_PRESETS.length).toBeGreaterThanOrEqual(4)
     const agnes = MODEL_MANAGER_PRESETS.find((preset) => preset.id === 'agnes')
-    expect(agnes?.baseURL).toBe('https://apihub.agnes-ai.com/v1')
+    expect(agnes?.baseURL).toBe('https://api.agnes-ai.cn/v1')
     expect(agnes?.models).toContain('agnes-3.0-flash')
     expect(agnes?.models).toContain('agnes-3.0-pro')
     for (const preset of MODEL_MANAGER_PRESETS) {

@@ -13,7 +13,7 @@ describe('classifyNavigation（外链导航判定）', () => {
   })
 
   it('http(s) 外链判定为 external 并保留完整 URL', () => {
-    const url = 'https://apihub.agnes-ai.com/v1/chat/completions'
+    const url = 'https://api.agnes-ai.cn/v1/chat/completions'
     expect(classifyNavigation(url, APP_URL)).toEqual({ kind: 'external', url })
     expect(classifyNavigation('http://example.com/a?b=1#c', DEV_URL)).toEqual({
       kind: 'external', url: 'http://example.com/a?b=1#c',

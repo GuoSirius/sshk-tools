@@ -15,7 +15,7 @@ describe('IPC 参数脱壳（An object could not be cloned 回归）', () => {
   it('Vue 响应式 Proxy 脱壳后可被结构化克隆，且值不变', () => {
     const source = reactive({
       providers: [
-        { _id: 'prv_agnes', name: 'Agnes AI', baseURL: 'https://apihub.agnes-ai.com/v1', enabled: true },
+        { _id: 'prv_agnes', name: 'Agnes AI', baseURL: 'https://api.agnes-ai.cn/v1', enabled: true },
         { _id: 'prv_ollama', name: 'Ollama', baseURL: 'http://127.0.0.1:11434/v1', enabled: false },
       ],
       count: 2,
@@ -28,7 +28,7 @@ describe('IPC 参数脱壳（An object could not be cloned 回归）', () => {
     expect(() => structuredClone(plain)).not.toThrow()
     expect(plain).toEqual({
       providers: [
-        { _id: 'prv_agnes', name: 'Agnes AI', baseURL: 'https://apihub.agnes-ai.com/v1', enabled: true },
+        { _id: 'prv_agnes', name: 'Agnes AI', baseURL: 'https://api.agnes-ai.cn/v1', enabled: true },
         { _id: 'prv_ollama', name: 'Ollama', baseURL: 'http://127.0.0.1:11434/v1', enabled: false },
       ],
       count: 2,

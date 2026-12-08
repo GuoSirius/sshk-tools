@@ -15,7 +15,7 @@ export const DEFAULT_PROVIDER_SEEDS = [
     _id: 'prv_agnesai',
     name: 'Agnes AI',
     kind: 'remote' as const,
-    baseURL: 'https://apihub.agnes-ai.com/v1',
+    baseURL: 'https://api.agnes-ai.cn/v1',
     model: 'agnes-3.0-flash',
     enabled: true,
   },
@@ -26,7 +26,7 @@ export const MODEL_MANAGER_PRESETS = [
   {
     id: 'agnes',
     name: 'Agnes AI',
-    baseURL: 'https://apihub.agnes-ai.com/v1',
+    baseURL: 'https://api.agnes-ai.cn/v1',
     kind: 'remote' as const,
     defaultModel: 'agnes-3.0-flash',
     models: ['agnes-3.0-flash', 'agnes-3.0-pro'],
