@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, type Component } from 'vue'
-import { ArrowDown, ArrowRight } from '@element-plus/icons-vue'
+import { ArrowDown, ArrowRight, WarningFilled } from '@element-plus/icons-vue'
 import { CONTAINER_TYPES, validateModel, type FieldDef } from '../index'
 import { formatCssColor, inferColorFormat, parseCssColor, QUICK_COLORS, QUICK_COLOR_GROUPS, type ColorFormat } from '../color'
 import { RichTextEditor, type RichTextImageLibrary } from '@sshk/rich-text'
@@ -62,6 +62,22 @@ function toggleSection(key: string): void {
   if (next.has(key)) next.delete(key)
   else next.add(key)
   collapsedSections.value = next
+}
+
+/** 容器控件（repeater/table）折叠态：行数多时收起，纯运行时 UI 状态，不写模型、不影响导出（同 section 口径） */
+const collapsedContainers = ref<Set<string>>(new Set())
+function isContainerCollapsed(key: string): boolean {
+  return collapsedContainers.value.has(key)
+}
+function toggleContainer(key: string): void {
+  const next = new Set(collapsedContainers.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  collapsedContainers.value = next
+}
+/** 容器头吸顶偏移：按递归层级错开，避免多层容器吸顶时互相盖住 */
+function containerStickyTop(): string {
+  return `${(props.depth ?? 0) * 30}px`
 }
 
 const rows = computed<RenderRow[]>(() => {
@@ -400,73 +416,93 @@ function onPolish(f: FieldDef): void {
           </template>
           <!-- 重复块(repeater)：递归渲染行内字段；历史 list 已统一为 repeater -->
           <template v-else-if="f.type === 'repeater'">
-            <FormHint v-if="!canNest(f) && (f.itemFields?.length ?? 0) > 0">嵌套层级已达上限（3 层）</FormHint>
-            <div v-for="(row, i) in arrVal(f.key)" :key="i" class="list-row" :class="{ 'row-error': Object.keys(errors).some((k) => k.startsWith(`${f.key}.${i}.`)) }">
-              <div class="list-row-head">
-                <span>第 {{ i + 1 }} 行</span>
-                <el-button size="small" type="danger" text :disabled="readonly" @click="removeRow(f.key, i)">删除行</el-button>
-              </div>
-              <FormFieldRenderer
-                v-if="canNest(f)"
-                :fields="f.itemFields ?? []"
-                :model-value="(row as Record<string, unknown>) ?? {}"
-                :readonly="readonly"
-                :depth="(depth ?? 0) + 1"
-                :image-library="imageLibrary"
-                :rich-state-key-prefix="`${richStateKeyPrefix}${f.key}:${i}:`"
-                :image-field="imageField"
-                :image-state-key="imageStateKey"
-                :polishable="polishable"
-                :polish-loading="polishLoading"
-                @update:model-value="(v: Record<string, unknown>) => updateRow(f.key, i, v)"
-                @polish="onPolish"
-              />
+            <div class="container-head" :class="{ 'has-error': !!rowErr(f) }" :style="{ top: containerStickyTop() }" @click="toggleContainer(f.key)">
+              <el-icon class="ch-arrow"><ArrowDown v-if="!isContainerCollapsed(f.key)" /><ArrowRight v-else /></el-icon>
+              <span class="ch-title">{{ f.label }}</span>
+              <span class="ch-tag">动态列表</span>
+              <span class="ch-spacer"></span>
+              <span v-if="rowErr(f)" class="ch-error" :title="rowErr(f)"><el-icon><WarningFilled /></el-icon>校验未通过</span>
+              <span class="ch-count">{{ arrVal(f.key).length }}{{ f.maxRows ? ` / ${f.maxRows}` : '' }} 项</span>
             </div>
-            <el-button
-              size="small"
-              type="primary"
-              plain
-              :disabled="readonly || (!!f.maxRows && arrVal(f.key).length >= f.maxRows)"
-              @click="addRow(f)"
-            >
-              添加行{{ f.maxRows ? `（${arrVal(f.key).length}/${f.maxRows}）` : '' }}
-            </el-button>
+            <template v-if="!isContainerCollapsed(f.key)">
+              <FormHint v-if="!canNest(f) && (f.itemFields?.length ?? 0) > 0">嵌套层级已达上限（3 层）</FormHint>
+              <div v-for="(row, i) in arrVal(f.key)" :key="i" class="list-row" :class="{ 'row-error': Object.keys(errors).some((k) => k.startsWith(`${f.key}.${i}.`)) }">
+                <div class="list-row-head">
+                  <span>第 {{ i + 1 }} 行</span>
+                  <el-button size="small" type="danger" text :disabled="readonly" @click="removeRow(f.key, i)">删除行</el-button>
+                </div>
+                <FormFieldRenderer
+                  v-if="canNest(f)"
+                  :fields="f.itemFields ?? []"
+                  :model-value="(row as Record<string, unknown>) ?? {}"
+                  :readonly="readonly"
+                  :depth="(depth ?? 0) + 1"
+                  :image-library="imageLibrary"
+                  :rich-state-key-prefix="`${richStateKeyPrefix}${f.key}:${i}:`"
+                  :image-field="imageField"
+                  :image-state-key="imageStateKey"
+                  :polishable="polishable"
+                  :polish-loading="polishLoading"
+                  @update:model-value="(v: Record<string, unknown>) => updateRow(f.key, i, v)"
+                  @polish="onPolish"
+                />
+              </div>
+              <el-button
+                size="small"
+                type="primary"
+                plain
+                :disabled="readonly || (!!f.maxRows && arrVal(f.key).length >= f.maxRows)"
+                @click="addRow(f)"
+              >
+                添加行{{ f.maxRows ? `（${arrVal(f.key).length}/${f.maxRows}）` : '' }}
+              </el-button>
+            </template>
           </template>
           <!-- 数据表格（列定义 columns，第一版平铺，单元格类型 input/url/richtext） -->
           <template v-else-if="f.type === 'table'">
-            <div v-for="(row, i) in arrVal(f.key)" :key="i" class="list-row" :class="{ 'row-error': Object.keys(errors).some((k) => k.startsWith(`${f.key}.${i}.`)) }">
-              <div class="list-row-head">
-                <span>第 {{ i + 1 }} 行</span>
-                <el-button size="small" type="danger" text :disabled="readonly" @click="removeRow(f.key, i)">删除行</el-button>
-              </div>
-              <div v-for="c in f.columns ?? []" :key="c.key" class="table-cell">
-                <div class="table-cell-label">{{ c.label }}<code>{{ c.key }}</code></div>
-                <RichTextEditor
-                  v-if="c.cellType === 'richtext'"
-                  :model-value="cellVal((row as Record<string, unknown>) ?? {}, c.key)"
-                  :readonly="readonly"
-                  :image-library="imageLibrary"
-                  :state-key="`${richStateKeyPrefix}${f.key}:${i}:${c.key}`"
-                  @update:model-value="(v: string) => updateRow(f.key, i, { ...((row as Record<string, unknown>) ?? {}), [c.key]: v })"
-                />
-                <el-input v-else clearable
-                  :model-value="cellVal((row as Record<string, unknown>) ?? {}, c.key)"
-                  :placeholder="c.cellType === 'url' ? '链接地址' : ''"
-                  :disabled="readonly"
-                  @update:model-value="(v: string) => updateRow(f.key, i, { ...((row as Record<string, unknown>) ?? {}), [c.key]: v })"
-                />
-                <div v-if="cellErr(f, i, c.key)" class="error-text">{{ cellErr(f, i, c.key) }}</div>
-              </div>
+            <div class="container-head" :class="{ 'has-error': !!rowErr(f) }" :style="{ top: containerStickyTop() }" @click="toggleContainer(f.key)">
+              <el-icon class="ch-arrow"><ArrowDown v-if="!isContainerCollapsed(f.key)" /><ArrowRight v-else /></el-icon>
+              <span class="ch-title">{{ f.label }}</span>
+              <span class="ch-tag">数据表格</span>
+              <span class="ch-spacer"></span>
+              <span v-if="rowErr(f)" class="ch-error" :title="rowErr(f)"><el-icon><WarningFilled /></el-icon>校验未通过</span>
+              <span class="ch-count">{{ arrVal(f.key).length }}{{ f.maxRows ? ` / ${f.maxRows}` : '' }} 行</span>
             </div>
-            <el-button
-              size="small"
-              type="primary"
-              plain
-              :disabled="readonly || (!!f.maxRows && arrVal(f.key).length >= f.maxRows)"
-              @click="addRow(f)"
-            >
-              添加行{{ f.maxRows ? `（${arrVal(f.key).length}/${f.maxRows}）` : '' }}
-            </el-button>
+            <template v-if="!isContainerCollapsed(f.key)">
+              <div v-for="(row, i) in arrVal(f.key)" :key="i" class="list-row" :class="{ 'row-error': Object.keys(errors).some((k) => k.startsWith(`${f.key}.${i}.`)) }">
+                <div class="list-row-head">
+                  <span>第 {{ i + 1 }} 行</span>
+                  <el-button size="small" type="danger" text :disabled="readonly" @click="removeRow(f.key, i)">删除行</el-button>
+                </div>
+                <div v-for="c in f.columns ?? []" :key="c.key" class="table-cell">
+                  <div class="table-cell-label">{{ c.label }}<code>{{ c.key }}</code></div>
+                  <RichTextEditor
+                    v-if="c.cellType === 'richtext'"
+                    :model-value="cellVal((row as Record<string, unknown>) ?? {}, c.key)"
+                    :readonly="readonly"
+                    :image-library="imageLibrary"
+                    :state-key="`${richStateKeyPrefix}${f.key}:${i}:${c.key}`"
+                    @update:model-value="(v: string) => updateRow(f.key, i, { ...((row as Record<string, unknown>) ?? {}), [c.key]: v })"
+                  />
+                  <el-input v-else clearable
+                    :model-value="cellVal((row as Record<string, unknown>) ?? {}, c.key)"
+                    :placeholder="c.cellType === 'url' ? '链接地址' : ''"
+                    :disabled="readonly"
+                    @update:model-value="(v: string) => updateRow(f.key, i, { ...((row as Record<string, unknown>) ?? {}), [c.key]: v })"
+                  />
+                  <div v-if="cellErr(f, i, c.key)" class="error-text">{{ cellErr(f, i, c.key) }}</div>
+                </div>
+              </div>
+              <el-button
+                size="small"
+                type="primary"
+                plain
+                :disabled="readonly || (!!f.maxRows && arrVal(f.key).length >= f.maxRows)"
+                @click="addRow(f)"
+              >
+                添加行{{ f.maxRows ? `（${arrVal(f.key).length}/${f.maxRows}）` : '' }}
+              </el-button>
+            </template>
           </template>
           <div v-if="strErr(f.key) && !isContainer(f)" class="error-text">{{ strErr(f.key) }}</div>
           <div v-if="rowErr(f) && isContainer(f)" class="error-text">{{ rowErr(f) }}</div>
@@ -505,6 +541,16 @@ function onPolish(f: FieldDef): void {
 .color-swatch:hover { transform: scale(1.15); }
 .color-swatch.is-transparent { position: relative; background: repeating-conic-gradient(#d0d0d0 0% 25%, #fff 0% 50%) 50% / 8px 8px; }
 .color-swatch.is-transparent::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--el-color-danger); transform: rotate(-45deg); }
+/* 容器控件折叠头：sticky 吸顶（top 由 depth 内联错层），滚动到很长列表时仍可一键折叠 */
+.container-head { position: sticky; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid rgba(128, 128, 128, 0.25); border-radius: 6px; background: var(--el-bg-color); cursor: pointer; user-select: none; font-size: 12px; }
+.container-head:hover { background: color-mix(in srgb, var(--el-color-primary) 8%, var(--el-bg-color)); }
+.container-head.has-error { border-color: var(--el-color-danger); }
+.ch-arrow { flex: none; }
+.ch-title { font-weight: 600; }
+.ch-tag { font-size: 11px; opacity: .6; padding-left: 6px; border-left: 1px solid var(--el-border-color-lighter); white-space: nowrap; }
+.ch-spacer { flex: 1; }
+.ch-error { display: inline-flex; align-items: center; gap: 3px; color: var(--el-color-danger); font-size: 11px; white-space: nowrap; }
+.ch-count { opacity: .7; white-space: nowrap; }
 .list-row { border: 1px solid rgba(128, 128, 128, 0.25); border-radius: 6px; padding: 8px 10px; }
 .list-row.row-error { border-color: var(--el-color-danger); }
 .list-row-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; opacity: .7; padding-bottom: 6px; }
