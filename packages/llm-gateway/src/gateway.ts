@@ -1,5 +1,5 @@
 import { AppError, type IpcErrorCode } from '@sshk/shared'
-import type { ChatMessage, ChatRequest, ChatResponse, HealthResult, LlmProtocol, LlmProvider, ProbeResult, ProbeStage } from './types.js'
+import type { ChatMessage, ChatRequest, ChatResponse, ChatTool, ChatToolCall, ChatToolChoice, HealthResult, LlmProtocol, LlmProvider, ProbeResult, ProbeStage } from './types.js'
 
 /** 网关默认超时（与 app.modules.modelManager.chatTimeoutMs 默认值一致） */
 export const DEFAULT_CHAT_TIMEOUT_MS = 30_000
@@ -98,7 +98,9 @@ function toResponsesInput(messages: ChatMessage[]): unknown[] {
       ? [{ type: 'input_text', text: m.content }]
       : m.content.map((part) => part.type === 'text'
         ? { type: 'input_text', text: part.text }
-        : { type: 'input_image', image_url: part.image_url.url }),
+        : part.type === 'image_url'
+          ? { type: 'input_image', image_url: part.image_url.url }
+          : { type: 'input_video', video_url: part.video_url.url }),
   }))
 }
 
@@ -117,7 +119,9 @@ function toAnthropic(messages: ChatMessage[]): { system?: string; messages: unkn
       ? m.content
       : m.content.map((part) => part.type === 'text'
         ? { type: 'text', text: part.text }
-        : { type: 'image', source: { type: 'url', url: part.image_url.url } }),
+        : part.type === 'image_url'
+          ? { type: 'image', source: { type: 'url', url: part.image_url.url } }
+          : { type: 'video', source: { type: 'url', url: part.video_url.url } }),
   }))
   return { ...(system ? { system } : {}), messages: rest }
 }
@@ -126,6 +130,22 @@ interface BuiltRequest {
   path: string
   headers: Record<string, string>
   body: Record<string, unknown>
+}
+
+/** OpenAI tools → Anthropic 工具格式（function 改为 name/description/input_schema） */
+function toAnthropicTools(tools: ChatTool[] | undefined): unknown[] | undefined {
+  return tools?.map((t) => ({
+    name: t.function.name,
+    ...(t.function.description ? { description: t.function.description } : {}),
+    input_schema: t.function.parameters ?? { type: 'object', properties: {} },
+  }))
+}
+
+/** OpenAI tool_choice → Anthropic（'required'→'any'，具名→tool） */
+function toAnthropicChoice(choice: ChatToolChoice | undefined): unknown | undefined {
+  if (!choice) return undefined
+  if (typeof choice === 'object') return { type: 'tool', name: choice.function.name }
+  return { type: choice === 'required' ? 'any' : 'auto' }
 }
 
 /** 按协议拼端点路径、认证头与请求体；三协议共用同一超时/错误/SSE 框架 */
@@ -137,7 +157,10 @@ function buildRequest(
   temperature: number | undefined,
   maxTokens: number | undefined,
   stream: boolean,
+  tools?: ChatTool[],
+  toolChoice?: ChatToolChoice,
 ): BuiltRequest {
+  const hasTools = Boolean(tools?.length)
   if (protocol === 'responses') {
     return {
       path: '/responses',
@@ -147,25 +170,26 @@ function buildRequest(
         input: toResponsesInput(messages),
         ...(Number.isFinite(temperature) ? { temperature } : {}),
         ...(maxTokens ? { max_output_tokens: maxTokens } : {}),
+        ...(hasTools ? { tools, ...(toolChoice ? { tool_choice: toolChoice } : {}) } : {}),
         ...(stream ? { stream: true } : {}),
       },
     }
   }
   if (protocol === 'messages') {
-    // Anthropic 认证走 x-api-key + anthropic-version，不能用 Bearer
     const h = headers(apiKey)
     delete h['authorization']
     h['x-api-key'] = apiKey ?? ''
     h['anthropic-version'] = '2023-06-01'
+    const choice = toAnthropicChoice(toolChoice)
     return {
       path: '/messages',
       headers: h,
       body: {
         model,
-        // Messages API 的 max_tokens 必填，未指定时给安全默认值
         max_tokens: maxTokens ?? 1024,
         ...toAnthropic(messages),
         ...(Number.isFinite(temperature) ? { temperature } : {}),
+        ...(hasTools ? { tools: toAnthropicTools(tools), ...(choice ? { tool_choice: choice } : {}) } : {}),
         ...(stream ? { stream: true } : {}),
       },
     }
@@ -173,11 +197,51 @@ function buildRequest(
   return {
     path: '/chat/completions',
     headers: headers(apiKey),
-    body: { model, messages, temperature, max_tokens: maxTokens, stream },
+    body: {
+      model,
+      messages,
+      temperature,
+      max_tokens: maxTokens,
+      stream,
+      ...(hasTools ? { tools, ...(toolChoice ? { tool_choice: toolChoice } : {}) } : {}),
+    },
   }
 }
 
-/** 三协议响应归一：正文 / 模型 / token 双命名 / 思考链 */
+/** 三协议工具调用归一：chat tool_calls / responses function_call / messages tool_use */
+function toolCallsFrom(parts: unknown[], protocol: LlmProtocol): ChatToolCall[] | undefined {
+  const calls: ChatToolCall[] = []
+  for (const raw of parts) {
+    const rec = asRecord(raw)
+    if (!rec) continue
+    if (protocol === 'responses') {
+      if (rec['type'] !== 'function_call') continue
+      calls.push({
+        id: asString(rec['call_id']) || asString(rec['id']),
+        type: 'function',
+        function: { name: asString(rec['name']), arguments: asString(rec['arguments']) },
+      })
+    } else if (protocol === 'messages') {
+      if (rec['type'] !== 'tool_use') continue
+      calls.push({
+        id: asString(rec['id']),
+        type: 'function',
+        function: { name: asString(rec['name']), arguments: JSON.stringify(rec['input'] ?? {}) },
+      })
+    } else {
+      if (rec['type'] !== 'function') continue
+      const fn = asRecord(rec['function']) ?? {}
+      calls.push({
+        id: asString(rec['id']),
+        type: 'function',
+        function: { name: asString(fn['name']), arguments: asString(fn['arguments']) },
+      })
+    }
+  }
+  return calls.length ? calls : undefined
+}
+
+/** 三协议响应归一：正文 / 模型 / token 双命名 / 思考链 / 工具调用 */
 function parseTextResponse(protocol: LlmProtocol, json: unknown, fallbackModel: string): ChatResponse {
   const root = asRecord(json) ?? {}
   const usageRaw = asRecord(root['usage'])
@@ -209,7 +273,7 @@ function parseTextResponse(protocol: LlmProtocol, json: unknown, fallbackModel: 
         }
       }
     }
-    return { content, model, usage, reasoning: reasoning || undefined }
+    return { content, model, usage, reasoning: reasoning || undefined, toolCalls: toolCallsFrom(asArray(root['output']), protocol) }
   }
   if (protocol === 'messages') {
     let content = ''
@@ -217,7 +281,7 @@ function parseTextResponse(protocol: LlmProtocol, json: unknown, fallbackModel: 
       const part = asRecord(p)
       if (part && part['type'] === 'text') content += asString(part['text'])
     }
-    return { content, model, usage }
+    return { content, model, usage, toolCalls: toolCallsFrom(asArray(root['content']), protocol) }
   }
   const first = asRecord(asArray(root['choices'])[0])
   const message = asRecord(first?.['message']) ?? {}
@@ -227,6 +291,24 @@ function parseTextResponse(protocol: LlmProtocol, json: unknown, fallbackModel: 
     model,
     usage,
     reasoning: typeof reasoning === 'string' ? reasoning : undefined,
+    toolCalls: toolCallsFrom(asArray(message['tool_calls']), protocol),
+  }
+}
+
+/** chat 流式 tool_calls 增量拼装：按 index 合并分片 id/name/arguments */
+function accumulateChatToolCalls(map: Map<string, ChatToolCall>, raw: unknown): void {
+  for (const tcRaw of asArray(raw)) {
+    const tc = asRecord(tcRaw)
+    if (!tc) continue
+    const key = String(typeof tc['index'] === 'number' ? tc['index'] : 0)
+    const cur = map.get(key) ?? { id: '', type: 'function' as const, function: { name: '', arguments: '' } }
+    if (asString(tc['id'])) cur.id = asString(tc['id'])
+    const fn = asRecord(tc['function'])
+    if (fn) {
+      if (asString(fn['name'])) cur.function.name += asString(fn['name'])
+      if (asString(fn['arguments'])) cur.function.arguments += asString(fn['arguments'])
+    }
+    map.set(key, cur)
   }
 }
 
@@ -242,6 +324,7 @@ async function parseSseStream(
   let buffer = ''
   let content = ''
   let model = fallbackModel
+  const toolCalls = new Map<string, ChatToolCall>()
   for (;;) {
     const { done, value } = await reader.read()
     if (done) break
@@ -260,14 +343,41 @@ async function parseSseStream(
         let delta = ''
         if (protocol === 'responses') {
           if (chunk['type'] === 'response.output_text.delta') delta = asString(chunk['delta'])
+          if (chunk['type'] === 'response.function_call_arguments.delta') {
+            const key = asString(chunk['item_id']) || '0'
+            const cur = toolCalls.get(key) ?? {
+              id: key, type: 'function' as const,
+              function: { name: asString(chunk['name']), arguments: '' },
+            }
+            cur.function.arguments += asString(chunk['delta'])
+            if (asString(chunk['name'])) cur.function.name = asString(chunk['name'])
+            toolCalls.set(key, cur)
+          }
         } else if (protocol === 'messages') {
-          if (chunk['type'] === 'content_block_delta') {
+          if (chunk['type'] === 'content_block_start') {
+            const cb = asRecord(chunk['content_block'])
+            if (cb && cb['type'] === 'tool_use') {
+              const key = String(typeof chunk['index'] === 'number' ? chunk['index'] : 0)
+              toolCalls.set(key, {
+                id: asString(cb['id']), type: 'function',
+                function: { name: asString(cb['name']), arguments: '' },
+              })
+            }
+          } else if (chunk['type'] === 'content_block_delta') {
             const d = asRecord(chunk['delta'])
             if (d && d['type'] === 'text_delta') delta = asString(d['text'])
+            if (d && d['type'] === 'input_json_delta') {
+              const key = String(typeof chunk['index'] === 'number' ? chunk['index'] : 0)
+              const cur = toolCalls.get(key) ?? { id: key, type: 'function' as const, function: { name: '', arguments: '' } }
+              cur.function.arguments += asString(d['partial_json'])
+              toolCalls.set(key, cur)
+            }
           }
         } else {
           const first = asRecord(asArray(chunk['choices'])[0])
-          delta = asString(asRecord(first?.['delta'])?.['content'])
+          const d = asRecord(first?.['delta'])
+          delta = asString(d?.['content'])
+          accumulateChatToolCalls(toolCalls, d?.['tool_calls'])
         }
         if (delta) {
           content += delta
@@ -278,22 +388,23 @@ async function parseSseStream(
       }
     }
   }
-  return { content, model }
+  return { content, model, toolCalls: toolCalls.size ? [...toolCalls.values()] : undefined }
 }
 
 /** 统一模型调用：按 provider.protocol 适配三协议，onDelta 存在时走 SSE 流式。
  *  模型优先级：req.model（工具自选）> provider.model（默认）> provider.fallbackModel（回退，
  *  由 chatWithFallback 展开为模型链依次尝试）。 */
 export async function chat(req: ChatRequest): Promise<ChatResponse> {
-  const { provider, messages, apiKey, temperature, maxTokens, onDelta, signal } = req
+  const { provider, messages, apiKey, temperature, maxTokens, onDelta, signal, tools, toolChoice } = req
   const model = req.model?.trim() || provider.model
   const stream = typeof onDelta === 'function'
   const protocol = protocolOf(provider)
-  // 单次请求硬超时：配置侧已做 1000~120000 校验，这里只防御非正数并允许单测用小值
-  const timeoutMs = Number.isFinite(req.timeoutMs) ? Math.max(1, Math.floor(req.timeoutMs as number)) : DEFAULT_CHAT_TIMEOUT_MS
+  // Provider 级超时优先于全局配置（台账#254 P2）；仍防御非正数并允许单测用小值
+  const configured = Number.isFinite(provider.timeoutMs) ? provider.timeoutMs : req.timeoutMs
+  const timeoutMs = Number.isFinite(configured) ? Math.max(1, Math.floor(configured as number)) : DEFAULT_CHAT_TIMEOUT_MS
   const timeoutSignal = AbortSignal.timeout(timeoutMs)
   const activeSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal
-  const built = buildRequest(protocol, apiKey, model, messages, temperature, maxTokens, stream)
+  const built = buildRequest(protocol, apiKey, model, messages, temperature, maxTokens, stream, tools, toolChoice)
   const url = `${trimBase(provider.baseURL)}${built.path}`
   let res: Response
   try {

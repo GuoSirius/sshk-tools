@@ -112,6 +112,8 @@ export interface LlmProviderInfo {
   protocol?: 'chat' | 'responses' | 'messages'
   /** 端点能力声明（只读元信息，不含密钥） */
   capabilities?: { vision?: boolean; video?: boolean; tools?: boolean; reasoning?: boolean }
+  /** Provider 级请求超时（ms），覆盖全局配置 */
+  timeoutMs?: number
   enabled: boolean
   /** 是否已配置密钥（布尔标记，不含明文） */
   hasApiKey: boolean

@@ -32,18 +32,36 @@ export interface LlmProvider {
   fallbackModel?: string
   /** 每个模型失败后的额外重试次数（网络抖动等瞬时错误），0-5，默认 0 */
   maxRetries?: number
+  /** Provider 级单次请求超时（ms），覆盖全局配置；非法值回落默认 */
+  timeoutMs?: number
   enabled: boolean
 }
 
-/** OpenAI 兼容多模态分片：文本 + 图片 data URI / URL */
+/** OpenAI 兼容多模态分片：文本 + 图片 URL + 视频 Data URI（Agnes 文档实测支持） */
 export type ChatContentPart =
   | { type: 'text'; text: string }
   | { type: 'image_url'; image_url: { url: string } }
+  | { type: 'video_url'; video_url: { url: string } }
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant'
-  /** 纯文本，或 vision 模型的 text / image_url 组合 */
+  /** 纯文本，或 vision/video 模型的 text / image_url / video_url 组合 */
   content: string | ChatContentPart[]
+}
+
+/** OpenAI 兼容工具定义（三协议共用，网关按协议转换字段格式） */
+export interface ChatTool {
+  type: 'function'
+  function: { name: string; description?: string; parameters?: Record<string, unknown> }
+}
+
+export type ChatToolChoice = 'auto' | 'none' | 'required' | { type: 'function'; function: { name: string } }
+
+/** 模型返回的工具调用（流式增量由网关拼装为完整对象） */
+export interface ChatToolCall {
+  id: string
+  type: 'function'
+  function: { name: string; arguments: string }
 }
 
 export interface ChatRequest {
@@ -55,6 +73,9 @@ export interface ChatRequest {
   messages: ChatMessage[]
   temperature?: number
   maxTokens?: number
+  /** 工具定义；端点不支持时忽略，不阻断纯文本对话 */
+  tools?: ChatTool[]
+  toolChoice?: ChatToolChoice
   /** SSE 回调；不传则走非流式 */
   onDelta?: (delta: string) => void
   signal?: AbortSignal
@@ -70,6 +91,8 @@ export interface ChatResponse {
   streamed?: boolean
   /** 推理模型思考链：chat 的 reasoning_content / responses 的 reasoning_text / summary */
   reasoning?: string
+  /** 模型发起的工具调用 */
+  toolCalls?: ChatToolCall[]
 }
 
 export interface HealthResult {

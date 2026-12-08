@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { AppError } from '@sshk/shared'
 import { chat, chatWithFallback, httpAppError, probe, resolveChatTimeoutMs } from './gateway'
-import type { LlmProvider } from './types'
+import type { ChatTool, LlmProvider } from './types'
 
 const provider: LlmProvider = {
   _id: 'prv_test',
@@ -512,6 +512,149 @@ describe('三协议适配（台账#254 P1）', () => {
     try {
       await chat({ provider: { ...provider, protocol: 'unknown' as never }, messages: [] })
       expect(url).toBe('https://unit.test/v1/chat/completions')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+})
+
+describe('P2 场景扩展（视频 / 工具调用 / Provider 级超时）', () => {
+  const originalFetch = globalThis.fetch
+  const weatherTool: ChatTool = {
+    type: 'function',
+    function: {
+      name: 'get_weather',
+      description: '查询天气',
+      parameters: { type: 'object', properties: { city: { type: 'string' } } },
+    },
+  }
+
+  it('chat：video_url 分片原样进入请求体', async () => {
+    let call: RequestInit | undefined
+    globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      call = init
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200 })
+    }) as typeof fetch
+    try {
+      await chat({
+        provider,
+        messages: [{ role: 'user', content: [
+          { type: 'text', text: '描述视频' },
+          { type: 'video_url', video_url: { url: 'data:video/mp4;base64,AAAA' } },
+        ] }],
+      })
+      const body = JSON.parse(String(call?.body) ?? '{}') as { messages: { content: { type: string }[] }[] }
+      expect(body['messages'][0]?.content[1]?.type).toBe('video_url')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('chat：tools/tool_choice 进入请求体并解析 tool_calls', async () => {
+    let call: RequestInit | undefined
+    globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      call = init
+      return new Response(JSON.stringify({
+        choices: [{ message: {
+          content: '',
+          tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'get_weather', arguments: '{"city":"北京"}' } }],
+        } }],
+        model: 'test-model',
+      }), { status: 200 })
+    }) as typeof fetch
+    try {
+      const res = await chat({
+        provider,
+        messages: [{ role: 'user', content: '北京天气' }],
+        tools: [weatherTool],
+        toolChoice: 'auto',
+      })
+      const body = JSON.parse(String(call?.body) ?? '{}') as Record<string, unknown>
+      expect(body['tools']).toEqual([weatherTool])
+      expect(body['tool_choice']).toBe('auto')
+      expect(res.toolCalls?.[0]?.function.name).toBe('get_weather')
+      expect(res.toolCalls?.[0]?.function.arguments).toBe('{"city":"北京"}')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('messages：工具转 input_schema，tool_use 解析为统一 toolCalls', async () => {
+    let call: RequestInit | undefined
+    globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      call = init
+      return new Response(JSON.stringify({
+        model: 'claude-3',
+        content: [
+          { type: 'text', text: '' },
+          { type: 'tool_use', id: 'toolu_1', name: 'get_weather', input: { city: '广州' } },
+        ],
+      }), { status: 200 })
+    }) as typeof fetch
+    try {
+      const res = await chat({
+        provider: { ...provider, protocol: 'messages' },
+        apiKey: 'sk-ant',
+        messages: [{ role: 'user', content: '广州天气' }],
+        tools: [weatherTool],
+        toolChoice: 'required',
+      })
+      const body = JSON.parse(String(call?.body) ?? '{}') as { tools: { input_schema?: unknown; name: string }[]; tool_choice: unknown }
+      expect(body['tools'][0]?.name).toBe('get_weather')
+      expect(body['tools'][0]?.input_schema).toBeDefined()
+      expect(body['tool_choice']).toEqual({ type: 'any' })
+      expect(res.toolCalls?.[0]?.id).toBe('toolu_1')
+      expect(res.toolCalls?.[0]?.function.arguments).toBe('{"city":"广州"}')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('chat 流式：tool_calls 分片拼装为完整 arguments', async () => {
+    const sse = [
+      'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_9","type":"function","function":{"name":"get_weather","arguments":""}}]}}]}',
+      '',
+      'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\\"city\\":"}}]}}]}',
+      '',
+      'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"上海\\"}"}}]}}]}',
+      '',
+      'data: [DONE]',
+      '',
+    ].join('\n')
+    globalThis.fetch = (async () => new Response(sse, {
+      status: 200, headers: { 'content-type': 'text/event-stream' },
+    })) as typeof fetch
+    try {
+      const deltas: string[] = []
+      const res = await chat({
+        provider,
+        messages: [{ role: 'user', content: '上海天气' }],
+        tools: [weatherTool],
+        onDelta: (d) => deltas.push(d),
+      })
+      expect(deltas.join('')).toBe('')
+      expect(res.toolCalls).toHaveLength(1)
+      expect(res.toolCalls?.[0]?.id).toBe('call_9')
+      expect(res.toolCalls?.[0]?.function.name).toBe('get_weather')
+      expect(res.toolCalls?.[0]?.function.arguments).toBe('{"city":"上海"}')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('Provider 级 timeoutMs 覆盖全局 req.timeoutMs', async () => {
+    globalThis.fetch = (async (_url, init) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new Error('The operation was aborted due to timeout')), { once: true })
+    })) as typeof fetch
+    try {
+      const err = await chat({
+        provider: { ...provider, timeoutMs: 25 },
+        messages: [],
+        timeoutMs: 5000,
+      }).catch((e: unknown) => e)
+      expect(err).toBeInstanceOf(AppError)
+      expect((err as AppError).code).toBe('timeout')
+      expect((err as Error).message).toContain('25ms')
     } finally {
       globalThis.fetch = originalFetch
     }

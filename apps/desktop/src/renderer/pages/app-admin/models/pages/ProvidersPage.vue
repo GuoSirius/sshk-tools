@@ -15,7 +15,7 @@ import type { LlmCapabilities, ProbeResult } from '@sshk/llm-gateway'
 import { applyFallbackModels } from '../model-fallback'
 import { host } from '../host'
 import {
-  providers, presets, health,
+  providers, presets, health, testHistory, pushTestHistory, clearTestHistory,
   persist, newProviderId, ensureLoaded,
   type Provider, type ModelPreset,
 } from '../store'
@@ -160,6 +160,14 @@ async function testDraft(): Promise<void> {
     }
     const result = await host.llm.test(draft, form.value.apiKey.trim() || undefined, form.value.model)
     testResult.value = result
+    pushTestHistory({
+      providerId: draft._id,
+      providerName: draft.name || '未命名',
+      model: form.value.model,
+      ok: result.ok,
+      message: result.message,
+      latencyMs: result.stages.chat.latencyMs,
+    })
     // 探测拉到的模型并入下拉，测试成功即可直接选，不必再点「拉取模型列表」
     if (result.models.length) {
       modelOptions.value = Array.from(new Set([...modelOptions.value, ...result.models]))
@@ -176,6 +184,19 @@ async function testDraft(): Promise<void> {
   } finally {
     testing.value = false
   }
+}
+
+/** 清空测试历史：危险操作二次确认（不设草稿态例外） */
+async function askClearHistory(): Promise<void> {
+  try {
+    await ElMessageBox.confirm(
+      '确定清空本次会话的测试历史？清空后不可恢复。',
+      '清空确认',
+      { type: 'warning', confirmButtonText: '确认清空', cancelButtonText: '取消', closeOnClickModal: false, closeOnPressEscape: false },
+    )
+  } catch { return }
+  clearTestHistory()
+  ElMessage.success('已清空测试历史')
 }
 
 async function saveProvider(): Promise<void> {
@@ -488,6 +509,10 @@ watch(providers, () => {
               <el-input-number v-model="form.maxRetries" :min="0" :max="5" :step="1" :precision="0" />
               <FormHint>仅 5xx 等服务端错误按此次数重试同一模型；网络故障/密钥错误不重试，0 表示不重试</FormHint>
             </el-form-item>
+            <el-form-item label="请求超时">
+              <el-input-number v-model="form.timeoutMs" :min="1000" :max="120000" :step="1000" :precision="0" style="width: 150px" />
+              <FormHint>Provider 级超时（毫秒，1000-120000）；留空则用全局「请求超时」配置，默认 30s</FormHint>
+            </el-form-item>
             <el-form-item label="apiKey" prop="apiKey" class="full">
               <div class="model-row">
                 <el-input
@@ -516,6 +541,17 @@ watch(providers, () => {
             </el-form-item>
             <el-form-item label="启用">
               <el-switch v-model="form.enabled" />
+            </el-form-item>
+            <el-form-item v-if="testHistory.length" label="最近测试" class="full">
+              <div class="history-list">
+                <div v-for="item in testHistory.slice(0, 5)" :key="item.id" class="history-item" :class="item.ok ? 'ok' : 'bad'">
+                  <span class="history-time">{{ item.at }}</span>
+                  <span>{{ item.providerName }} · {{ item.model }}</span>
+                  <span class="muted">{{ item.latencyMs ?? '-' }}ms</span>
+                  <span class="history-msg" :title="item.message">{{ item.message }}</span>
+                </div>
+                <el-button size="small" text type="danger" @click="askClearHistory">清空历史</el-button>
+              </div>
             </el-form-item>
           </FormGrid>
         </el-form>
@@ -577,4 +613,12 @@ watch(providers, () => {
 .test-result.bad { border-color: var(--el-color-danger); background: var(--el-color-danger-light-9); }
 .test-result-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .test-result-msg { white-space: pre-wrap; }
+.history-list { width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; }
+.history-item {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 11px; border: 1px solid rgba(128,128,128,.2);
+  border-radius: 4px; padding: 4px 6px;
+}
+.history-time { opacity: .6; flex: none; }
+.history-msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

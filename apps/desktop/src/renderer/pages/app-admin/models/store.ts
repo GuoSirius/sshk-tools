@@ -1,5 +1,5 @@
 import { computed, ref, watch } from 'vue'
-import { entityId } from '@sshk/shared'
+import { entityId, format } from '@sshk/shared'
 import { host } from './host'
 import { createTypingSmoothener } from './typing-smoothener'
 
@@ -26,6 +26,8 @@ export interface Provider {
   protocol?: 'chat' | 'responses' | 'messages'
   /** 端点能力声明；仅供 UI 提示与未来能力选择 */
   capabilities?: { vision?: boolean; video?: boolean; tools?: boolean; reasoning?: boolean }
+  /** Provider 级请求超时（ms），留空则用全局配置 */
+  timeoutMs?: number
   /** 默认模型名：调用链首位 */
   model: string
   /** 回退模型名：默认模型失败（含重试耗尽）后自动回退再试，可留空 */
@@ -51,6 +53,29 @@ export interface ModelPreset {
 }
 
 export interface HealthState { ok: boolean; message: string; at: string }
+
+/** 测试连接历史（台账#254 P2）：内存态，与 health 同口径，不写配置 */
+export interface TestHistoryItem {
+  id: string
+  providerId: string
+  providerName: string
+  model: string
+  ok: boolean
+  message: string
+  latencyMs?: number
+  at: string
+}
+export const testHistory = ref<TestHistoryItem[]>([])
+/** 最多保留 10 条，新记录置顶 */
+export function pushTestHistory(item: Omit<TestHistoryItem, 'id' | 'at'>): void {
+  testHistory.value = [
+    { ...item, id: entityId('tst'), at: format() },
+    ...testHistory.value,
+  ].slice(0, 10)
+}
+export function clearTestHistory(): void {
+  testHistory.value = []
+}
 
 // ── Provider 管理 ──
 export const providers = ref<Provider[]>([])

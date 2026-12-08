@@ -68,6 +68,7 @@ export function createLlmService(deps: LlmServiceDeps): LlmService {
         fallbackModel: p.fallbackModel,
         protocol: p.protocol,
         capabilities: p.capabilities,
+        timeoutMs: p.timeoutMs,
         enabled: p.enabled,
         // 只回布尔标记，绝不回明文；工具据此提示用户「需要去模型管理填 Key」
         hasApiKey: Boolean(currentSecrets()[p._id]),
