@@ -24,7 +24,10 @@ export function registerLlmIpc(ctx: IpcContext): void {
     const models = [...new Set([toolModel, p.model, p.fallbackModel ?? ''].map((m) => m.trim()).filter(Boolean))]
     const retries = Math.max(0, Math.min(5, Math.floor(Number(p.maxRetries) || 0)))
     // 网关偏好里已配置的「请求超时」此前无任何消费点，这里接通；非法值由 resolveChatTimeoutMs 回落默认
-    const timeoutMs = resolveChatTimeoutMs(ctx.services.config.get('app.modules.modelManager.chatTimeoutMs'))
+    // 台账#256 补：Provider 级超时优先于全局配置（与工具链 llm-service 同口径）
+    const timeoutMs = p.timeoutMs
+      ? resolveChatTimeoutMs(p.timeoutMs)
+      : resolveChatTimeoutMs(ctx.services.config.get('app.modules.modelManager.chatTimeoutMs'))
     // H3-3 埋点：chat 开始/完成/失败（模型链 + 耗时，不含任何密钥）
     const started = Date.now()
     let chunkNo = 0
@@ -108,8 +111,12 @@ export function registerLlmIpc(ctx: IpcContext): void {
     const p = ctx.readProvider(_event, provider)
     const fromForm = typeof apiKey === 'string' && apiKey.length > 0
     const key = fromForm ? (apiKey as string) : ctx.services.getApiKey(p._id ?? '')
+    // 台账#256：测试与真实调用同口径——Provider 级超时优先，留空用全局「请求超时」配置
+    const timeout = p.timeoutMs
+      ? resolveChatTimeoutMs(p.timeoutMs)
+      : resolveChatTimeoutMs(ctx.services.config.get('app.modules.modelManager.chatTimeoutMs'))
     const started = Date.now()
-    const result = await probe(p, key, typeof model === 'string' ? model : p.model)
+    const result = await probe(p, key, typeof model === 'string' ? model : p.model, timeout)
     logger.info('llm', `test name=${p.name} endpoint=${p.baseURL} ok=${result.ok} ${Date.now() - started}ms key=${fromForm ? '表单临时' : '已存'}`)
     return result
   })

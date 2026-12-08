@@ -265,6 +265,26 @@ describe('probe（弹框测试连接）', () => {
       globalThis.fetch = originalFetch
     }
   })
+
+  it('maxRetries 与 chatWithFallback 同口径：每模型重试 maxRetries 次后再回退', async () => {
+    const chatModels: string[] = []
+    globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).endsWith('/models')) return new Response(JSON.stringify({ data: [] }), { status: 200 })
+      const body = JSON.parse(String(init?.body) ?? '{}') as Record<string, unknown>
+      chatModels.push(String(body['model']))
+      if (body['model'] === 'm1') return new Response('bad gateway', { status: 502 })
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'OK' } }], model: 'm2' }), { status: 200 })
+    }) as typeof fetch
+    try {
+      const res = await probe({ ...provider, fallbackModel: 'm2', maxRetries: 2 }, 'sk-test', 'm1')
+      // m1 试 3 次（1 + 2 重试）后回退 m1... 链为 [m1, m2]，m1 共 3 次调用，随后 m2 成功
+      expect(chatModels).toEqual(['m1', 'm1', 'm1', 'm2'])
+      expect(res.ok).toBe(true)
+      expect(res.stages.chat.message).toContain('回退成功')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
 })
 
 describe('chatWithFallback（模型链回退）', () => {
