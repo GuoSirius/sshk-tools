@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { chat, chatWithFallback } from './gateway'
+import { AppError } from '@sshk/shared'
+import { chat, chatWithFallback, resolveChatTimeoutMs } from './gateway'
 import type { LlmProvider } from './types'
 
 const provider: LlmProvider = {
@@ -10,6 +11,16 @@ const provider: LlmProvider = {
   model: 'test-model',
   enabled: true,
 }
+
+describe('resolveChatTimeoutMs（配置归一化）', () => {
+  it('非法值回落默认、越界夹到面板 min/max、小数取整', () => {
+    expect(resolveChatTimeoutMs(undefined)).toBe(30_000)
+    expect(resolveChatTimeoutMs('abc')).toBe(30_000)
+    expect(resolveChatTimeoutMs(0)).toBe(1_000)
+    expect(resolveChatTimeoutMs(999_999)).toBe(120_000)
+    expect(resolveChatTimeoutMs(12_345.9)).toBe(12_345)
+  })
+})
 
 describe('llm-gateway（本地 mock fetch）', () => {
   it('非流式 chat 解析 choices', async () => {
@@ -65,6 +76,45 @@ describe('llm-gateway（本地 mock fetch）', () => {
     globalThis.fetch = (async () => new Response('nope', { status: 401 })) as typeof fetch
     try {
       await expect(chat({ provider, messages: [] })).rejects.toThrow('HTTP 401')
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
+  it('fetch failed（ETIMEDOUT 藏在 cause）→ AppError timeout，文案含端点/模型/原因', async () => {
+    const original = globalThis.fetch
+    globalThis.fetch = (async () => {
+      const err = new TypeError('fetch failed') as TypeError & { cause: unknown }
+      err.cause = Object.assign(new Error('connect ETIMEDOUT'), {
+        code: 'ETIMEDOUT',
+        cause: Object.assign(new Error('connect ETIMEDOUT 104.18.19.62:443'), { code: 'ETIMEDOUT' }),
+      })
+      throw err
+    }) as typeof fetch
+    try {
+      const err = await chat({ provider, messages: [] }).catch((e: unknown) => e)
+      expect(err).toBeInstanceOf(AppError)
+      expect((err as AppError).code).toBe('timeout')
+      const msg = (err as Error).message
+      expect(msg).toContain('https://unit.test/v1/chat/completions')
+      expect(msg).toContain('test-model')
+      expect(msg).toContain('ETIMEDOUT')
+      expect(msg).toContain('请求超时')
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
+  it('单次请求超时后抛 timeout（不再无限挂起）', async () => {
+    const original = globalThis.fetch
+    globalThis.fetch = (async (_url, init) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new Error('The operation was aborted due to timeout')), { once: true })
+    })) as typeof fetch
+    try {
+      const err = await chat({ provider, messages: [], timeoutMs: 20 }).catch((e: unknown) => e)
+      expect(err).toBeInstanceOf(AppError)
+      expect((err as AppError).code).toBe('timeout')
+      expect((err as Error).message).toContain('20ms')
     } finally {
       globalThis.fetch = original
     }
@@ -202,6 +252,26 @@ describe('chatWithFallback（模型链回退）', () => {
       expect(res.model).toBe('test-model')
       expect(log.urls).toHaveLength(1)
       await expect(chatWithFallback({ provider, messages: [] }, ['', '  '])).rejects.toThrow('模型链为空')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('网络类失败立即停止：不重试不回退，同一链路重试无意义', async () => {
+    let calls = 0
+    globalThis.fetch = (async () => {
+      calls++
+      throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } })
+    }) as typeof fetch
+    try {
+      const err = await chatWithFallback(
+        { provider: { ...provider, fallbackModel: 'fb' }, messages: [] },
+        ['m1', 'fb'],
+        3,
+      ).catch((e: unknown) => e)
+      expect(err).toBeInstanceOf(AppError)
+      expect((err as AppError).code).toBe('timeout')
+      expect(calls).toBe(1)
     } finally {
       globalThis.fetch = originalFetch
     }

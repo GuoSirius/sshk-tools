@@ -1,4 +1,4 @@
-import { chatWithFallback, healthCheck, listModels, type LlmProvider } from '@sshk/llm-gateway'
+import { chatWithFallback, healthCheck, listModels, resolveChatTimeoutMs, type LlmProvider } from '@sshk/llm-gateway'
 import { AppError, IPC_CHANNELS } from '@sshk/shared'
 import { handleOk } from '../ipc-wrap'
 import { logger } from '../logger'
@@ -19,17 +19,20 @@ export function registerLlmIpc(ctx: IpcContext): void {
     const toolModel = typeof options?.model === 'string' && options.model.trim() ? options.model.trim() : ''
     const models = [...new Set([toolModel, p.model, p.fallbackModel ?? ''].map((m) => m.trim()).filter(Boolean))]
     const retries = Math.max(0, Math.min(5, Math.floor(Number(p.maxRetries) || 0)))
+    // 网关偏好里已配置的「请求超时」此前无任何消费点，这里接通；非法值由 resolveChatTimeoutMs 回落默认
+    const timeoutMs = resolveChatTimeoutMs(ctx.services.config.get('app.modules.modelManager.chatTimeoutMs'))
     // H3-3 埋点：chat 开始/完成/失败（模型链 + 耗时，不含任何密钥）
     const started = Date.now()
     let chunkNo = 0
     let lastAt = 0
-    logger.info('llm', `chat start models=${models.join('→')}${options?.onDelta ? '（流式）' : ''}${retries ? ` retries=${retries}` : ''}`)
+    logger.info('llm', `chat start models=${models.join('→')} endpoint=${p.baseURL}${options?.onDelta ? '（流式）' : ''}${retries ? ` retries=${retries}` : ''} timeout=${timeoutMs}ms`)
     const streaming = Boolean(options?.onDelta) && Boolean(ctx.getMainWindow())
     const call = chatWithFallback(
       {
         provider: p,
         apiKey,
         messages: messages as never,
+        timeoutMs,
         // D-V3-1：delta 到达埋点（chunk 序号/大小/间隔），dev 控制台 + 日志落盘，
         // 用于核查「一下子输出」是端点聚合大分片还是非流式整包
         ...(streaming
@@ -68,7 +71,7 @@ export function registerLlmIpc(ctx: IpcContext): void {
         return res
       },
       (err) => {
-        logger.error('llm', `chat failed：${(err as Error).message}`)
+        logger.error('llm', `chat failed ${Date.now() - started}ms models=${models.join('→')} endpoint=${p.baseURL}：${(err as Error).message}`)
         recordUsage(ctx.services.repository, {
           providerId: p._id,
           providerName: p.name,

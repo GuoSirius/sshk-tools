@@ -1,4 +1,4 @@
-import { chatWithFallback, listModels, type LlmProvider } from '@sshk/llm-gateway'
+import { chatWithFallback, listModels, resolveChatTimeoutMs, type LlmProvider } from '@sshk/llm-gateway'
 import { AppError, type LlmProviderInfo, type ToolHostProviderChatRequest } from '@sshk/shared'
 import type { ConfigService, Repository } from '@sshk/repository'
 import { isProviderId } from './secret-ids'
@@ -87,6 +87,7 @@ export function createLlmService(deps: LlmServiceDeps): LlmService {
             messages: req.messages,
             temperature: req.temperature,
             maxTokens: req.maxTokens,
+            timeoutMs: resolveChatTimeoutMs(config.get('app.modules.modelManager.chatTimeoutMs')),
           },
           models,
           retries,

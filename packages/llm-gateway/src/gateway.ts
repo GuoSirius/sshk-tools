@@ -1,7 +1,40 @@
+import { AppError } from '@sshk/shared'
 import type { ChatRequest, ChatResponse, HealthResult, LlmProvider } from './types.js'
+
+/** 网关默认超时（与 app.modules.modelManager.chatTimeoutMs 默认值一致） */
+export const DEFAULT_CHAT_TIMEOUT_MS = 30_000
+/** 配置面板 min/max（module-config-groups.ts）在此收口，非法值回落默认而非让请求裸奔 */
+const MIN_CHAT_TIMEOUT_MS = 1_000
+const MAX_CHAT_TIMEOUT_MS = 120_000
+
+/** 配置值归一化：非数字/越界一律回落默认，避免坏配置让请求立刻超时或永久挂起 */
+export function resolveChatTimeoutMs(raw: unknown): number {
+  const n = Number(raw)
+  if (!Number.isFinite(n)) return DEFAULT_CHAT_TIMEOUT_MS
+  return Math.min(MAX_CHAT_TIMEOUT_MS, Math.max(MIN_CHAT_TIMEOUT_MS, Math.floor(n)))
+}
 
 function trimBase(url: string): string {
   return url.replace(/\/+$/, '')
+}
+
+/**
+ * Node fetch 把 ETIMEDOUT / ECONNREFUSED 放在 `cause`（还是 AggregateError），
+ * 顶层 message 只有 "fetch failed"——只匹配顶层会漏判并被当成「未预期异常」刷堆栈。
+ * 逐层展开 err → cause → cause.cause，取错误码与非泛化描述。
+ */
+function networkReason(err: unknown): string {
+  const parts: string[] = []
+  let cur: unknown = err
+  for (let depth = 0; depth < 4 && cur != null; depth++) {
+    const rec = cur as { code?: unknown; message?: unknown; cause?: unknown }
+    const code = typeof rec.code === 'string' ? rec.code : ''
+    if (code && !parts.includes(code)) parts.push(code)
+    const msg = cur instanceof Error ? cur.message : typeof rec.message === 'string' ? rec.message : ''
+    if (msg && !/^(fetch failed|timeout|aborted)$/i.test(msg) && !parts.includes(msg)) parts.push(msg)
+    cur = rec.cause
+  }
+  return parts.join(' / ') || (err instanceof Error ? err.message : String(err))
 }
 
 function headers(apiKey?: string): Record<string, string> {
@@ -17,18 +50,33 @@ export async function chat(req: ChatRequest): Promise<ChatResponse> {
   const { provider, messages, apiKey, temperature, maxTokens, onDelta, signal } = req
   const model = req.model?.trim() || provider.model
   const stream = typeof onDelta === 'function'
-  const res = await fetch(`${trimBase(provider.baseURL)}/chat/completions`, {
-    method: 'POST',
-    headers: headers(apiKey),
-    signal,
-    body: JSON.stringify({
-      model,
-      messages,
-      temperature,
-      max_tokens: maxTokens,
-      stream,
-    }),
-  })
+  // 单次请求硬超时：配置侧已做 1000~120000 校验，这里只防御非正数并允许单测用小值
+  const timeoutMs = Number.isFinite(req.timeoutMs) ? Math.max(1, Math.floor(req.timeoutMs as number)) : DEFAULT_CHAT_TIMEOUT_MS
+  const timeoutSignal = AbortSignal.timeout(timeoutMs)
+  const activeSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal
+  const url = `${trimBase(provider.baseURL)}/chat/completions`
+  let res: Response
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: headers(apiKey),
+      signal: activeSignal,
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature,
+        max_tokens: maxTokens,
+        stream,
+      }),
+    })
+  } catch (err) {
+    const reason = networkReason(err)
+    const timedOut = timeoutSignal.aborted || /ETIMEDOUT|TIMEOUT|abort/i.test(reason)
+    const hint = timedOut
+      ? `请求超过 ${timeoutMs}ms；请检查网络连通性，或在「模型管理 > 工具配置」调大「请求超时」`
+      : '请检查端点地址、网络与代理设置'
+    throw new AppError(`无法连接模型端点 ${url}（模型 ${model}）：${reason}。${hint}`, 'timeout')
+  }
   if (!res.ok) {
     const text = await res.text().catch(() => '')
     throw new Error(`模型请求失败 HTTP ${res.status}: ${text.slice(0, 300)}`)
@@ -133,6 +181,8 @@ export async function chatWithFallback(
       } catch (err) {
         lastErr = err
         if (emitted) throw err
+        // 网络/超时类失败：换模型或重试走的是同一条链路，立即失败避免多模型×重试叠加挂死
+        if (err instanceof AppError && err.code === 'timeout') throw err
         // attempt < maxAttempts 时重试同一模型；耗尽后跳出进入链上下一个模型
         if (attempt >= maxAttempts) break
       }

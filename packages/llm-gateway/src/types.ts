@@ -39,6 +39,8 @@ export interface ChatRequest {
   /** SSE 回调；不传则走非流式 */
   onDelta?: (delta: string) => void
   signal?: AbortSignal
+  /** 单次请求超时（ms）；不传用网关默认 30s。调用方从 app.modules.modelManager.chatTimeoutMs 注入 */
+  timeoutMs?: number
 }
 
 export interface ChatResponse {
