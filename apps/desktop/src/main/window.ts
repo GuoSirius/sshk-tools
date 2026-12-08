@@ -1,9 +1,10 @@
-import { BrowserWindow, app } from 'electron'
+import { BrowserWindow, app, shell } from 'electron'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { getEnvBool, IPC_CHANNELS } from '@sshk/shared'
 import { APP_RENDERER_URL } from './renderer-protocol'
 import { allowWindowDrop } from './win32-drop'
+import { classifyNavigation } from './external-link'
 import { logger } from './logger'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -122,6 +123,31 @@ export function createWindow(deps: WindowDeps): void {
   // dev 默认走 dev server http，SSHK_DEV_APP_PROTOCOL=1 时也走 app:// 便于同协议排查。
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   const devUseApp = deps.isDev && getEnvBool('SSHK_DEV_APP_PROTOCOL', false)
-  if (deps.isDev && devUrl && !devUseApp) void mainWindow.loadURL(devUrl)
-  else void mainWindow.loadURL(APP_RENDERER_URL)
+  const entryUrl = deps.isDev && devUrl && !devUseApp ? devUrl : APP_RENDERER_URL
+
+  // 外链拦截（台账 #251）：markdown / 错误文案里的 http(s) 链接一律交系统浏览器，
+  // 不在主窗口内导航覆盖当前应用；setWindowOpenHandler 兜住 target=_blank，新窗口请求同样拒绝。
+  // 必须在 loadURL 前注册，避免启动阶段点击漏网。
+  const handleNavigation = (url: string): boolean => {
+    const decision = classifyNavigation(url, entryUrl)
+    if (decision.kind === 'allow') return false
+    if (decision.kind === 'external') {
+      logger.info('app', `外链转系统浏览器：${decision.url}`)
+      void shell.openExternal(decision.url).catch((err: unknown) => {
+        logger.warn('app', `打开外部链接失败 ${decision.url}：${(err as Error).message}`)
+      })
+    } else {
+      logger.warn('app', `拦截非法导航：${url}`)
+    }
+    return true
+  }
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (handleNavigation(url)) event.preventDefault()
+  })
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    handleNavigation(url)
+    return { action: 'deny' }
+  })
+
+  void mainWindow.loadURL(entryUrl)
 }
