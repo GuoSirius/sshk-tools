@@ -42,9 +42,9 @@ function basename(p: string): string {
     <template v-if="activeTab">
       <div class="editor-toolbar">
         <FormHint inline>外置 css：渲染时 &lt;link&gt; 引入（就近链，越深优先级越高）</FormHint>
-        <el-button size="small" type="warning" plain :icon="MagicStick" :disabled="!canEdit" @click="emit('format', activeTab)">格式化</el-button>
-        <el-button size="small" type="primary" class="push-right" @click="emit('save', activeTab)">保存</el-button>
-        <el-button size="small" type="success" plain :disabled="!tabs.some((x) => x.dirty)" @click="emit('save-all')">保存全部</el-button>
+        <el-button size="small" type="warning" plain :icon="MagicStick" :disabled="!canEdit" class="push-right" @click="emit('format', activeTab)">格式化</el-button>
+        <el-button size="small" type="success" plain :disabled="!tabs.some((x) => x.dirty)" class="!ml-0" @click="emit('save-all')">保存全部</el-button>
+        <el-button size="small" type="primary" class="!ml-0" @click="emit('save', activeTab)">保存</el-button>
       </div>
       <CodeEditor
         :model-value="activeTab.content"

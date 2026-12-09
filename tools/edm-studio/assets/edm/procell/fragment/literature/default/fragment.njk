@@ -1,10 +1,12 @@
-<link rel="stylesheet" href="@system/css/reset.css"/>
-<link rel="stylesheet" href="@root/procell/css/standard-default.css"/>
-<link rel="stylesheet" href="./css/literature.css"/>
+<link rel="stylesheet" href="@system/css/reset.css" />
+<link rel="stylesheet" href="@root/procell/css/standard-default.css" />
+
 <table cellspacing="0" cellpadding="0" border="0">
   <colgroup>
-    <col width="{{ template.leftGap | default('10px', true) }}"/>
-    <col/> <col/> <col width="{{ template.rightGap | default('10px', true) }}"/>
+    <col width="{{ template.leftGap | default('10px', true) }}" />
+    <col />
+    <col />
+    <col width="{{ template.rightGap | default('10px', true) }}" />
   </colgroup>
   <tbody>
     <tr>
@@ -12,13 +14,13 @@
       <td colspan="2">
         <table cellspacing="0" cellpadding="0" border="0">
           <colgroup>
-            <col width="25%"/>
-          <col/>
+            <col width="25%" />
+            <col />
           </colgroup>
           <tbody class="align-top">
             <tr>
               <td rowspan="2" class="image-box pr-[12px]">
-                <img src="{{ coverImage }}"/>
+                <img src="{{ coverImage }}" />
               </td>
               <td class="h-[0px] pb-[24px]">
                 <a href="{{ literatureLink }}" class="decoration-none">
@@ -30,17 +32,20 @@
               <td>
                 <p class="mb-[12px]">
                   <strong>Publication Date:</strong>
-                  {{ publicationDate }}</p>
+                  {{ publicationDate }}
+                </p>
                 <p class="mb-[12px]">
                   <strong>Journal:</strong>
                   <i>{{ journal }}</i>
                 </p>
                 <p class="mb-[12px]">
                   <strong>Impact Factor:</strong>
-                  {{ impactFactor }}</p>
+                  {{ impactFactor }}
+                </p>
                 <p>
                   <strong>DOI:</strong>
-                  {{ doi }}</p>
+                  {{ doi }}
+                </p>
               </td>
             </tr>
           </tbody>
@@ -55,7 +60,8 @@
       <td></td>
       <td colspan="2">
         <strong>Keywords:</strong>
-        {{ literatureKeywords | safe }}</td>
+        {{ literatureKeywords | safe }}
+      </td>
       <td></td>
     </tr>
     <tr>
@@ -67,23 +73,31 @@
         <table cellspacing="0" cellpadding="0" border="0" class="table-dashed border-separate p-[16px]">
           <colgroup>
             {% if imageColumnWidth %}
-              <col width="{{ imageColumnWidth }}"/>
+            <col width="{{ imageColumnWidth }}" />
             {% endif %}
-            <col/>
+            <col />
           </colgroup>
           <tbody class="align-top">
             <tr>
               <td {% if imageColumnWidth %} colspan="2" {% endif %}></td>
             </tr>
             <tr>
-              <td {% if imageColumnWidth %} rowspan="2" {% endif %} {% if imageColumnWidth %} style="padding-right: 12px;" {% endif %} class="image-box align-middle {% if not imageColumnWidth %}pb-[12px] text-center{% endif %}">
+              <td
+                {% if imageColumnWidth %}
+                rowspan="2"
+                {% endif %}
+                {% if imageColumnWidth %}
+                style="padding-right: 12px;"
+                {% endif %}
+                class="image-box align-middle {% if not imageColumnWidth %}pb-[12px] text-center{% endif %}"
+              >
                 {% for item in detailImageLists %}
-                  <img src="{{ item }}"/>
+                <img src="{{ item }}" />
                 {% endfor %}
               </td>
               {% if not imageColumnWidth %}
-              </tr>
-              <tr>
+            </tr>
+            <tr>
               {% endif %}
               <td class="h-[0px] {% if abstractButtonLink %}pb-[24px]{% endif %}">
                 <p>{{ literatureAbstract | safe }}</p>
@@ -92,7 +106,7 @@
             <tr>
               <td class="{% if not imageColumnWidth %}text-center{% endif %}">
                 {% if abstractButtonLink %}
-                  <a href="{{ abstractButtonLink }}" class="button decoration-none">{{ abstractButtonText }}</a>
+                <a href="{{ abstractButtonLink }}" class="button decoration-none">{{ abstractButtonText }}</a>
                 {% endif %}
               </td>
             </tr>
@@ -105,14 +119,14 @@
       <td></td>
     </tr>
     {% if literatureSummary %}
-      <tr>
-        <td colspan="4" class="h-[24px]"></td>
-      </tr>
-      <tr>
-        <td></td>
-        <td colspan="2">{{ literatureSummary | safe }}</td>
-        <td></td>
-      </tr>
+    <tr>
+      <td colspan="4" class="h-[24px]"></td>
+    </tr>
+    <tr>
+      <td></td>
+      <td colspan="2">{{ literatureSummary | safe }}</td>
+      <td></td>
+    </tr>
     {% endif %}
     <tr>
       <td colspan="4" class="h-[24px]"></td>
@@ -120,8 +134,7 @@
     <tr>
       <td></td>
       <td colspan="2">
-        <span class="square-title">
-          <span class="title-mark title-mark-square"></span>Cited Product</span>
+        <span class="square-title"> <span class="title-mark title-mark-square"></span>Cited Product</span>
       </td>
       <td></td>
     </tr>
@@ -133,7 +146,8 @@
       <td colspan="2">
         <table cellspacing="0" cellpadding="0" border="0" class="table-stripe text-center">
           <colgroup>
-            <col/> <col width="30%"/>
+            <col />
+            <col width="30%" />
           </colgroup>
           <tbody>
             <tr>
@@ -141,14 +155,14 @@
               <td>Cat. No.</td>
             </tr>
             {% for it1 in citedProductLists %}
-              <tr {% if loop.index0 % 2 == 0 %} class="stripe-row" {% endif %}>
-                <td>
-                  <a href="{{ it1.link }}" class="text-link">{{ it1.name }}</a>
-                </td>
-                <td>
-                  <a href="{{ it1.link }}" class="text-link">{{ it1.catNo }}</a>
-                </td>
-              </tr>
+            <tr {% if loop.index0 % 2 == 0 %} class="stripe-row" {% endif %}>
+              <td>
+                <a href="{{ it1.link }}" class="text-link">{{ it1.name }}</a>
+              </td>
+              <td>
+                <a href="{{ it1.link }}" class="text-link">{{ it1.catNo }}</a>
+              </td>
+            </tr>
             {% endfor %}
           </tbody>
         </table>
@@ -161,8 +175,7 @@
     <tr>
       <td></td>
       <td colspan="2">
-        <span class="square-title">
-          <span class="title-mark title-mark-square"></span>Recommended for you</span>
+        <span class="square-title"> <span class="title-mark title-mark-square"></span>Recommended for you</span>
       </td>
       <td></td>
     </tr>
@@ -175,19 +188,19 @@
         <table cellspacing="0" cellpadding="0" border="0" class="table-stripe text-center">
           <colgroup>
             {% for it2 in recommendedProductLists %}
-              <col/>
+            <col />
             {% endfor %}
           </colgroup>
           <tbody class="align-top">
             <tr>
               {% for it3 in recommendedProductLists %}
-                <td>
-                  <a href="{{ it3.link }}" class="decoration-none text-link-hover">
-                    <img class="h-[108px]" src="{{ it3.image }}"/>
-                    <p>{{ it3.name }}</p>
-                    <p>Cat. No.: {{ it3.catNo }}</p>
-                  </a>
-                </td>
+              <td>
+                <a href="{{ it3.link }}" class="decoration-none text-link-hover">
+                  <img class="h-[108px]" src="{{ it3.image }}" />
+                  <p>{{ it3.name }}</p>
+                  <p>Cat. No.: {{ it3.catNo }}</p>
+                </a>
+              </td>
               {% endfor %}
             </tr>
           </tbody>

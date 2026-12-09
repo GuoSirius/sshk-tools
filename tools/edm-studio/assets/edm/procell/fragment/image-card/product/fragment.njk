@@ -1,5 +1,6 @@
 <link rel="stylesheet" href="@system/css/reset.css" />
 <link rel="stylesheet" href="@root/procell/css/standard-default.css" />
+
 <table cellspacing="0" cellpadding="0" border="0">
   <colgroup>
     <col width="{{ template.leftGap | default('10px', true) }}" />
@@ -37,7 +38,11 @@
             {% for item in lists %}
             <tr>
               <td rowspan="2" class="image-box pb-[5px] pr-[12px]">
-                <a {% if item.link %}href="{{ item.link }}"{% endif %} class="rounded-[5px] overflow-hidden">
+                <a
+                  {% if item.link %}href="{{ item.link }}"
+                  {% endif %}
+                  class="rounded-[5px] overflow-hidden"
+                >
                   <img src="{{ item.image }}" />
                 </a>
               </td>
@@ -53,7 +58,8 @@
               <td class="h-[0px] text-right pt-[8px] {% if not loop.last %}pb-[8px]{% endif %}">
                 {% if item.buttonText %}
                 <a
-                  {% if item.link %}href="{{ item.link }}"{% endif %}
+                  {% if item.link %}href="{{ item.link }}"
+                  {% endif %}
                   class="button-orange decoration-none text-center text-size-[14px] bg-secondary font-bold"
                   >{{ item.buttonText }}</a
                 >

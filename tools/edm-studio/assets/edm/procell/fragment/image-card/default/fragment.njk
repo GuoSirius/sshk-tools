@@ -1,5 +1,6 @@
 <link rel="stylesheet" href="@system/css/reset.css" />
 <link rel="stylesheet" href="@root/procell/css/standard-default.css" />
+
 <table cellspacing="0" cellpadding="0" border="0">
   <colgroup>
     <col width="{{ template.leftGap | default('10px', true) }}" />
@@ -37,7 +38,11 @@
             {% for item in lists %}
             <tr>
               <td rowspan="2" class="image-box pb-[5px] pr-[12px]">
-                <a {% if item.link %}href="{{ item.link }}"{% endif %} class="rounded-[5px] overflow-hidden">
+                <a
+                  {% if item.link %}href="{{ item.link }}"
+                  {% endif %}
+                  class="rounded-[5px] overflow-hidden"
+                >
                   <img src="{{ item.image }}" />
                 </a>
               </td>
@@ -46,7 +51,11 @@
                 <p class="text-size-[24px]"><strong>{{ item.title | safe }}</strong></p>
 
                 {% for desc in item.description %}
-                <p class="{% if loop.first %}pt-[8px]{% endif %} {% if not loop.last %}pb-[8px]{% endif %}">{{ desc.value | safe }}</p>
+                <p
+                  class="{% if loop.first %}pt-[8px]{% endif %} {% if not loop.last %}pb-[8px]{% endif %}"
+                >
+                  {{ desc.value | safe }}
+                </p>
                 {% endfor %}
               </td>
             </tr>

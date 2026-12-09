@@ -1,5 +1,6 @@
 <link rel="stylesheet" href="@system/css/reset.css" />
 <link rel="stylesheet" href="@root/elabscience/css/standard-default.css" />
+
 <table cellspacing="0" cellpadding="0" border="0">
   <colgroup>
     <col width="{{ template.leftGap | default('10px', true) }}" />
@@ -25,7 +26,13 @@
     <tr>
       <td></td>
       <td>
-        <table cellspacing="0" cellpadding="0" border="0" class="bg-gray rounded-[5px]" style="{% if backgroundColor %}background-color: {{ backgroundColor }};{% endif %}">
+        <table
+          cellspacing="0"
+          cellpadding="0"
+          border="0"
+          class="bg-gray rounded-[5px]"
+          style="{% if backgroundColor %}background-color: {{ backgroundColor }};{% endif %}"
+        >
           <colgroup>
             <col width="8px" />
             <col {% if imageColumnWidth %}width="{{ imageColumnWidth }}" {% endif %} />
@@ -41,7 +48,11 @@
             <tr>
               <td></td>
               <td rowspan="2" class="image-box pr-[12px]">
-                <a {% if item.link %}href="{{ item.link }}"{% endif %} class="rounded-[5px] overflow-hidden">
+                <a
+                  {% if item.link %}href="{{ item.link }}"
+                  {% endif %}
+                  class="rounded-[5px] overflow-hidden"
+                >
                   <img src="{{ item.image }}" />
                 </a>
               </td>
@@ -56,9 +67,13 @@
               <td></td>
               {% if item.buttonText %}
               <td class="text-right pt-[16px]">
-                <a {% if item.link %}href="{{ item.link }}"{% endif %}
-                  class="button font-bold decoration-none !bg-transparent border border-blue color-blue !rounded-[16px]">{{
-                  item.buttonText }}</a>
+                <a
+                  {% if item.link %}href="{{ item.link }}"
+                  {% endif %}
+                  class="button font-bold decoration-none !bg-transparent border border-blue color-blue !rounded-[16px]"
+                  >{{
+                  item.buttonText }}</a
+                >
               </td>
               {% else %}
               <td></td>

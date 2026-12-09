@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="@system/css/reset.css" />
 <link rel="stylesheet" href="@root/procell/css/standard-default.css" />
-<link rel="stylesheet" href="./css/banner.css" />
+
 <table cellspacing="0" cellpadding="0" border="0">
   <colgroup>
     <col width="{{ template.leftGap | default('10px', true) }}" />
@@ -16,7 +16,9 @@
     {% endif %}
     <tr>
       <td colspan="4" class="image-box">
-        {% if link %}<a href="{{ link }}" class="w-full"><img src="{{ image }}" class="w-full" /></a>{% else %}<img src="{{ image }}" class="w-full" />{% endif %}
+        {% if link %}<a href="{{ link }}" class="w-full"
+          ><img src="{{ image }}" class="w-full" /></a
+        >{% else %}<img src="{{ image }}" class="w-full" />{% endif %}
       </td>
     </tr>
     {% if bottomGap %}
