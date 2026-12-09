@@ -36,25 +36,24 @@ const PM = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
 
 function step(name, cmd, opts = {}) {
   console.log(`\n▶ ${name}`)
+  const started = Date.now()
+  // stdio:'inherit' 实时透传子进程输出：electron-builder 构建动辄十几分钟，
+  // 原 'pipe' + 结束才截尾打印会让全程静默，无法判断是否卡死（狼哥 2026-12-09 要求可观测）。
   const res = spawnSync(cmd[0], cmd.slice(1), {
     cwd: opts.cwd ?? root,
     env: opts.env ?? MIRRORS,
-    stdio: 'pipe',
-    encoding: 'utf8',
+    stdio: 'inherit',
     timeout: opts.timeout ?? 15 * 60_000,
     // Node 22 起 spawn .cmd 必须 shell:true（否则 exit null）
     shell: opts.shell ?? process.platform === 'win32',
   })
-  // 失败时截尾打印窗口放宽：electron-builder 堆栈深且错误头在数十行之前，10 行根本看不到真实报错
-  if (res.stdout?.trim()) console.log(res.stdout.trim().split('\n').slice(-8).join('\n'))
-  if (res.stderr?.trim() && res.status !== 0) {
-    console.error(res.stderr.trim().split('\n').slice(-40).join('\n'))
-  }
+  const secs = ((Date.now() - started) / 1000).toFixed(1)
+  // inherit 下 res.stdout/stderr 为 null（错误已直接打到控制台），失败看上方输出即可
   if (res.status !== 0) {
-    console.error(`\n✗ ${name} 失败（exit ${res.status}）`)
+    console.error(`\n✗ ${name} 失败（exit ${res.status}，耗时 ${secs}s），错误详见上方输出`)
     process.exit(res.status ?? 1)
   }
-  console.log(`✓ ${name} 完成`)
+  console.log(`✓ ${name} 完成（${secs}s）`)
 }
 
 // ① 确保 electron 二进制在位（避免 spawn ENOENT）
