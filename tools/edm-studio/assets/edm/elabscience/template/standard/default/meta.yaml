@@ -8,13 +8,11 @@ fields:
     label: 邮件主题
     required: false
     placeholder: 邮件标题
-    maxLength: 80
   - type: input
     key: preheader
     label: 预览摘要
     required: false
     placeholder: 收件箱预览文字
-    maxLength: 120
   - type: input
     key: leftGap
     label: 左侧间距
@@ -27,3 +25,4 @@ fields:
     required: false
     default: 10px
     placeholder: 页面右边留白空间
+
