@@ -1,0 +1,4 @@
+subject: 自定义邮件主题
+preheader: 自定义邮件摘要信息
+leftGap: 10px
+rightGap: 10px
