@@ -82,6 +82,15 @@ function selectorLabel(sel: SystemSelector): string {
   return `${sel.brandCode}/${sel.familyCode}${sel.versionDir ? `/${sel.versionDir}` : ''}`
 }
 
+/** 读版本目录内联样式 style.css（UI「样式」tab 真相源）；缺失返回空串 */
+async function readVersionStyle(dir: string): Promise<string> {
+  try {
+    return await fs.readFile(path.join(dir, 'style.css'), 'utf8')
+  } catch {
+    return ''
+  }
+}
+
 /** 读版本目录下的 njk 源文件内容；无源文件返回 null */
 async function readSourceOf(dir: string): Promise<string | null> {
   try {
@@ -162,7 +171,14 @@ export async function renderSystemPreview(
   }]
   const explicit = hasExplicitCssRefs(sources)
   if (!explicit) sources[0]!.fallbackCss = await collectSystemCssContent(root, sel)
-  const bundle = await resolveCssBundle({ sources, outputRoot: opts.outputRoot, unoEnabled: opts.unoEnabled })
+  // 版本内联样式恒作为最后注入项：显式模式下 fallbackCss 不生效，必须显式补进链路
+  const inlineStyles = await readVersionStyle(dir)
+  const bundle = await resolveCssBundle({
+    sources,
+    inlineStyles: inlineStyles ? [inlineStyles] : undefined,
+    outputRoot: opts.outputRoot,
+    unoEnabled: opts.unoEnabled,
+  })
   warnLinked(bundle.warnings)
   const html = bundle.htmls[0] ?? source
   const cssBundle = bundle.css
@@ -255,7 +271,17 @@ export async function renderSystemCompose(
     sources[0]!.fallbackCss = await collectSystemCssContent(root, templateSel)
     for (let i = 0; i < raw.length; i++) sources[i + 1]!.fallbackCss = await collectSystemCssContent(root, raw[i]!.selector)
   }
-  const bundle = await resolveCssBundle({ sources, outputRoot: opts.outputRoot, unoEnabled: opts.unoEnabled })
+  // 版本内联样式恒作为最后注入项（模板在前、片段在后）；显式模式下 fallbackCss 不生效，必须显式补进链路
+  const inlineStyles = [
+    await readVersionStyle(templateDir),
+    ...await Promise.all(raw.map((r) => readVersionStyle(versionDirOf(root, r.selector)))),
+  ].filter(Boolean)
+  const bundle = await resolveCssBundle({
+    sources,
+    inlineStyles: inlineStyles.length ? inlineStyles : undefined,
+    outputRoot: opts.outputRoot,
+    unoEnabled: opts.unoEnabled,
+  })
   warnLinked(bundle.warnings)
   const htmls = bundle.htmls
 

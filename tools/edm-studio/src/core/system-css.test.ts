@@ -66,6 +66,53 @@ describe('R5 renderSystemPreview', () => {
   })
 })
 
+describe('版本内联样式最后注入（显式 link 模式，2026-12-09 修复）', () => {
+  it('extends 继承链子模板 block 引入外链 css 时，版本 style.css 仍生效且优先级最高', async () => {
+    const root = tempEdm()
+    // 母版：head 有 block css 占位；子版本：extends 母版 + block 引入外链 css（replaces 母版块）
+    writeFile(join(root, 'css/reset.css'), '.reset{}')
+    writeFile(join(root, 'procell/css/standard-email.css'), '.email-only{color:blue}')
+    writeFile(join(root, 'procell/template/standard/default/template.njk'),
+      '<html><head><link rel="stylesheet" href="@system/css/reset.css">{% block css %}<link rel="stylesheet" href="@root/procell/css/standard-default.css">{% endblock %}</head><body>{{ slot_body | safe }}</body></html>')
+    writeFile(join(root, 'procell/template/standard/default/sample.yaml'), '{}')
+    writeFile(join(root, 'procell/template/standard/email/template.njk'),
+      '{% extends "@root/procell/template/standard/default/template.njk" %}{% block css %}<link rel="stylesheet" href="@root/procell/css/standard-email.css">{% endblock %}')
+    writeFile(join(root, 'procell/template/standard/email/sample.yaml'), '{}')
+    // 版本内联样式：与外链同选择器但更高优先级，必须最后注入
+    writeFile(join(root, 'procell/template/standard/email/style.css'), '.app{width:600px}')
+
+    const preview = await renderSystemPreview(
+      root,
+      { brandCode: 'procell', kind: 'template', familyCode: 'standard', versionDir: 'email' },
+    )
+    expect(preview.html).toContain('.email-only{color:blue}') // 子 block 新 css 生效
+    expect(preview.html).not.toContain('standard-default.css') // 外链 URI 已剥离
+    expect(preview.html).toContain('.app{width:600px}') // 版本 style.css 最后注入
+    // 顺序：外链 css 在前、style.css 在后（优先级最高）
+    expect(preview.html.indexOf('.email-only{color:blue}')).toBeLessThan(preview.html.indexOf('.app{width:600px}'))
+  })
+
+  it('组合预览：模板与片段的 style.css 都最后注入', async () => {
+    const root = tempEdm()
+    writeFile(join(root, 'css/reset.css'), '.reset{}')
+    writeFile(join(root, 'elab/template/standard/v1/template.njk'),
+      '<html><head><link rel="stylesheet" href="@system/css/reset.css"></head><body>{{ slot_body | safe }}</body></html>')
+    writeFile(join(root, 'elab/template/standard/v1/sample.yaml'), '{}')
+    writeFile(join(root, 'elab/template/standard/v1/style.css'), '.tpl-style{color:red}')
+    writeFile(join(root, 'elab/fragment/header/v1/fragment.njk'), '<div class="head">x</div>')
+    writeFile(join(root, 'elab/fragment/header/v1/sample.yaml'), '{}')
+    writeFile(join(root, 'elab/fragment/header/v1/style.css'), '.frag-style{color:blue}')
+
+    const html = (await renderSystemCompose(
+      root,
+      { brandCode: 'elab', kind: 'template', familyCode: 'standard', versionDir: 'v1' },
+      [{ selector: { brandCode: 'elab', kind: 'fragment', familyCode: 'header', versionDir: 'v1' }, slot: 'body' }],
+    )).html
+    expect(html).toContain('.tpl-style{color:red}')
+    expect(html).toContain('.frag-style{color:blue}')
+  })
+})
+
 describe('#212 模板数据固定语法（单渲/组合/片段侧同口径）', () => {
   const tplSel = { brandCode: 'elab', kind: 'template', familyCode: 'standard', versionDir: 'v1' }
   const fragSel = { brandCode: 'elab', kind: 'fragment', familyCode: 'header', versionDir: 'v1' }

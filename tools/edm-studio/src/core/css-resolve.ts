@@ -25,6 +25,12 @@ export interface CssResolveSource extends CssRefSource {
 
 export interface ResolveCssInput {
   sources: CssResolveSource[]
+  /**
+   * 版本级内联样式（<verDir>/style.css，UI「样式」tab 真相源），按 source 顺序最后注入（优先级最高）。
+   * 显式 link 与回退快照两种模式同序处理，内容级去重；不传则不注入。
+   * 四入口（单渲/组合/播种/邮件生成）一律显式传入，保证预览与生成同链同序。
+   */
+  inlineStyles?: readonly string[]
   /** 传入时注入 normalize.css + uno（框架自动注入两项；播种期不传，只存去重后的页面 css） */
   outputRoot?: string
   unoEnabled?: boolean
@@ -99,6 +105,22 @@ export async function resolveCssBundle(input: ResolveCssInput): Promise<ResolveC
     }
     resolved = { css: parts.join('\n\n'), htmls: sources.map((s) => stripCssLinks(s.html)), refs: [], warnings: [] }
   }
+
+  // 版本级内联样式最后注入（优先级最高）：显式/回退两模式同序，内容级去重。
+  // 回退快照（collectSystemCssContent）与邮件播种快照本就含 style.css——按 css 块
+  // （本链路统一以 \n\n 拼接）精确比对，已含则跳过；显式模式下 resolved.css 只有外链
+  // 内容，style.css 正常补入。不用 includes 子串判断，避免短规则命中长 css 被误删。
+  const inlineSeen = new Set<string>(
+    resolved.css.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean),
+  )
+  const inlineParts: string[] = []
+  for (const css of input.inlineStyles ?? []) {
+    const key = css.trim()
+    if (!key || inlineSeen.has(key)) continue
+    inlineSeen.add(key)
+    inlineParts.push(css)
+  }
+  if (inlineParts.length) resolved = { ...resolved, css: [resolved.css, ...inlineParts].filter(Boolean).join('\n\n') }
 
   if (!input.outputRoot) return resolved
 

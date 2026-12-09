@@ -56,6 +56,25 @@ describe('resolveCssBundle 单链路', () => {
     expect(bundle.htmls[0]).not.toContain('<link')
   })
 
+  it('版本内联样式最后注入（优先级最高）：显式模式补入、回退模式已含不重复', async () => {
+    const root = tempRoot()
+    put(path.join(root, 'css/shared.css'), '.shared{color:red}')
+    const c = ctx(root)
+    // 显式 link 模式：style.css 不在 link 链里，须由 inlineStyles 补入且排最后
+    const explicit = await resolveCssBundle({
+      sources: [{ html: '<link rel="stylesheet" href="@system/css/shared.css"><div>x</div>', ctx: c }],
+      inlineStyles: ['.version{width:600px}'],
+    })
+    expect(explicit.css).toBe('.shared{color:red}\n\n.version{width:600px}')
+
+    // 回退快照已含 style.css：再传 inlineStyles 不重复（内容级去重）
+    const fallback = await resolveCssBundle({
+      sources: [{ html: '<div>x</div>', ctx: c, fallbackCss: '.reset{}\n\n.version{width:600px}' }],
+      inlineStyles: ['.version{width:600px}'],
+    })
+    expect(fallback.css.match(/\.version\{width:600px\}/g)).toHaveLength(1)
+  })
+
   it('显式链与等价回退快照产出相同 css（预览 = 生成的共同基准）', async () => {
     const root = tempRoot()
     const shared = '.reset{margin:0}\n.comp{color:red}'

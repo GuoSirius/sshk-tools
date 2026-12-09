@@ -38,7 +38,14 @@ export function registerMailActions(ctx: EdmIpcContext, handlers: Map<string, Ac
   async function resolveEntitiesCss(
     entries: Array<{ entity: FragmentVersion | TemplateVersion; kind: 'fragment' | 'template' }>,
   ): Promise<{ css: string; htmls: string[]; metas: RenderMeta[]; roots?: TemplateRoots }> {
-    const points = entries.map(({ entity, kind }) => {
+    const readInlineStyle = async (versionDir: string): Promise<string> => {
+      try {
+        return await fs.readFile(path.join(versionDir, 'style.css'), 'utf8')
+      } catch {
+        return ''
+      }
+    }
+    const points = await Promise.all(entries.map(async ({ entity, kind }) => {
       const isCustom = entity.origin === 'custom'
       const sourceRoot = ctx.resolveContentRoot(isCustom ? 'custom' : 'system')
       // ID 口径统一走 parseVersionEntityId（2026-11-25 修复：旧前缀 'tpl'/'frg' 与实际
@@ -65,8 +72,10 @@ export function registerMailActions(ctx: EdmIpcContext, handlers: Map<string, Ac
           versionDir,
         },
         fallbackCss: entity.source.cssMode === 'inline' ? entity.source.css : undefined,
+        // 版本内联样式恒最后注入：显式 link 模式下播种快照不生效，需从版本目录补读
+        inlineStyle: await readInlineStyle(versionDir),
       }
-    })
+    }))
     const sources = points.map(({ kind, html, ctx: ctxArg, fallbackCss }) => ({
       html,
       ctx: ctxArg,
@@ -74,7 +83,13 @@ export function registerMailActions(ctx: EdmIpcContext, handlers: Map<string, Ac
       // 模板 extends 母版时 CSS 引用从展开后的完整 HTML 提取；fragment 不展开（其渲染不走 loader）
       extractHtml: kind === 'template' ? expandTemplateRefs(html, ctxArg as TemplateRoots) : undefined,
     }))
-    const bundle = await resolveCssBundle({ sources, outputRoot: ctx.outputRoot, unoEnabled: true })
+    const inlineStyles = points.map((p) => p.inlineStyle).filter(Boolean)
+    const bundle = await resolveCssBundle({
+      sources,
+      inlineStyles: inlineStyles.length ? inlineStyles : undefined,
+      outputRoot: ctx.outputRoot,
+      unoEnabled: true,
+    })
     for (const w of bundle.warnings) console.warn(`[edm] css 引用警告：${w}`)
     // 四级 meta 反查（修订 1/13）：真相源在磁盘 meta.yaml，与 css 共用推导出的版本目录
     const metas = await Promise.all(points.map(({ metaPoint }) => resolveRenderMeta(metaPoint)))

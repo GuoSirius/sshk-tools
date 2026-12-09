@@ -78,12 +78,20 @@ async function versionCss(
   html: string,
 ): Promise<string> {
   const selector = { brandCode, kind, familyCode, versionDir: dir }
+  const versionDir = path.join(root, brandCode, kind, familyCode, dir || 'default')
+  let inlineStyle = ''
+  try {
+    inlineStyle = await fs.readFile(path.join(versionDir, 'style.css'), 'utf8')
+  } catch {
+    /* 无 style.css 视为空 */
+  }
   const bundle = await resolveCssBundle({
     sources: [{
       html,
-      ctx: { sourceRoot: root, systemRoot, customRoot, versionDir: path.join(root, brandCode, kind, familyCode, dir || 'default') },
+      ctx: { sourceRoot: root, systemRoot, customRoot, versionDir },
       fallbackCss: await collectSystemCssContent(root, selector),
     }],
+    inlineStyles: inlineStyle ? [inlineStyle] : undefined,
   })
   for (const w of bundle.warnings) console.warn(`[edm] 播种 css 引用警告：${w}`)
   return bundle.css

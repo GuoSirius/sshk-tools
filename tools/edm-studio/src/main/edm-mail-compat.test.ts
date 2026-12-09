@@ -50,12 +50,21 @@ const COMPAT_WAIVERS: Record<string, string[]> = {
   // standard-default.css 是迁移进来的既有富样式资产：伪元素/伪类由 juice 全套选项承接，
   // 渐变均带 background-color 纯色回落，box-shadow/混合模式属渐进增强（与 reset.css / template.css 同一口径）
   'elabscience/css/standard-default.css': ['伪元素', '交互伪类', '结构性伪类', '阴影', '混合模式', '渐变 shorthand（需拆为 background-image）'],
+  // standard-email.css 的 a[href]:hover 与 reset.css 同口径，由 juice 全套选项承接（邮件客户端剥掉后保留基础链接色）
+  'elabscience/css/standard-email.css': ['交互伪类'],
+  'procell/css/standard-email.css': ['交互伪类'],
+  // 版本 private style.css 的 box-shadow：Outlook 不渲染，仅现代客户端渐进增强（与 procell standard-default.css 同口径）
+  'elabscience/template/standard/default/style.css': ['阴影'],
+  'elabscience/template/standard/email/style.css': ['阴影'],
+  'procell/template/standard/default/style.css': ['阴影'],
+  'procell/template/standard/email/style.css': ['阴影'],
   // 2026-11-30：procell 资产对齐 elabscience 同口径（伪元素/伪类/结构伪类由 juice 承接、
   // 渐变带纯色回落）；火焰装饰 ::after 的 absolute/transform 属渐进增强，邮件客户端剥离不影响布局。
   'procell/css/standard-default.css': ['伪元素', '交互伪类', '结构性伪类', '绝对定位', '变换'],
   'procell/template/standard/default/css/template.css': ['阴影'],
   // 导航链接 hover 变色属渐进增强（邮件客户端剥掉后保留基础色 #2ebac0，不影响布局）。
   'procell/fragment/header/default/css/header.css': ['交互伪类'],
+  'procell/fragment/header/default/style.css': ['交互伪类'],
   // webinar 标题白底横条用 absolute + calc 向左溢出 16px 覆盖父级 padding，
   // 属渐进增强（邮件客户端剥离后退化为本格白底，不影响正文布局）。
   'elabscience/fragment/webinar/default/fragment.njk': ['绝对定位', 'calc 计算'],
@@ -196,24 +205,30 @@ describe('EDM 迁移资产邮件兼容性', () => {
     }
   })
 
-  it('unocss 带 CSS 变量的同名 class 必须有品牌 css 兜底，且 njk 都 link 了 standard-default.css', async () => {
+  it('unocss 带 CSS 变量的同名 class 必须有品牌 css 兜底，且 default 母版 link 了 standard-default.css', async () => {
     const uno = await createGenerator({ presets: [presetWind3({ preflight: false })] })
     for (const brand of ['elabscience', 'procell']) {
       const brandDir = path.join(EDM_ROOT, brand)
       const njkFiles = walk(brandDir).filter((f) => f.endsWith('.njk'))
       expect(njkFiles.length, `${brand} 未找到 default njk`).toBeGreaterThan(0)
 
-      // ① 所有 default njk 必须 link 合并后的 standard-default.css，否则品牌兜底定义进不了 bundle；
-      //    旧 palette/components link 出现即视为漏改（#204 合并后防漏断言）
+      // ① default 母版必须 link 合并后的 standard-default.css，否则品牌兜底定义进不了 bundle
+      //    （#204 合并后防漏断言）；email 等独立 css 链版本由 super() 决定是否继承，
+      //    2026-12-09 用户拍板：email 走独立链、不继承 default 样式，故不强制其 link。
+      //    所有 njk 一律禁止出现已合并旧文件 link。
       for (const file of njkFiles) {
         const text = readFileSync(file, 'utf8')
-        expect(text, `${path.relative(EDM_ROOT, file)} 未 link standard-default.css，品牌色将被 unocss 默认值覆盖`)
-          .toMatch(/href="@root\/[^"]+\/css\/standard-default\.css"/)
-        expect(text, `${path.relative(EDM_ROOT, file)} 仍 link 已合并旧文件`).not.toMatch(/css\/(?:palette|components|brand)\.css/)
+        const rel = path.relative(EDM_ROOT, file).replace(/\\/g, '/')
+        if (rel.includes('/default/')) {
+          expect(text, `${rel} 未 link standard-default.css，品牌色将被 unocss 默认值覆盖`)
+            .toMatch(/href="@root\/[^"]+\/css\/standard-default\.css"/)
+        }
+        expect(text, `${rel} 仍 link 已合并旧文件`).not.toMatch(/css\/(?:palette|components|brand)\.css/)
       }
-      // ② 品牌级 css/ 目录只应保留合并后的 standard-default.css（版本私有 css/ 不在本断言范围）
+      // ② 品牌级 css/ 目录只应保留合并后的 standard-default.css + 独立邮件链 standard-email.css
+      //    （email 版本走独立 css 链，2026-12-09 用户拍板；版本私有 css/ 不在本断言范围）
       const brandCssDir = path.join(brandDir, 'css')
-      expect(readdirSync(brandCssDir).filter((f) => f.endsWith('.css')).sort()).toEqual(['standard-default.css'])
+      expect(readdirSync(brandCssDir).filter((f) => f.endsWith('.css')).sort()).toEqual(['standard-default.css', 'standard-email.css'])
 
       // ③ 收集该品牌 njk 实际用到的 class，找出 unocss 会生成 CSS 变量的那些
       const used = new Set<string>()
