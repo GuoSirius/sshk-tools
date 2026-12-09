@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { getEnvBool, IPC_CHANNELS } from '@sshk/shared'
 import { APP_RENDERER_URL } from './renderer-protocol'
-import { allowWindowDrop } from './win32-drop'
 import { classifyNavigation } from './external-link'
 import { logger } from './logger'
 
@@ -96,9 +95,6 @@ export function createWindow(deps: WindowDeps): void {
 
   mainWindow.on('ready-to-show', () => {
     mainWindow?.show()
-    // 管理员模式拖放放行：应用清单强制 requireAdministrator，UIPI 会拦截 Explorer 的拖入消息；
-    // 对窗口放行 WM_DROPFILES / WM_COPYGLOBALDATA 后普通权限资源管理器可拖文件进窗口（非 Windows 静默跳过）
-    void allowWindowDrop(mainWindow)
     if (deps.isDev) mainWindow?.webContents.openDevTools()
   })
   mainWindow.on('closed', () => { mainWindow = null })
