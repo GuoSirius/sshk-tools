@@ -3,9 +3,9 @@
  * 本地构建测试专用脚本（Windows）。
  *
  * 用法（根目录执行）：
- *   pnpm local            # 构建 NSIS 安装包（x64）→ dist/*.exe（仓库根）
- *   pnpm local -- --dir   # 快速模式：只出免安装目录 win-unpacked（不发安装包）
- *   pnpm local -- --run   # 构建完成后直接启动安装包 / 免安装 exe
+ *   pnpm dist             # 构建 Windows 全量产物 → dist/*.exe（仓库根）：Setup-x64 + Setup-arm64 + Portable
+ *   pnpm pack             # 快速模式：只出免安装目录 win-unpacked（不发安装包）
+ *   pnpm dist -- --run    # 构建完成后直接启动安装包 / 免安装 exe
  *
  * 已内置国内镜像（electron-builder 二进制 + electron），无需科学上网。
  */
@@ -63,17 +63,19 @@ step('检查 Electron 二进制', [process.execPath, join(root, 'scripts/ensure-
 // ② 三端构建（main / preload / renderer → out/）
 step('electron-vite 构建', [PM, '--filter', '@sshk/desktop', 'build'], { timeout: 5 * 60_000 })
 
-// ③ 打包：--dir 出免安装目录；默认出 NSIS 安装包（仅 x64，arm64 本地测试不需要）
-// 先清理上次运行遗留的 win-unpacked（release.mjs 每轮清 dist，本脚本此前不清）：目标目录已存在时
-// electron-builder「解压到 win-unpacked.tmp → rename 成 win-unpacked」在 Windows 必 EPERM，被迫走
-// copy+delete 覆盖旧 ~250MB exe → 再撞杀软实时扫描锁 → integrity 写入失败（失败循环的确定性来源之一）。
-rmSync(join(outDir, 'win-unpacked'), { recursive: true, force: true })
-rmSync(join(outDir, 'win-unpacked.tmp'), { recursive: true, force: true })
+// ③ 打包：--dir 出免安装目录；默认走 electron-builder.cjs 的 win.target 全量（NSIS x64+arm64 + Portable），
+//    与 pnpm release 正式产物同口径（用户 2026-12-09 拍板：本地 dist 也要出三个 exe）。
+// 先清理上次运行遗留的 unpacked 目录（release.mjs 每轮清 dist，本脚本此前不清）：目标目录已存在时
+// electron-builder「解压到 *.tmp → rename」在 Windows 必 EPERM，被迫走 copy+delete 覆盖旧 ~250MB exe
+// → 再撞杀软实时扫描锁 → integrity 写入失败（失败循环的确定性来源之一）。x64/arm64 两侧都要清。
+for (const d of ['win-unpacked', 'win-unpacked.tmp', 'win-arm64-unpacked', 'win-arm64-unpacked.tmp']) {
+  rmSync(join(outDir, d), { recursive: true, force: true })
+}
 const builderArgs = fast
   ? ['--dir']
-  : ['--win', 'nsis:x64', '--publish', 'never']
+  : ['--win', '--publish', 'never']
 step(
-  fast ? 'electron-builder 打包（免安装目录）' : 'electron-builder 打包（NSIS 安装包）',
+  fast ? 'electron-builder 打包（免安装目录）' : 'electron-builder 打包（NSIS x64+arm64 + Portable，与发布同口径）',
   [PM, '--filter', '@sshk/desktop', 'exec', 'electron-builder', ...builderArgs],
   { cwd: desktop, timeout: 20 * 60_000 },
 )
@@ -85,7 +87,7 @@ function listArtifacts(dir, depth = 0) {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name)
     const st = statSync(full)
-    if (st.isDirectory() && name !== 'win-unpacked') out.push(...listArtifacts(full, depth + 1))
+    if (st.isDirectory() && !/^win-(arm64-)?unpacked$/.test(name)) out.push(...listArtifacts(full, depth + 1))
     else if (st.isFile()) out.push({ full, sizeMB: (st.size / 1024 / 1024).toFixed(1) })
   }
   return out
@@ -103,7 +105,11 @@ if (artifacts.length === 0) console.log('  （无）')
 
 // ⑤ 可选：直接启动
 if (runAfter) {
-  const installer = artifacts.find((a) => a.full.endsWith('-setup.exe') || (a.full.endsWith('.exe') && !a.full.includes('unpacked')))
+  // 全量构建下有多个 exe：优先启动 x64 安装包（本机绝大多数就是这个架构），其次 Portable，最后任意 exe
+  const exes = artifacts.filter((a) => a.full.endsWith('.exe') && !a.full.includes('unpacked'))
+  const installer = exes.find((a) => a.full.includes('-Setup-') && a.full.includes('-x64.'))
+    ?? exes.find((a) => a.full.includes('-Portable-'))
+    ?? exes[0]
   const target = fast
     ? join(outDir, 'win-unpacked', 'sshk-tools.exe')
     : installer?.full
