@@ -5,8 +5,28 @@
 // （SSHK_BUILD_TOOLS 环境变量 + 依赖闭包的唯一事实源）；文件缺失 = 全量。
 // 参考：热更新文档、发布流程文档第九节
 // 图标由 scripts/generate-icons.py 生成，位于 build/
-const { readFileSync } = require('node:fs')
+const { existsSync, readFileSync, realpathSync } = require('node:fs')
 const { join } = require('node:path')
+
+/**
+ * koffi 3.4+ 的原生二进制拆到可选依赖 @koromix/koffi-<platform>-<arch>（1.3MB .node），
+ * 主包只剩 JS 加载器。extraResources 若只复制主包，运行时报
+ * "Cannot find the native Koffi module; did you bundle it correctly?"（UIPI 放行静默降级）。
+ * 从 pnpm symlink 解析当前平台 native 包的真实路径，放到 koffi/node_modules/@koromix 下，
+ * 让加载器 loadStatic() 的 require('@koromix/koffi-xxx') 命中。
+ * 包缺失时返回空数组——koffi 是可选能力，绝不阻断构建。
+ */
+function koffiNativeResources() {
+  try {
+    const koffiReal = realpathSync(join(__dirname, 'node_modules/koffi'))
+    const pkg = `koffi-${process.platform}-${process.arch}`
+    const native = realpathSync(join(koffiReal, '..', '@koromix', pkg))
+    if (!existsSync(join(native, 'index.js'))) return []
+    return [{ from: native, to: `koffi/node_modules/@koromix/${pkg}` }]
+  } catch {
+    return []
+  }
+}
 
 /** 构建期裁剪结果（mode/ids/pulledIn/excluded）；读取失败一律回退全量 */
 function readSelection() {
@@ -61,7 +81,9 @@ const config = {
     ...TOOL_ASSETS.filter((a) => included(a.id)).map(({ from, to }) => ({ from, to })),
     // 管理员模式拖放放行（win32-drop.ts）：koffi 是 N-API 原生模块，无法内联进 JS bundle，
     // 放 asar 外的 resources/koffi，运行时从 process.resourcesPath 动态 require（仅 Windows 用到）。
+    // 3.4+ 的 .node 二进制在可选依赖 @koromix/koffi-<platform>-<arch>，必须一并复制（见函数注释）。
     { from: 'node_modules/koffi', to: 'koffi' },
+    ...koffiNativeResources(),
   ],
 
   // electron-vite 的产物目录是 out/，不是 dist/（dist 只放安装包）
