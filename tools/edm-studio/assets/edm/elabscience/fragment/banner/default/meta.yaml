@@ -22,5 +22,5 @@ fields:
 policy:
   blacklist: []
   whitelist: []
-slot: header
+slot: body
 order: 10

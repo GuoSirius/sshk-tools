@@ -424,7 +424,7 @@ function onPolish(f: FieldDef): void {
               <span v-if="rowErr(f)" class="ch-error" :title="rowErr(f)"><el-icon><WarningFilled /></el-icon>校验未通过</span>
               <span class="ch-count">{{ arrVal(f.key).length }}{{ f.maxRows ? ` / ${f.maxRows}` : '' }} 项</span>
             </div>
-            <template v-if="!isContainerCollapsed(f.key)">
+            <div v-show="!isContainerCollapsed(f.key)" class="container-body">
               <FormHint v-if="!canNest(f) && (f.itemFields?.length ?? 0) > 0">嵌套层级已达上限（3 层）</FormHint>
               <div v-for="(row, i) in arrVal(f.key)" :key="i" class="list-row" :class="{ 'row-error': Object.keys(errors).some((k) => k.startsWith(`${f.key}.${i}.`)) }">
                 <div class="list-row-head">
@@ -456,7 +456,7 @@ function onPolish(f: FieldDef): void {
               >
                 添加行{{ f.maxRows ? `（${arrVal(f.key).length}/${f.maxRows}）` : '' }}
               </el-button>
-            </template>
+            </div>
           </template>
           <!-- 数据表格（列定义 columns，第一版平铺，单元格类型 input/url/richtext） -->
           <template v-else-if="f.type === 'table'">
@@ -468,7 +468,7 @@ function onPolish(f: FieldDef): void {
               <span v-if="rowErr(f)" class="ch-error" :title="rowErr(f)"><el-icon><WarningFilled /></el-icon>校验未通过</span>
               <span class="ch-count">{{ arrVal(f.key).length }}{{ f.maxRows ? ` / ${f.maxRows}` : '' }} 行</span>
             </div>
-            <template v-if="!isContainerCollapsed(f.key)">
+            <div v-show="!isContainerCollapsed(f.key)" class="container-body">
               <div v-for="(row, i) in arrVal(f.key)" :key="i" class="list-row" :class="{ 'row-error': Object.keys(errors).some((k) => k.startsWith(`${f.key}.${i}.`)) }">
                 <div class="list-row-head">
                   <span>第 {{ i + 1 }} 行</span>
@@ -502,7 +502,7 @@ function onPolish(f: FieldDef): void {
               >
                 添加行{{ f.maxRows ? `（${arrVal(f.key).length}/${f.maxRows}）` : '' }}
               </el-button>
-            </template>
+            </div>
           </template>
           <div v-if="strErr(f.key) && !isContainer(f)" class="error-text">{{ strErr(f.key) }}</div>
           <div v-if="rowErr(f) && isContainer(f)" class="error-text">{{ rowErr(f) }}</div>
@@ -551,6 +551,8 @@ function onPolish(f: FieldDef): void {
 .ch-spacer { flex: 1; }
 .ch-error { display: inline-flex; align-items: center; gap: 3px; color: var(--el-color-danger); font-size: 11px; white-space: nowrap; }
 .ch-count { opacity: .7; white-space: nowrap; }
+/* 容器内容区：折叠用 v-show 保留已挂载子树（富文本实例重建要 3-10s），此层继承 field-control 的竖向间距 */
+.container-body { display: flex; flex-direction: column; gap: 6px; }
 .list-row { border: 1px solid rgba(128, 128, 128, 0.25); border-radius: 6px; padding: 8px 10px; }
 .list-row.row-error { border-color: var(--el-color-danger); }
 .list-row-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; opacity: .7; padding-bottom: 6px; }
