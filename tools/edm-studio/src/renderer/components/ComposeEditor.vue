@@ -162,7 +162,8 @@ function setAlias(p: PlacementItem, v: string): void {
           <span class="block-count">{{ itemsOf(s.key).length }} 项</span>
         </div>
         <VueDraggable
-          v-if="!collapsedKeys.has(s.key) && itemsOf(s.key).length"
+          v-if="itemsOf(s.key).length"
+          v-show="!collapsedKeys.has(s.key)"
           :model-value="itemsOf(s.key)"
           :handle="'.handle'"
           :animation="180"
@@ -199,7 +200,7 @@ function setAlias(p: PlacementItem, v: string): void {
               <el-button v-if="!readonly" size="small" text type="danger" :icon="Delete" @click="removePlacement(p)" />
             </div>
             <!-- 行内数据面板（inlineData 模式）：内容由宿主提供（导入向导=字段映射表） -->
-            <div v-if="inlineData && expandedUids.has(p.uid)" class="data-panel">
+            <div v-show="inlineData && expandedUids.has(p.uid)" class="data-panel">
               <slot name="data" :item="p" />
             </div>
           </div>

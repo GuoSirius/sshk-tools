@@ -221,8 +221,8 @@ function onPolish(f: FieldDef): void {
         <span class="sec-line"></span>
         <span class="sec-count">{{ head.count }} 项</span>
       </div>
-      <div v-if="showGroup && (!sectionKey || !isCollapsed(sectionKey))" class="group-divider"><span>{{ f.group }}</span><span class="sec-line"></span></div>
-      <div v-if="!head && (!sectionKey || !isCollapsed(sectionKey))" class="field-row" :class="{ 'has-error': rowErr(f) }">
+      <div v-if="showGroup" v-show="!sectionKey || !isCollapsed(sectionKey)" class="group-divider"><span>{{ f.group }}</span><span class="sec-line"></span></div>
+      <div v-if="!head" v-show="!sectionKey || !isCollapsed(sectionKey)" class="field-row" :class="{ 'has-error': rowErr(f) }">
         <div class="field-label">{{ f.label }}<span v-if="f.required" class="req">*</span></div>
         <div class="field-control">
           <!-- 文本类 -->
