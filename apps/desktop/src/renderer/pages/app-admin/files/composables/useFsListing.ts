@@ -233,6 +233,17 @@ export function useFsListing() {
     path.value = `/${segs.join('/')}`
     void list()
   }
+
+  /**
+   * 程序化导航（2026-12-10 用户需求：新建目录/新建文件/移动/粘贴/解压等操作完成后
+   * 直接进入目标目录并定位到条目，免去手动逐层进入）。
+   * selectPath 复用收藏定位链路（pendingNavSelect → list() 消费 → onLocate 选中+滚动居中）。
+   */
+  function navigateTo(target: string, selectPath?: string): void {
+    if (selectPath) pendingNavSelect.value = selectPath
+    path.value = target
+    void list()
+  }
   function refresh(): void {
     void list()
   }
@@ -253,7 +264,7 @@ export function useFsListing() {
     // 容量统计
     usageLoadingPaths, usageResults, isUsageLoading, showUsage, sizeCell,
     // 行为
-    loadChannels, list, loadMore, enterDir, goUp, gotoCrumb, submitPathInput, refresh, fmtTime, scrollEntryIntoView,
+    loadChannels, list, loadMore, enterDir, goUp, gotoCrumb, submitPathInput, refresh, fmtTime, scrollEntryIntoView, navigateTo,
     // 注册
     onListStart, onDirReload, onLocate,
   }

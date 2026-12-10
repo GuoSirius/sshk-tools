@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { fsFormatSize, fsModeToRwx, isFsTextName, type FsEntry } from '@sshk/shared'
 import { friendlyError } from './useFsListing'
+import { parentOf, resolvePathInput } from './fsPathInput'
 
 /**
  * 条目操作（P4-4 自 FileExplorerPage 拆出）：新建目录/新建文件/重命名/删除（二次确认）/编辑权限/
@@ -12,6 +13,9 @@ import { friendlyError } from './useFsListing'
  * - 编辑权限：先读后改、确认后生效（rwx 勾选 ↔ 八进制输入双向联动，输入框是权威）。
  * - 转换格式：全通道、仅文本扩展启用；转换前 ElMessageBox.confirm 提示备份。
  * - 新建文件：创建后立即 openFile 进入编辑（页面装配时注入）。
+ * - 目标路径语义（2026-12-10 用户定版）：新建目录/新建文件支持多级（a/b/c）；
+ *   以 `/` 开头从通道根开始，否则相对当前目录；多级不存在自动创建（三驱动 mkdir 均递归）；
+ *   创建后 navigateTo 进入目标目录并定位到新条目（见 fsPathInput.ts）。
  */
 export interface FsEntryOpsDeps {
   profileId: () => string
@@ -25,6 +29,8 @@ export interface FsEntryOpsDeps {
   openTransferPanel: () => void
   /** 新建文件成功后打开编辑器（页面装配时绑 useFsMedia.openFile） */
   openFile: (entry: FsEntry) => Promise<void>
+  /** 操作完成后进入目标目录（可选定位条目：选中 + 滚动到视口居中），useFsListing.navigateTo */
+  navigateTo: (dir: string, selectPath?: string) => void
 }
 
 export function useFsEntryOps(deps: FsEntryOpsDeps) {
@@ -35,14 +41,18 @@ export function useFsEntryOps(deps: FsEntryOpsDeps) {
   // 打开即聚焦（页面级兜底，与全局机制双保险）
   watch(mkdirOpen, (v) => { if (v) void nextTick(() => mkdirInputRef.value?.focus()) })
   async function submitMkdir(): Promise<void> {
-    const name = mkdirName.value.trim()
-    if (!name || /[\\/]/.test(name)) { ElMessage.warning('目录名不能为空且不含斜杠'); return }
+    const raw = mkdirName.value.trim()
+    if (!raw) { ElMessage.warning('目录名不能为空'); return }
+    const target = resolvePathInput(raw, deps.path())
+    if (target === null || target === '/') { ElMessage.warning('目录路径非法（不允许 . / .. 段）'); return }
     try {
-      await fsApi.mkdir({ profileId: deps.profileId(), path: deps.path() === '/' ? `/${name}` : `${deps.path()}/${name}` })
+      // 多级一次建（fs-local recursive / fs-remote mkdirp / 云隐式目录）
+      await fsApi.mkdir({ profileId: deps.profileId(), path: target })
       mkdirOpen.value = false
       mkdirName.value = ''
-      ElMessage.success('目录已创建')
-      void deps.list(false)
+      ElMessage.success(raw.includes('/') ? `目录已创建：${target}` : '目录已创建')
+      // 操作后直达（2026-12-10）：进入新建目录（多级时直达最深层），免手动逐层进入
+      deps.navigateTo(target)
     } catch (err) {
       ElMessage.error(friendlyError(err))
     }
@@ -163,17 +173,27 @@ export function useFsEntryOps(deps: FsEntryOpsDeps) {
   // ── 新建文件 ──
   async function newFile(): Promise<void> {
     try {
-      const { value } = await ElMessageBox.prompt('新建空白文本文件，输入文件名（如 page.html）', '新建文件', {
-        confirmButtonText: '创建并编辑', cancelButtonText: '取消',
-        inputPattern: /^[^\\/:]+$/, inputErrorMessage: '文件名不能含斜杠',
-        closeOnClickModal: false, closeOnPressEscape: false,
-      })
-      const name = String(value ?? '').trim()
-      if (!name) return
-      const full = deps.path() === '/' ? `/${name}` : `${deps.path()}/${name}`
+      // 2026-12-10 用户定版：文件名可带多级父目录（a/b/page.html）；
+      // 以 / 开头从根开始，否则相对当前目录；目录不存在自动创建；创建后进入所在目录并定位到文件。
+      const { value } = await ElMessageBox.prompt(
+        '新建空白文本文件；可含多级目录（如 dir/page.html），以 / 开头从根开始，否则建在当前目录下（目录不存在会自动创建）',
+        '新建文件',
+        { confirmButtonText: '创建并编辑', cancelButtonText: '取消',
+          inputPlaceholder: 'page.html 或 dir/page.html',
+          closeOnClickModal: false, closeOnPressEscape: false },
+      )
+      const raw = String(value ?? '').trim()
+      if (!raw) return
+      const full = resolvePathInput(raw, deps.path())
+      if (full === null || full === '/') { ElMessage.warning('文件路径非法（不允许 . / .. 段）'); return }
+      const parent = parentOf(full)
+      if (parent !== deps.path()) {
+        // 父目录不在当前目录：先递归创建（幂等，三驱动均支持多级）
+        await fsApi.mkdir({ profileId: deps.profileId(), path: parent })
+      }
       await fsApi.write({ profileId: deps.profileId(), path: full, contentBase64: '' })
-      void deps.list(false)
-      await deps.openFile({ kind: 'file', name, path: full })
+      deps.navigateTo(parent, full)
+      await deps.openFile({ kind: 'file', name: full.slice(full.lastIndexOf('/') + 1), path: full })
     } catch { /* 取消 */ }
   }
 

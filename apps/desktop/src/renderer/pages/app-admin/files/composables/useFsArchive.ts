@@ -22,6 +22,8 @@ export interface FsArchiveDeps {
   selSingleFile: () => FsEntry | null
   list: (resetCursor?: boolean) => Promise<void>
   dirPicker: FsDirPickerApi
+  /** 解压完成后进入目标目录（2026-12-10 用户需求），useFsListing.navigateTo */
+  navigateTo: (dir: string, selectPath?: string) => void
 }
 
 export function useFsArchive(deps: FsArchiveDeps) {
@@ -119,7 +121,8 @@ export function useFsArchive(deps: FsArchiveDeps) {
   async function submitUnzip(overwrite = false): Promise<void> {
     const entry = unzipEntry.value
     if (!entry || unzipSaving.value) return
-    const destDir = deps.dirPicker.normalizeDestInput(unzipDirInput.value)
+    // 2026-12-10 用户定版：不带 / 相对当前目录，带 / 从根开始；多级不存在自动创建
+    const destDir = deps.dirPicker.normalizeDestInput(unzipDirInput.value, deps.path())
     if (destDir === null) { ElMessage.warning('目录路径非法（不能含 . / .. 段）'); return }
     if (!destDir || destDir === '/') { ElMessage.warning('目标目录不能为根目录，请填写具体目录（不存在会自动创建）'); return }
     unzipSaving.value = true
@@ -127,7 +130,11 @@ export function useFsArchive(deps: FsArchiveDeps) {
       const r = await fsApi.unzip({ profileId: deps.profileId(), path: entry.path, destProfileId: unzipDestProfile.value, destDir, overwrite })
       unzipOpen.value = false
       ElMessage.success(`已解压 ${r.files} 个文件 → ${unzipDestProfile.value === deps.profileId() ? r.destDir : `${unzipDestProfile.value}:${r.destDir}`}`)
-      if (unzipDestProfile.value === deps.profileId()) void deps.list(false)
+      if (unzipDestProfile.value === deps.profileId()) {
+        deps.navigateTo(r.destDir) // 操作后直达（2026-12-10）：进入解压目标目录
+      } else {
+        void deps.list(false)
+      }
     } catch (err) {
       const msg = (err as Error).message ?? ''
       if (msg.startsWith('__UNZIP_CONFLICT__:')) {

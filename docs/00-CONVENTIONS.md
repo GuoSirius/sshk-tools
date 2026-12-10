@@ -168,6 +168,17 @@ docs/
 - 常用操作外置工具栏，次要项进「更多▾」。
 - 图标优先级：`@element-plus/icons-vue` → FontAwesome（`fa-solid/fa-regular` 类名全局可用）→ 自定义 SVG。能用图标处尽量用图标（D50），禁裸 `↓`/`▾`。
 
+### 2.6 CSS 体系（审计 C4 · 2026-12-10 用户定版）
+
+- **以 unocss 原子类为主**（立项之初的约定）：布局、间距、排版等能表达的场景优先写原子类；
+  **特殊/复杂情况（动画、深度选择器、主题变量联动、伪元素等）用 scoped CSS**。
+- desktop 与 edm-studio 已接 unocss；badge/template 待其页面改造时引入，**新页面一律按此口径写**。
+
+### 2.7 目标目录输入语义（审计配套 UX · 2026-12-10 用户定版）
+
+- **文件系统内操作**（新建目录/新建文件/移动/复制/解压到/粘贴）：手输路径**带 `/` 从通道根开始、不带相对当前目录**（解析唯一口径 `fsPathInput.ts` / `useFsDirPicker.normalizeDestInput(raw, baseDir)`）；多级目录不存在**自动创建**（三驱动 mkdir 均递归，云为隐式目录）；操作完成后 `useFsListing.navigateTo(dir, selectPath?)` **直接进入目标目录并定位**（复用 pendingNavSelect→onLocate→scrollEntryIntoView 链路），免手动逐层进入。
+- **上传选择目录**（不在文件系统界面，无「当前目录」上下文）：**带不带 `/` 都基于本地通道根**（`app.upload.local.defaultDir`），唯一收口在主进程 `resolveLocalDirOverride`（`upload-local-dir-core.ts`）；本机绝对路径（盘符/UNC）原样生效；含 `..` 段抛 `AppError('validation')`。
+
 ---
 
 ## 3. 文件 / 命名规范

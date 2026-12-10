@@ -21,6 +21,7 @@ import { AppError,
   readFsTransferSettings,
   type FileKind,
   normalizeFileKind, } from '@sshk/shared'
+import { resolveLocalDirOverride } from './upload-local-dir-core'
 import {
   listUploadProfiles,
   normalizeUploadConfig,
@@ -200,7 +201,8 @@ export class UploadRuntime {
     const profileId = req.profileId || tool.profileId
     const ov = req.overrides ?? {}
     const overrides: UploadOverrides = {
-      localDir: ov.localDir || tool.overrides.localDir || undefined,
+      // 2026-12-10 用户定版：上传目标本地目录带不带 / 都基于通道根（resolveLocalDirOverride）
+      localDir: resolveLocalDirOverride(ov.localDir, global.local.defaultDir) || tool.overrides.localDir || undefined,
       remotePath: ov.remotePath || tool.overrides.remotePath || undefined,
       bucket: ov.bucket || tool.overrides.bucket || undefined,
       prefix: ov.prefix || tool.overrides.prefix || undefined,
@@ -248,7 +250,7 @@ export class UploadRuntime {
       targetType,
       profileId: req?.profileId || tool.profileId || undefined,
       overrides: {
-        localDir: ov.localDir || tool.overrides.localDir || undefined,
+        localDir: resolveLocalDirOverride(ov.localDir, global.local.defaultDir) || tool.overrides.localDir || undefined,
         remotePath: ov.remotePath || tool.overrides.remotePath || undefined,
         bucket: ov.bucket || tool.overrides.bucket || undefined,
         prefix: ov.prefix || tool.overrides.prefix || undefined,

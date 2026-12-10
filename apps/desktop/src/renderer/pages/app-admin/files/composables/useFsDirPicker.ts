@@ -34,12 +34,17 @@ export function useFsDirPicker(deps: {
     }
   }
 
-  /** 目标目录输入 → 内部规范（`/a/b`；空串与 `/` = 根）。返回 null 表示非法 */
-  function normalizeDestInput(raw: string): string | null {
+  /**
+   * 目标目录输入 → 内部规范（`/a/b`；空串与 `/` = 根）。返回 null 表示非法。
+   * 2026-12-10 用户定版：baseDir 传入时启用「前缀感知」——不带 `/` 的输入相对当前目录
+   * （baseDir）解析，带 `/` 从根开始；不传 baseDir 保持原根语义（如上传目标）。
+   */
+  function normalizeDestInput(raw: string, baseDir?: string): string | null {
     const s = String(raw ?? '').trim().replace(/\\/g, '/')
     const segs = s.split('/').map((p) => p.trim()).filter(Boolean)
     if (segs.some((p) => p === '.' || p === '..')) return null
-    return `/${segs.join('/')}`
+    const base = baseDir && !s.startsWith('/') && baseDir !== '/' ? baseDir.split('/').filter(Boolean) : []
+    return `/${[...base, ...segs].join('/')}`
   }
 
   /** 目标路径是否已存在（用于同目录复制/移动的重名检查） */

@@ -93,7 +93,7 @@ const {
   pendingNavPath, pendingNavSelect,
   activeChannel, hasWritable, crumbs, crumbItems, collapsedCrumbPath,
   isUsageLoading, showUsage, sizeCell,
-  loadChannels, list, loadMore, enterDir, goUp, gotoCrumb, submitPathInput, refresh, fmtTime,
+  loadChannels, list, loadMore, enterDir, goUp, gotoCrumb, submitPathInput, refresh, fmtTime, navigateTo,
 } = listing
 
 // ── 装配：目标目录级联工具（移动/复制 与 解压到 共用）──
@@ -219,6 +219,7 @@ const clipboardMove = useFsClipboardMove({
   channels: () => channels.value,
   openTransferPanel,
   dirPicker,
+  navigateTo,
 })
 const {
   clipboard,
@@ -239,6 +240,7 @@ const entryOps = useFsEntryOps({
   selectOnly,
   openTransferPanel,
   openFile: (entry) => openFile(entry),
+  navigateTo,
 })
 const {
   mkdirOpen, mkdirName, mkdirInputRef, submitMkdir,
@@ -260,6 +262,7 @@ const archive = useFsArchive({
   selSingleFile: () => selSingleFile.value,
   list: (resetCursor?: boolean) => list(resetCursor),
   dirPicker,
+  navigateTo,
 })
 const {
   zipLimitsOpen, zipLimitsForm, zipLimitsSaving, openZipLimits, submitZipLimits,
@@ -683,9 +686,10 @@ onMounted(() => {
       <div class="fs-drop-box">松开鼠标上传到当前目录</div>
     </div>
 
-    <!-- 新建目录 -->
+    <!-- 新建目录：2026-12-10 支持多级自动创建 + / 前缀从根开始；创建后直达该目录 -->
     <el-dialog v-model="mkdirOpen" title="新建文件夹" width="420px" :close-on-click-modal="false" :close-on-press-escape="false">
-      <el-input ref="mkdirInputRef" clearable v-model="mkdirName" data-autofocus placeholder="目录名（不含斜杠）" @keyup.enter="submitMkdir" />
+      <el-input ref="mkdirInputRef" clearable v-model="mkdirName" data-autofocus placeholder="目录名，支持多级（a/b/c）" @keyup.enter="submitMkdir" />
+      <div class="hint mkdir-hint">以 <code>/</code> 开头从根目录开始；不带则建在当前目录下。多级目录不存在会自动创建，创建后直接进入。</div>
       <template #footer>
         <el-button @click="mkdirOpen = false">取消</el-button>
         <el-button type="primary" @click="submitMkdir">创建</el-button>
@@ -696,7 +700,7 @@ onMounted(() => {
     <el-dialog v-model="renameOpen" title="重命名" width="460px" :close-on-click-modal="false" :close-on-press-escape="false">
       <el-input ref="renameInputRef" clearable v-model="renameName" data-autofocus @keyup.enter="submitRename">
         <template v-if="renameTarget?.kind === 'file'" #append>
-          <el-button :icon="MagicStick" :loading="renameHashBusy" title="按文件内容生成 hash 名（与主进程 B 类上传命名规则一致，基于输入框当前值）" @click="generateRenameHashName">生成 hash 名</el-button>
+          <el-button :icon="MagicStick" :loading="renameHashBusy" title="按文件内容生成 hash 名（与主进程 B 类上传命名规则一致，基于输入框当前值）" class="!px-2" @click="generateRenameHashName">生成 hash 名</el-button>
         </template>
       </el-input>
       <div v-if="renameHash" class="fs-rename-hash">
@@ -718,7 +722,7 @@ onMounted(() => {
             <el-option v-for="c in channels" :key="c.id" :value="c.id" :label="`${c.name}（${c.detail}）`" :disabled="!c.hasSecret" />
           </el-select>
         </template>
-        <div class="hint" style="margin-bottom: 8px">目标目录（如 /a/b；留空或 / 为根目录）：</div>
+        <div class="hint" style="margin-bottom: 8px">目标目录（多级不存在会自动创建；带 / 从根开始，不带相对当前目录，完成后直接进入）：</div>
         <el-input clearable v-model="moveDirInput" placeholder="/a/b，也可从下方目录树选择" @keyup.enter="submitMove" />
         <el-cascader
           ref="moveCascaderRef"
@@ -752,7 +756,7 @@ onMounted(() => {
         <el-select v-model="unzipDestProfile" size="small" style="width: 100%; margin-bottom: 12px" filterable>
           <el-option v-for="c in channels" :key="c.id" :value="c.id" :label="`${c.name}（${c.detail}）`" :disabled="!c.hasSecret" />
         </el-select>
-        <div class="hint" style="margin-bottom: 8px">目标目录（如 /docs/output；留空或 / 不可用，须为具体目录路径）：</div>
+        <div class="hint" style="margin-bottom: 8px">目标目录（多级不存在自动创建；带 / 从根开始，不带相对当前目录，完成后直接进入）：</div>
         <el-input clearable v-model="unzipDirInput" placeholder="/a/b，也可从下方目录树选择" data-autofocus @keyup.enter="submitUnzip()" />
         <el-cascader
           ref="unzipCascaderRef"
@@ -1008,6 +1012,7 @@ onMounted(() => {
 .fs-page { display: flex; flex-direction: column; height: 100%; min-height: 0; outline: none; gap: 8px; padding: 10px 20px 14px; }
 .fs-spacer { flex: 1; }
 .hint { font-size: 12px; opacity: .6; line-height: 1.5; }
+.mkdir-hint { margin-top: 8px; }
 .fs-rename-hash { margin-top: 8px; padding: 6px 8px; border-radius: 4px; background: var(--el-fill-color-light); font-size: 11px; line-height: 1.6; word-break: break-all; }
 .fs-rename-hash-label { opacity: .7; }
 .fs-rename-hash code { font-family: var(--el-font-family-monospace, monospace); }

@@ -26,6 +26,8 @@ export interface FsClipboardMoveDeps {
   channels: () => FsChannelInfo[]
   openTransferPanel: () => void
   dirPicker: FsDirPickerApi
+  /** 操作完成后进入目标目录并定位首个条目（2026-12-10 用户需求），useFsListing.navigateTo */
+  navigateTo: (dir: string, selectPath?: string) => void
 }
 
 interface Clipboard { op: 'copy' | 'cut'; profileId: string; items: { path: string; kind: 'dir' | 'file' }[] }
@@ -82,7 +84,8 @@ export function useFsClipboardMove(deps: FsClipboardMoveDeps) {
   }
 
   async function submitMove(): Promise<void> {
-    const dest = deps.dirPicker.normalizeDestInput(moveDirInput.value)
+    // 2026-12-10 用户定版：不带 / 相对当前目录，带 / 从根开始（useFsDirPicker.normalizeDestInput）
+    const dest = deps.dirPicker.normalizeDestInput(moveDirInput.value, deps.path())
     if (dest === null) { ElMessage.warning('目标目录不合法（不允许 . / .. 或反斜杠）'); return }
     const sources = deps.selectedEntries().map((e) => ({ path: e.path, kind: e.kind }))
     const cross = Boolean(moveDestProfile.value && moveDestProfile.value !== deps.profileId())
@@ -103,6 +106,8 @@ export function useFsClipboardMove(deps: FsClipboardMoveDeps) {
     }
 
     moveOpen.value = false
+    // 同源操作成功后直达目标目录（2026-12-10）；跨通道不导航（目标不在当前文件系统视图）
+    let navigatedDir: string | null = null
     try {
       if (cross) {
         // 跨通道（项20）：复制/移动都走 crossCopy，move=true 时目标写成功即删源
@@ -115,13 +120,25 @@ export function useFsClipboardMove(deps: FsClipboardMoveDeps) {
       } else if (moveMode.value === 'move') {
         await fsApi.mv({ profileId: deps.profileId(), sources, destDir: dest, renameTo: renameTo || undefined })
         ElMessage.success('已移动')
+        navigatedDir = dest
       } else {
         const { taskIds } = await fsApi.cp({ profileId: deps.profileId(), sources, destDir: dest, renameTo: renameTo || undefined })
         if (taskIds.length) { deps.openTransferPanel(); ElMessage.info(`复制任务已入队：${taskIds.length} 个`) }
-        else ElMessage.success(renameTo ? `已复制为 ${renameTo}` : '已复制')
+        else {
+          // 即时复制：直达定位；入队的目录复制不定位（目标内容尚未生成完）
+          ElMessage.success(renameTo ? `已复制为 ${renameTo}` : '已复制')
+          navigatedDir = dest
+        }
       }
       deps.resetSelection()
-      void deps.list(false)
+      if (navigatedDir) {
+        // navigateTo 内部已重列目标目录；定位首个移动条目（多级/重命名取最后一段名）
+        const first = sources[0]
+        const name = renameTo || first!.path.slice(first!.path.lastIndexOf('/') + 1)
+        deps.navigateTo(dest, dest === '/' ? `/${name}` : `${dest}/${name}`)
+      } else {
+        void deps.list(false)
+      }
     } catch (err) {
       ElMessage.error(friendlyError(err))
     }
@@ -181,17 +198,26 @@ export function useFsClipboardMove(deps: FsClipboardMoveDeps) {
           renameTo = renamed
         }
       }
+      // 粘贴后直达目标目录并定位首个条目（2026-12-10；行级粘贴到其它目录时尤为有用）
+      const firstName = renameTo || clip.items[0]!.path.slice(clip.items[0]!.path.lastIndexOf('/') + 1)
+      const firstPath = destDir === '/' ? `/${firstName}` : `${destDir}/${firstName}`
       if (clip.op === 'cut') {
         await fsApi.mv({ profileId: deps.profileId(), sources: clip.items, destDir, renameTo })
         clipboard.value = null
         ElMessage.success('已粘贴（移动）')
+        deps.navigateTo(destDir, firstPath)
       } else {
         const { taskIds } = await fsApi.cp({ profileId: deps.profileId(), sources: clip.items, destDir, renameTo })
-        if (taskIds.length) { deps.openTransferPanel(); ElMessage.info(`复制任务已入队：${taskIds.length} 个`) }
-        else ElMessage.success(renameTo ? `已粘贴为 ${renameTo}` : '已粘贴（复制）')
-        await askClipboardAfterPaste()
+        if (taskIds.length) {
+          deps.openTransferPanel(); ElMessage.info(`复制任务已入队：${taskIds.length} 个`)
+          deps.navigateTo(destDir) // 入队复制：进目录但不定位（内容尚未生成完）
+        } else {
+          ElMessage.success(renameTo ? `已粘贴为 ${renameTo}` : '已粘贴（复制）')
+          deps.navigateTo(destDir, firstPath)
+          await askClipboardAfterPaste()
+        }
       }
-      void deps.list(false)
+      if (deps.path() !== destDir) void deps.list(false) // 非目标目录视图（如跨通道粘贴）：原列表照常刷新
     } catch (err) {
       ElMessage.error(friendlyError(err))
     }
