@@ -51,7 +51,11 @@ export function useFsThumbnails(deps: FsThumbnailDeps) {
   let offConfig: (() => void) | null = null
 
   function ensureObserver(): void {
-    if (observer) return
+    const root = deps.listEl()
+    // 指令 mounted 可能早于父容器 ref 绑定：先按 viewport 建 observer，onMounted 再以真实 root 重建
+    if (observer && observer.root === root) return
+    const watching = [...targets.keys()]
+    observer?.disconnect()
     observer = new IntersectionObserver((records) => {
       for (const r of records) {
         if (!r.isIntersecting) continue
@@ -62,7 +66,8 @@ export function useFsThumbnails(deps: FsThumbnailDeps) {
         targets.delete(r.target)
         void resolve(entry)
       }
-    }, { root: deps.listEl(), rootMargin: '160px' })
+    }, { root, rootMargin: '160px' })
+    for (const el of watching) observer.observe(el)
   }
 
   /** 异步解析单个条目的缩略图 URL；结果写 resolved（响应式） */
@@ -76,7 +81,8 @@ export function useFsThumbnails(deps: FsThumbnailDeps) {
         resolved.set(key, { kind: url ? 'image' : 'none', url })
         if (!url) failed.add(key)
       } else if (isFsVideoName(entry.name)) {
-        const url = await deps.mediaDirectUrl(entry)
+        // 视频封面走与图片相同的直链决策：本地用 localres（不依赖分享 ticket），云/远程用签名 URL
+        const url = await mediaUrl(entry)
         // #t=0.1：Chromium 定位到 0.1s 解码一帧作封面（无需 ffmpeg/落盘）
         const cover = url ? `${url}#t=0.1` : ''
         resolved.set(key, { kind: cover ? 'video' : 'none', url: cover })
@@ -91,6 +97,24 @@ export function useFsThumbnails(deps: FsThumbnailDeps) {
     }
   }
 
+  /**
+   * 图片/视频共用的直链决策：
+   * - 本地通道：拼 localres:///（本地文件恒可读，不依赖分享 ticket；视频封面也因此可得）；
+   * - 云/远程通道：走 profile 的 baseUrl + 签名模板。
+   * 不复用 deps.mediaDirectUrl 的本地分支，是因为那个分支要求文件已分享，未分享文件返回空串。
+   */
+  async function mediaUrl(entry: FsEntry): Promise<string> {
+    if (deps.channelType() === 'local') {
+      return pickImageDirectUrl({
+        type: 'local',
+        localRoot: deps.localRoot(),
+        entryPath: entry.path,
+        remoteDirectUrl: '',
+      })
+    }
+    return deps.mediaDirectUrl(entry)
+  }
+
   /** 图片 URL：缓存开走主进程缩略图（失败降级直连原图），缓存关直连 */
   async function imageUrl(entry: FsEntry): Promise<string> {
     if (cacheEnabled.value) {
@@ -103,13 +127,7 @@ export function useFsThumbnails(deps: FsThumbnailDeps) {
         if (cached) return cached
       } catch { /* 缩略图失败静默降级直连 */ }
     }
-    const remote = await deps.mediaDirectUrl(entry)
-    return pickImageDirectUrl({
-      type: deps.channelType(),
-      localRoot: deps.localRoot(),
-      entryPath: entry.path,
-      remoteDirectUrl: remote,
-    })
+    return mediaUrl(entry)
   }
 
   /** 条目缩略图形态（模板用，未进入视口返回 none → icon） */
@@ -150,6 +168,8 @@ export function useFsThumbnails(deps: FsThumbnailDeps) {
   }
 
   onMounted(() => {
+    // 指令 mounted 可能早于父容器 ref 绑定：此时用真实滚动容器重建一次并补挂目标
+    ensureObserver()
     void refreshConfig()
     offConfig = deps.onConfigChanged(() => { void refreshConfig() })
   })
@@ -159,5 +179,7 @@ export function useFsThumbnails(deps: FsThumbnailDeps) {
     offConfig?.()
   })
 
-  return { cacheEnabled, thumbOf, onThumbError, thumbObserve }
+  // 注意：<script setup> 模板指令 v-thumb-observe 编译后查的是 setup 里的 vThumbObserve，
+  // 不是 thumbObserve（编译器实证）。导出名必须匹配，否则指令静默失效、懒加载永不触发。
+  return { cacheEnabled, thumbOf, onThumbError, vThumbObserve: thumbObserve }
 }

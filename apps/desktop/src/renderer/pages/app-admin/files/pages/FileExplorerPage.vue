@@ -203,9 +203,9 @@ const thumbs = useFsThumbnails({
     if (p.namespace === 'app' && p.key === 'modules.fileManager.thumbnailCache') cb()
   }),
 })
-const { thumbOf, thumbObserve } = thumbs
-// 模板 ref 绑定（v-thumb-observe 自定义指令按 setup 绑定名查找，vue-tsc 不识别模板引用故显式 void）
-void thumbObserve
+const { thumbOf, vThumbObserve } = thumbs
+// <script setup> 模板指令 v-thumb-observe 编译后查 setup 变量 vThumbObserve；vue-tsc 不识别模板引用故显式 void
+void vThumbObserve
 
 // ── 装配：剪贴板与复制/移动 ──
 const clipboardMove = useFsClipboardMove({
