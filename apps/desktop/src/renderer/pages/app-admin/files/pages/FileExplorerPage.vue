@@ -179,6 +179,7 @@ const media = useFsMedia({
   downloadEntries: (list0) => transfer.downloadEntries(list0),
   mediaDirectUrl: (entry) => share.mediaDirectUrl(entry),
   channelType: () => activeChannel.value?.type,
+  localRoot: () => activeChannel.value?.type === 'local' ? (activeChannel.value?.detail ?? '') : '',
   refreshList: () => { void list(false) },
 })
 const {

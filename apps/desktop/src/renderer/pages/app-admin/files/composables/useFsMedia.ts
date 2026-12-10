@@ -2,7 +2,6 @@ import { fsApi } from './fsHost'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  FS_IMAGE_PREVIEW_LIMIT,
   FS_MEDIA_PLAY_LIMIT,
   FS_PDF_PREVIEW_LIMIT,
   FS_TEXT_EDIT_LIMIT,
@@ -15,6 +14,7 @@ import {
 } from '@sshk/shared'
 import { friendlyError } from './useFsListing'
 import { openImageViewer } from '@sshk/ui-kit'
+import { pickImageDirectUrl } from './imagePreviewUrl'
 
 /**
  * 打开/预览/编辑/播放（P4-4 自 FileExplorerPage 拆出）：
@@ -33,6 +33,8 @@ export interface FsMediaDeps {
   /** 直链解析（本地=分享 ticket；远程/云=baseUrl+签名模板） */
   mediaDirectUrl: (entry: FsEntry) => Promise<string>
   channelType: () => string | undefined
+  /** 本地通道根绝对路径（activeChannel.detail）：本地图片直链拼 localres:/// 用 */
+  localRoot: () => string
   /** 编辑保存成功后追加式刷新列表（size/mtime 更新；原行为 void list(false)） */
   refreshList: () => void
 }
@@ -188,20 +190,7 @@ export function useFsMedia(deps: FsMediaDeps) {
     if (!deps.profileId()) return
     if (/\.pdf$/i.test(entry.name)) { void openPdf(entry); return }
     if (isFsImageName(entry.name)) {
-      try {
-        const r = await fsApi.read({ profileId: deps.profileId(), path: entry.path, maxBytes: FS_IMAGE_PREVIEW_LIMIT })
-        // #269：统一 v-viewer 大图查看（放大/缩小/拖拽平移/旋转/翻转）；v-viewer 模态自管关闭，
-        // 用 onHidden 复位占用标志，避免全局快捷键在查看器打开期间误触发。
-        imageViewerOpen.value = true
-        openImageViewer({
-          sources: [dataUriOf(entry.name, r.contentBase64)],
-          title: () => entry.name,
-          onHidden: () => { imageViewerOpen.value = false },
-        })
-      } catch (err) {
-        imageViewerOpen.value = false
-        ElMessage.warning(friendlyError(err))
-      }
+      await openImage(entry)
       return
     }
     if (isFsTextName(entry.name)) {
@@ -229,11 +218,54 @@ export function useFsMedia(deps: FsMediaDeps) {
     confirmDownload(entry, '该文件类型暂不支持在线预览，需要下载到本地查看', '无法在线预览')
   }
 
-  function dataUriOf(name: string, base64: string): string {
-    const mime = isFsImageName(name)
-      ? (/\.svg$/i.test(name) ? 'image/svg+xml' : `image/${(/\.jpe?g$/i.test(name) ? 'jpeg' : (/\.ico$/i.test(name) ? 'x-icon' : (/\.bmp$/i.test(name) ? 'bmp' : (/\.gif$/i.test(name) ? 'gif' : (/\.webp$/i.test(name) ? 'webp' : 'png')))))}`)
-      : 'application/octet-stream'
-    return `data:${mime};base64,${base64}`
+  /**
+   * 图片预览（2026-12-10 性能修复）：三通道直链优先，交给 Chromium 原生加载，秒开。
+   * - 本地：localres:/// 绝对路径（白名单已放行本地通道根，零 IPC/零下载）；
+   * - 云/远程：baseUrl + 签名模板直链（服务端 Range，零下载）；
+   * - 直链失败（过期/403/路径失效）：唯一一次回退 readMedia 落盘 localres，
+   *   回退源不带 onImageError，杜绝失败循环；彻底失败则提示下载。
+   * imageViewerOpen 在直链等待/失败重开期间保持 true，避免全局快捷键误触发。
+   */
+  async function openImage(entry: FsEntry): Promise<void> {
+    if (!deps.profileId()) return
+    // 云/远程直链需异步解析（读配置）；本地直链纯同步拼路径，不发 IPC
+    let remoteUrl = ''
+    if (deps.channelType() !== 'local') {
+      try { remoteUrl = await deps.mediaDirectUrl(entry) } catch { /* 无直链 → 回退 */ }
+    }
+    const directUrl = pickImageDirectUrl({
+      type: deps.channelType(),
+      localRoot: deps.localRoot(),
+      entryPath: entry.path,
+      remoteDirectUrl: remoteUrl,
+    })
+    imageViewerOpen.value = true
+    const showViewer = (src: string, onError?: () => void): void => {
+      openImageViewer({
+        sources: [src],
+        title: () => entry.name,
+        onHidden: () => { imageViewerOpen.value = false },
+        onImageError: onError,
+      })
+    }
+    if (directUrl) {
+      showViewer(directUrl, () => { void fallbackImageByStream(entry, showViewer) })
+      return
+    }
+    await fallbackImageByStream(entry, showViewer)
+  }
+
+  /** 直链失败回退：readMedia 落盘到媒体临时目录（localres 白名单内），流式加载不受 10MB 预览上限约束 */
+  async function fallbackImageByStream(entry: FsEntry, showViewer: (src: string) => void): Promise<void> {
+    try {
+      const r = await fsApi.readMedia({ profileId: deps.profileId(), path: entry.path })
+      showViewer(r.fileUrl)
+    } catch (err) {
+      imageViewerOpen.value = false
+      const msg = (err as Error).message ?? ''
+      if (/过大|超过/.test(msg)) confirmDownload(entry, msg, '文件过大')
+      else ElMessage.warning(friendlyError(err))
+    }
   }
 
   // ── 编辑保存（冲突检测 §四） ──
