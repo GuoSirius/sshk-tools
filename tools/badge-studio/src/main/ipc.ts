@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs'
-import { zipSync, type Zippable } from 'fflate'
+import { existsSync, mkdirSync, readFileSync, copyFileSync } from 'node:fs'
+import { zipToFile, type ZipEntries } from '@sshk/archive'
 import { dirname, extname, isAbsolute } from 'node:path'
 import type { IpcMain, IpcMainInvokeEvent } from 'electron'
 import { app } from 'electron'
-import { DEFAULT_BADGE_ATTR, DEFAULT_CLICKS_FIELD, DEFAULT_POSTER_WIDTH, AppError, IPC_CHANNELS, now, type ToolHostCapabilities } from '@sshk/shared'
+import { DEFAULT_BADGE_ATTR, DEFAULT_CLICKS_FIELD, DEFAULT_POSTER_WIDTH, AppError, IPC_CHANNELS, mimeOfOrNull, now, type ToolHostCapabilities } from '@sshk/shared'
 import {
   entityId,
   posterOutputRel,
@@ -65,14 +65,6 @@ async function inlineRemoteImages(html: string): Promise<{ html: string; inlined
   }
   return { html: out, inlined }
 }
-const IMAGE_MIME: Record<string, string> = {
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.gif': 'image/gif',
-  '.bmp': 'image/bmp',
-}
 
 function readHtmlFile(file: string, outputRoot: string): string {
   // 用户通过文件选择器主动选择的绝对路径（.html/.htm）直接读取；
@@ -90,7 +82,7 @@ function resolveInputFile(file: string, outputRoot: string): string {
 
 /** 用户主动选择的图片：转 data URI 供视觉模型使用，限制体积避免撑爆请求 */
 function readImageDataUri(file: string): string {
-  const mime = IMAGE_MIME[extname(file).toLowerCase()]
+  const mime = mimeOfOrNull(file)
   if (!mime) throw new AppError('仅支持 png / jpg / webp / gif / bmp 图片')
   const buf = readFileSync(file)
   if (buf.byteLength > 8 * 1024 * 1024) throw new AppError('图片超过 8MB，请压缩后重试')
@@ -328,7 +320,7 @@ export function registerBadgeIpc(ipc: IpcMain, deps: BadgeIpcDeps): void {
   ipc.handle(IPC_CHANNELS.badgeExportFiles, wrap(async (payload: { posterIds: string[]; outPath: string }) => {
     const outPath = String(payload.outPath || '')
     if (!outPath.toLowerCase().endsWith('.zip')) throw new AppError('导出路径必须是 .zip 文件', 'io')
-    const zipObj: Zippable = {}
+    const zipObj: ZipEntries = {}
     let exported = 0
     for (const posterId of payload.posterIds) {
       const poster = await deps.repository.get<Poster>('posters', posterId)
@@ -342,8 +334,7 @@ export function registerBadgeIpc(ipc: IpcMain, deps: BadgeIpcDeps): void {
       exported += 1
     }
     if (exported === 0) throw new AppError('没有可导出的海报')
-    mkdirSync(dirname(outPath), { recursive: true })
-    writeFileSync(outPath, zipSync(zipObj))
+    zipToFile(zipObj, outPath)
     return { outPath, posters: exported }
   }))
 

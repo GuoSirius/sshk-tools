@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { zipSync, type Zippable } from 'fflate'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { zipToFile, type ZipEntries } from '@sshk/archive'
 import { BACKUP_COLLECTIONS, listOutputFiles, type BaseEntity, type Repository } from '@sshk/repository'
 import { now, sha256Checksum } from '@sshk/shared'
 import { README_TEXT, SCHEMA_VERSION, type BackupManifest, type SecretKdf } from './manifest.js'
@@ -23,7 +23,7 @@ export interface ExportOptions {
   migrationPassphrase?: string
 }
 
-function checksumOf(entries: Zippable): string {
+function checksumOf(entries: ZipEntries): string {
   const hash = createHash('sha256')
   for (const name of Object.keys(entries).sort()) {
     hash.update(name)
@@ -52,7 +52,7 @@ function isSystemDoc(doc: BaseEntity): boolean {
  * 包内全相对路径（正斜杠）；机器绝对路径绝不出包。
  */
 export async function exportBackup(opts: ExportOptions): Promise<BackupManifest> {
-  const entries: Zippable = {}
+  const entries: ZipEntries = {}
   const settings = opts.settings as { app?: Record<string, unknown>; tools?: Record<string, unknown> }
   entries['settings/app.json'] = new TextEncoder().encode(JSON.stringify(settings.app ?? {}, null, 2))
   entries['settings/tools.json'] = new TextEncoder().encode(JSON.stringify(settings.tools ?? {}, null, 2))
@@ -99,7 +99,6 @@ export async function exportBackup(opts: ExportOptions): Promise<BackupManifest>
   }
   entries['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest, null, 2))
 
-  mkdirSync(dirname(opts.outZipPath), { recursive: true })
-  writeFileSync(opts.outZipPath, zipSync(entries, { level: 6 }))
+  zipToFile(entries as ZipEntries, opts.outZipPath)
   return manifest
 }

@@ -3,7 +3,7 @@ import { request as httpRequest, type IncomingMessage, type ServerResponse } fro
 import { request as httpsRequest } from 'node:https'
 import { existsSync, statSync, createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
-import { randomBytes, randomUUID } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { resolveSafe } from '@sshk/repository'
 import type {
   ShareRouteInput,
@@ -16,9 +16,9 @@ import type {
   HubStatus,
   ShareContentResolverResult,
 } from '@sshk/shared'
-import { isExpiresAlive, SHARE_PERMANENT_EXPIRES_AT } from '@sshk/shared'
+import { isExpiresAlive, SHARE_PERMANENT_EXPIRES_AT, parseByteRangeDetailed, ulid } from '@sshk/shared'
 import { expiresAtFor, inheritedPassword, normalizeTtl, normalizeMountAlias, type ShareRoute } from './routes'
-import { MIME, renderArticle, renderIndex, mimeOf } from './static'
+import { HTML_TYPE, renderArticle, renderIndex, mimeOf } from './static'
 import { LogBuffer } from './logs'
 import { StateFileStore } from './state-file'
 import { displayIpOf, listIps } from './network'
@@ -260,7 +260,7 @@ export class ShareHub {
     // 密码每条路由独立；未设置（空）时继承同 root 下最近祖先路由的密码（用户 2026-11-19）
     const password = String(input.password ?? '') || inheritedPassword(this.routes, root, entry)
     const route: ShareRoute = {
-      id: randomUUID(),
+      id: ulid(),
       token: randomBytes(12).toString('base64url'),
       toolId: String(input.toolId),
       label: String(input.label ?? '分享'),
@@ -472,7 +472,7 @@ export class ShareHub {
         }
         route.hits++
         if (!route.mountId) this.persist.schedule()
-        this.finish(res, 200, html, { 'content-type': MIME['.html']! })
+        this.finish(res, 200, html, { 'content-type': HTML_TYPE })
         this.logs.push(clientIp, routeId, rel, 200)
         return
       }
@@ -493,7 +493,7 @@ export class ShareHub {
         }
         // 目录列表页（root 根）
         const html = renderIndex(route, '')
-        this.finish(res, 200, html, { 'content-type': MIME['.html']! })
+        this.finish(res, 200, html, { 'content-type': HTML_TYPE })
         route.hits++
         if (!route.mountId) this.persist.schedule() // 挂载路由计数仅内存态（配置权威，不落盘）
         this.logs.push(clientIp, routeId, rel, 200)
@@ -512,7 +512,7 @@ export class ShareHub {
           return
         }
         const html = renderIndex(route, relRaw.replace(/\/+$/, ''))
-        this.finish(res, 200, html, { 'content-type': MIME['.html']! })
+        this.finish(res, 200, html, { 'content-type': HTML_TYPE })
         status = 200
         this.logs.push(clientIp, routeId, rel, status)
         return
@@ -522,41 +522,25 @@ export class ShareHub {
       const type = mimeOf(abs)
       const range = req.headers.range
       if (range) {
-        const m = /^bytes=(\d*)-(\d*)$/.exec(range)
-        if (m) {
-          let start: number
-          let end: number
-          if (m[1] === '' && m[2] !== '') {
-            // F-09（2026-11-22 复核）：RFC 7233 suffix-range `bytes=-N` = 末尾 N 字节——
-            // 此前误当头部 N 字节（start=0/end=N）；bytes=-0 不可满足，回 416
-            const n = parseInt(m[2] ?? '', 10)
-            if (n === 0 || st.size === 0) {
-              res.writeHead(416, { 'content-range': `bytes */${st.size}` }).end()
-              this.logs.push(clientIp, routeId, rel, 416)
-              return
-            }
-            start = Math.max(0, st.size - n)
-            end = st.size - 1
-          } else {
-            start = m[1] ? parseInt(m[1], 10) : 0
-            end = m[2] ? parseInt(m[2], 10) : st.size - 1
-          }
-          if (start >= 0 && end >= start && start < st.size) {
-            const safeEnd = Math.min(end, st.size - 1)
-            res.writeHead(206, {
-              'content-type': type,
-              'content-length': String(safeEnd - start + 1),
-              'content-range': `bytes ${start}-${safeEnd}/${st.size}`,
-              'accept-ranges': 'bytes',
-            })
-            createReadStream(abs, { start, end: safeEnd }).pipe(res)
-            this.logs.push(clientIp, routeId, rel, 206)
-            return
-          }
+        // 审计 B4（2026-12-10）：解析收口到 @sshk/shared（F-09 suffix 口径统一维护）
+        const r = parseByteRangeDetailed(String(range), st.size)
+        if (r.kind === 'unsatisfiable') {
           res.writeHead(416, { 'content-range': `bytes */${st.size}` }).end()
           this.logs.push(clientIp, routeId, rel, 416)
           return
         }
+        if (r.kind === 'ok') {
+          res.writeHead(206, {
+            'content-type': type,
+            'content-length': String(r.end - r.start + 1),
+            'content-range': `bytes ${r.start}-${r.end}/${st.size}`,
+            'accept-ranges': 'bytes',
+          })
+          createReadStream(abs, { start: r.start, end: r.end }).pipe(res)
+          this.logs.push(clientIp, routeId, rel, 206)
+          return
+        }
+        // kind === 'none'（无合法 Range 头）：落到下方 200 全量
       }
       res.writeHead(200, { 'content-type': type, 'content-length': String(st.size), 'accept-ranges': 'bytes' })
       createReadStream(abs).pipe(res)

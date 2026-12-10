@@ -24,8 +24,8 @@
     "element-plus": "latest",
     "vue": "latest",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
-    "fflate": "latest",
-    "vue-router": "latest"
+    "vue-router": "latest",
+    "@sshk/archive": "workspace:*"
   },
   "devDependencies": {
     "typescript": "6",

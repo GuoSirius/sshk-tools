@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto'
-import type { ShareAccessLog } from '@sshk/shared'
+import { ulid, type ShareAccessLog } from '@sshk/shared'
 
 /**
  * 访问日志域（P6-6 自 index.ts 拆出）：环形缓冲 + 500ms 防抖 flush 到注入的持久化层。
@@ -33,7 +32,7 @@ export class LogBuffer {
 
   /** 入队一条访问日志（写入时即生成 UUID，不依赖 NeDB _id 回执），作为删除/批量勾选的稳定键 */
   push(ip: string, routeId: string, path: string, status: number): void {
-    this.queue.push({ id: randomUUID(), at: Date.now(), ip, path, status, routeId })
+    this.queue.push({ id: ulid(), at: Date.now(), ip, path, status, routeId })
     if (this.flushTimer) return
     this.flushTimer = setTimeout(() => {
       this.flushTimer = null

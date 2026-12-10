@@ -1,8 +1,8 @@
 import { platform, arch, release, totalmem } from 'node:os'
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import { app, screen } from 'electron'
-import { zipSync, type Zippable } from 'fflate'
+import { zipToFile, type ZipEntries } from '@sshk/archive'
 import { listOutputFiles } from '@sshk/repository'
 import { AppError, getEnvHas } from '@sshk/shared'
 import {
@@ -226,7 +226,7 @@ export function buildReportMd(d: DiagnosisData): string {
 export function exportDiagnosisZip(d: DiagnosisData, outZipPath: string): { file: string; logs: number } {
   const target = String(outZipPath ?? '')
   if (!/\.zip$/i.test(target)) throw new AppError('保存路径必须是 .zip', 'io')
-  const entries: Zippable = {
+  const entries: ZipEntries = {
     'report.md': new TextEncoder().encode(buildReportMd(d)),
   }
   let logCount = 0
@@ -239,8 +239,7 @@ export function exportDiagnosisZip(d: DiagnosisData, outZipPath: string): { file
       logCount++
     }
   } catch { /* 日志缺失不阻断报告 */ }
-  mkdirSync(dirname(target), { recursive: true })
-  writeFileSync(target, zipSync(entries, { level: 6 }))
+  zipToFile(entries, target)
   logger.info('diagnostics', `诊断报告已导出：${target}（日志 ${logCount} 个）`)
   return { file: target, logs: logCount }
 }

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
-import { AppError, IPC_CHANNELS } from '@sshk/shared'
+import { AppError, IPC_CHANNELS, mimeOf } from '@sshk/shared'
 import { collectToolHealth } from '../health'
 import { handleOk } from '../ipc-wrap'
 import { logger } from '../logger'
@@ -45,12 +45,7 @@ export function registerOsIpc(ctx: IpcContext): void {
     if (!/\.(png|jpe?g|webp|gif|bmp)$/i.test(target)) throw new AppError('仅支持图片文件预览', 'io')
     const buf = readFileSync(target)
     if (buf.byteLength > 10 * 1024 * 1024) throw new AppError('图片超过 10MB，无法预览')
-    const mimeMap: Record<string, string> = {
-      '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-      '.webp': 'image/webp', '.gif': 'image/gif', '.bmp': 'image/bmp',
-    }
-    const mime = mimeMap[/\.[a-z]+$/i.exec(target.toLowerCase())?.[0] ?? ''] ?? 'application/octet-stream'
-    return 'data:' + mime + ';base64,' + buf.toString('base64')
+    return 'data:' + mimeOf(target) + ';base64,' + buf.toString('base64')
   })
   // 文本写盘：路径必须来自用户经保存对话框选择（导出 HTML 等）
   handleOk(IPC_CHANNELS.osWriteText, (_event, path: string, content: string) => {

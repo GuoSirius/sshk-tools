@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { unzipSync } from 'fflate'
+import { unzipOf } from '@sshk/archive'
 import { BACKUP_COLLECTIONS, resolveSafe, type BaseEntity, type CollectionName, type Repository } from '@sshk/repository'
 import { sha256Checksum } from '@sshk/shared'
 import { SCHEMA_VERSION, type BackupManifest } from './manifest.js'
@@ -33,7 +33,7 @@ function assertSafeEntryName(name: string): void {
 export function parseBackup(zipPath: string): ParsedBackup {
   const raw = readFileSync(zipPath)
   if (raw.length > TOTAL_LIMIT) throw new Error(`备份包超过总量上限（${(raw.length / 1024 / 1024).toFixed(0)}MB）`)
-  const entries = unzipSync(new Uint8Array(raw))
+  const entries = unzipOf(new Uint8Array(raw))
 
   let total = 0
   for (const [name, data] of Object.entries(entries)) {

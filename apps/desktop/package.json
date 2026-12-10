@@ -19,8 +19,7 @@
   "dependencies": {
     "@element-plus/icons-vue": "latest",
     "@fortawesome/fontawesome-free": "latest",
-    "@sshk/badge-studio": "workspace:*",
-    "@sshk/edm-studio": "workspace:*",
+    "@sshk/archive": "workspace:*",
     "@sshk/export-core": "workspace:*",
     "@sshk/llm-gateway": "workspace:*",
     "@sshk/repository": "workspace:*",
@@ -29,7 +28,6 @@
     "@sshk/ui-kit": "workspace:*",
     "@sshk/upload-core": "workspace:*",
     "@vueuse/core": "latest",
-    "dayjs": "latest",
     "dompurify": "latest",
     "electron-updater": "^6",
     "element-plus": "latest",

@@ -9,6 +9,7 @@
 import path from 'node:path'
 import { promises as fsp } from 'node:fs'
 import { protocol } from 'electron'
+import { mimeOf } from '@sshk/shared'
 
 const APP_SCHEME = 'app'
 const APP_HOST = 'renderer'
@@ -30,14 +31,6 @@ export function registerPrivilegedSchemes(): void {
   ])
 }
 
-const MIME_BY_EXT: Record<string, string> = {
-  '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
-  '.css': 'text/css', '.json': 'application/json', '.map': 'application/json',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif', '.ico': 'image/x-icon',
-  '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf', '.eot': 'application/vnd.ms-fontobject',
-  '.wasm': 'application/wasm', '.txt': 'text/plain', '.xml': 'application/xml',
-}
 
 /** app://renderer/<relPath> → rendererDir 下的静态文件（防目录穿越；hash 路由无需 fallback） */
 export function installAppProtocolHandler(rendererDir: string): void {
@@ -56,7 +49,7 @@ export function installAppProtocolHandler(rendererDir: string): void {
       }
       const stat = await fsp.stat(file).catch(() => null)
       if (!stat?.isFile()) return new Response('资源不存在', { status: 404 })
-      const mime = MIME_BY_EXT[path.extname(file).toLowerCase()] ?? 'application/octet-stream'
+      const mime = mimeOf(file)
       const data = await fsp.readFile(file)
       return new Response(new Uint8Array(data), { headers: { 'content-type': mime } })
     } catch (err) {

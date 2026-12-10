@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { unlink } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { ulid } from '@sshk/shared'
 import type { ShareRoute } from './routes'
 import { DEFAULT_TTL_HOURS } from './routes'
 
@@ -41,7 +41,7 @@ export class StateFileStore {
         // content kind 的 root 是虚拟标记（内容在 NeDB），不校验磁盘存在；file kind 保持
         if (r.kind !== 'content' && !existsSync(r.root)) continue
         restored.push({
-          id: r.id ?? randomUUID(), token: r.token, toolId: r.toolId ?? '',
+          id: r.id ?? ulid(), token: r.token, toolId: r.toolId ?? '',
           label: r.label ?? '分享', root: r.root, entry: r.entry ?? '',
           ttlHours: r.ttlHours ?? DEFAULT_TTL_HOURS, createdAt: r.createdAt ?? now,
           updatedAt: r.updatedAt, expiresAt: r.expiresAt, password: r.password ?? '',

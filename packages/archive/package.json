@@ -1,0 +1,19 @@
+{
+  "name": "@sshk/archive",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "zip 归档唯一口径（审计 B2）：fflate 薄封装——压缩落盘/内存解压，统一 level 与 Buffer/Uint8Array 边界",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "fflate": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "latest",
+    "typescript": "6",
+    "vitest": "latest"
+  }
+}

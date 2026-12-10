@@ -1,38 +1,19 @@
 import { existsSync, readdirSync, statSync } from 'node:fs'
-import { join, extname } from 'node:path'
+import { join } from 'node:path'
 import type { ShareContentResolverResult } from '@sshk/shared'
-import { format } from '@sshk/shared'
+import { format, mimeOf as mimeOfShared, mimeWithCharset } from '@sshk/shared'
 import { resolveSafe } from '@sshk/repository'
 import type { ShareRoute } from './routes'
 
 /**
  * 静态服务域（P6-6 自 index.ts 拆出）：MIME 表、目录列表页、文章阅读页（plans/11 方案 B/C）。
  * 纯渲染函数：入参显式传 route/条目，不持有内核状态（由 server.ts 的 ShareHub 调用）。
+ * 审计 B1（2026-12-10）：MIME 表收口到 @sshk/shared 唯一口径——本地表删除；
+ * HTTP 响应的 charset 由 mimeWithCharset 统一追加（与原表逐值一致）。
  */
-export const MIME: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.htm': 'text/html; charset=utf-8',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.bmp': 'image/bmp',
-  '.ico': 'image/x-icon',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.pdf': 'application/pdf',
-  '.txt': 'text/plain; charset=utf-8',
-  '.md': 'text/markdown; charset=utf-8',
-  '.mp4': 'video/mp4',
-  '.webm': 'video/webm',
-  '.mp3': 'audio/mpeg',
-  '.wav': 'audio/wav',
-  '.zip': 'application/zip',
-}
+
+/** HTML 响应的 Content-Type（带 charset；server 多处使用） */
+export const HTML_TYPE = mimeWithCharset('.html')
 
 /** readdirSync 的薄封装（集中在内核内，便于类型收窄）；避免遗漏 withFileTypes 参数。 */
 function readdirSyncSafe(dir: string): string[] {
@@ -47,7 +28,7 @@ function esc(s: string): string {
 }
 
 export function mimeOf(absPath: string): string {
-  return MIME[extname(absPath).toLowerCase()] ?? 'application/octet-stream'
+  return mimeOfShared(absPath)
 }
 
 /** 目录列表页：HTML 转义防 XSS，条目带 URL 编码的 rel 路径。 */

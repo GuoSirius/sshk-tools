@@ -9,7 +9,9 @@
  * 纯函数无 DOM：主进程（import:readExcel）与测试均可引用。
  * fflate 解压（edm-studio 已有依赖）；.xls（BIFF 非 zip）解压失败返回空数组，不阻断主流程。
  */
-import { unzipSync, strFromU8 } from 'fflate'
+import { strFromU8 } from 'fflate'
+import { unzipOf } from '@sshk/archive'
+import { mimeOfOrNull } from '@sshk/shared'
 
 export interface ExcelEmbeddedImage {
   /** 所属 sheet 名 */
@@ -28,20 +30,9 @@ export interface ExcelEmbeddedImage {
 const MAX_EMBEDDED_IMAGES = 10
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024
 
-const MIME_BY_EXT: Readonly<Record<string, string>> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  bmp: 'image/bmp',
-  webp: 'image/webp',
-}
-
-/** 提取 media 路径的 dataURL mime；不支持的格式（emf/wmf/tiff 等）返回 null */
+/** 提取 media 路径的 dataURL mime；不支持的格式（emf/wmf/tiff 等）返回 null（审计 B1：取值收口 @sshk/shared） */
 function mimeOf(path: string): string | null {
-  const m = /\.([a-z0-9]+)$/i.exec(path)
-  const ext = m ? m[1]!.toLowerCase() : ''
-  return MIME_BY_EXT[ext] ?? null
+  return mimeOfOrNull(path)
 }
 
 /** 取某 zip 路径文本；不存在返回 null */
@@ -139,7 +130,7 @@ function parseDrawingAnchors(drawingXml: string): AnchorImage[] {
 export function parseExcelImages(buf: Uint8Array): ExcelEmbeddedImage[] {
   let files: Record<string, Uint8Array>
   try {
-    files = unzipSync(buf)
+    files = unzipOf(buf)
   } catch {
     return [] // .xls / 非 zip：无内嵌图提取能力，主流程不受影响
   }

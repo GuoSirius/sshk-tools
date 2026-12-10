@@ -1,4 +1,4 @@
-import { zipSync, unzipSync } from 'fflate'
+import { unzipOf, zipToBytes } from '@sshk/archive'
 import { fsBasename } from '@sshk/upload-core'
 import {
   AppError,
@@ -82,7 +82,7 @@ export async function zip(core: FsCore, req: FsZipRequest): Promise<FsZipResult>
     else await addTree(src, fsBasename(src))
   }
   if (!files) throw new AppError('没有可压缩的内容')
-  const zipped = zipSync(zipData, { level: 6 })
+  const zipped = zipToBytes(zipData)
   await driver.write(zipPath, Buffer.from(zipped.buffer, zipped.byteOffset, zipped.byteLength))
   logger.info('upload', `fs 压缩：${channel.id}/${zipPath}（${files} 个文件 / ${fsFormatSize(zipped.length)}）`)
   return { zipPath, files, size: zipped.length }
@@ -98,7 +98,7 @@ export async function unzip(core: FsCore, req: FsUnzipRequest): Promise<FsUnzipR
   const { fileCap, bytesCap } = readZipCaps((k) => core.services.config.get(k))
   if ((stat.size ?? 0) > bytesCap) throw new AppError(`压缩包过大（${fsFormatSize(stat.size)} 超过上限）`)
   const { data } = await srcDriver.readBuffer(zipPath)
-  const entries = unzipSync(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
+  const entries = unzipOf(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
   // 安全检查前置：防路径穿越（任何非法条目直接中止，未解出任何文件）
   for (const name of Object.keys(entries)) {
     if (/^[\\/]/.test(name) || name.includes('..') || name.includes('\\')) {

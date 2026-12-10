@@ -9,6 +9,7 @@ overrides:
   dompurify: '>=3.4.17'
   fast-xml-parser: '>=5.12.0'
   i18next: ^26.3.4
+  xlsx: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
 
 importers:
 
@@ -59,12 +60,9 @@ importers:
       '@fortawesome/fontawesome-free':
         specifier: latest
         version: 7.3.1
-      '@sshk/badge-studio':
+      '@sshk/archive':
         specifier: workspace:*
-        version: link:../../tools/badge-studio
-      '@sshk/edm-studio':
-        specifier: workspace:*
-        version: link:../../tools/edm-studio
+        version: link:../../packages/archive
       '@sshk/export-core':
         specifier: workspace:*
         version: link:../../packages/export-core
@@ -89,9 +87,6 @@ importers:
       '@vueuse/core':
         specifier: latest
         version: 15.1.0(vue@3.5.47(typescript@6.0.3))
-      dayjs:
-        specifier: latest
-        version: 1.11.23
       dompurify:
         specifier: '>=3.4.17'
         version: 3.4.17
@@ -151,8 +146,27 @@ importers:
         specifier: latest
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
 
+  packages/archive:
+    dependencies:
+      fflate:
+        specifier: latest
+        version: 0.8.4
+    devDependencies:
+      '@types/node':
+        specifier: latest
+        version: 26.6.11
+      typescript:
+        specifier: '6'
+        version: 6.0.3
+      vitest:
+        specifier: latest
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
+
   packages/backup:
     dependencies:
+      '@sshk/archive':
+        specifier: workspace:*
+        version: link:../archive
       '@sshk/repository':
         specifier: workspace:*
         version: link:../repository
@@ -459,6 +473,9 @@ importers:
       '@element-plus/icons-vue':
         specifier: latest
         version: 2.3.2(vue@3.5.47(typescript@6.0.3))
+      '@sshk/archive':
+        specifier: workspace:*
+        version: link:../../packages/archive
       '@sshk/code-editor':
         specifier: workspace:*
         version: link:../../packages/code-editor
@@ -483,9 +500,6 @@ importers:
       element-plus:
         specifier: latest
         version: 2.14.9(vue@3.5.47(typescript@6.0.3))
-      fflate:
-        specifier: latest
-        version: 0.8.4
       vue:
         specifier: latest
         version: 3.5.47(typescript@6.0.3)
@@ -508,6 +522,9 @@ importers:
       '@element-plus/icons-vue':
         specifier: latest
         version: 2.3.2(vue@3.5.47(typescript@6.0.3))
+      '@sshk/archive':
+        specifier: workspace:*
+        version: link:../../packages/archive
       '@sshk/code-editor':
         specifier: workspace:*
         version: link:../../packages/code-editor

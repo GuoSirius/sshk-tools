@@ -1,5 +1,9 @@
 export * from './time'
 export * from './id'
+/** 扩展名→MIME 唯一口径（审计 B1 · 2026-12-10 六表收口） */
+export * from './mime'
+/** HTTP Range 解析唯一口径（审计 B4 · 2026-12-10 localres/share-core 两实现合一） */
+export * from './http-range'
 /** 渲染层 File→dataURL 单一实现（J-02 · 2026-11-22 复核） */
 export * from './data-url'
 /** dev 判据唯一真相源（SSHK_DEV，P0-1 · D55） */

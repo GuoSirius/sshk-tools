@@ -13,7 +13,8 @@
   "dependencies": {
     "@sshk/repository": "workspace:*",
     "@sshk/shared": "workspace:*",
-    "fflate": "latest"
+    "fflate": "latest",
+    "@sshk/archive": "workspace:*"
   },
   "devDependencies": {
     "typescript": "6",

@@ -19,9 +19,6 @@
     },
     "apps/desktop": {
       "ignoreDependencies": [
-        "@sshk/badge-studio",
-        "@sshk/edm-studio",
-        "dayjs",
         "electron-builder"
       ]
     },

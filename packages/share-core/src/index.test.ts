@@ -186,7 +186,7 @@ describe('ShareHub 内核（plans/09 · A 组单测）', () => {
     const rows = flushed.flat()
     expect(rows.length).toBeGreaterThanOrEqual(1)
     expect(rows[0]).toMatchObject({ status: 200, routeId: t.id })
-    expect(rows[0]!.id).toMatch(/^[0-9a-f-]{36}$/)
+    expect(rows[0]!.id).toMatch(/^[0-9abcdefghjkmnpqrstvwxyz]{26}$/i)
   })
 
   it('stop 保留路由、restart 恢复端口可用；ttlMinutesLeft / 旧文件常量', async () => {
