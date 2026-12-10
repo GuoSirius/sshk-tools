@@ -5,7 +5,7 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ImagePickField, LabelHint, PickField, ProviderModelSelect, useToolNav } from '@sshk/ui-kit'
+import { ImagePickField, LabelHint, openImageViewer, PickField, ProviderModelSelect, useToolNav } from '@sshk/ui-kit'
 import { UploadTargetDialog, createHostImageLibrary } from '@sshk/file-picker'
 import { api } from '../tool-api'
 import { host } from '../host'
@@ -153,9 +153,6 @@ const pickCandidates = computed<PickCandidate[]>(() => {
   ]
 })
 const pickShots = ref<Record<string, string>>({})
-const shotPreviewOpen = ref(false)
-const shotPreviewUrl = ref('')
-const shotPreviewTitle = ref('')
 let shotReqSeq = 0
 
 /** 批量拉示例图（复用视觉选片同一 IPC；打包版 system 走 userData 镜像回退，无图版本显示占位） */
@@ -189,9 +186,8 @@ watch([step, pickCandidates], ([s]) => {
 }, { immediate: true })
 
 function previewShot(url: string, item: PickItem): void {
-  shotPreviewUrl.value = url
-  shotPreviewTitle.value = `${item.brand.name} · ${item.family.code}/${item.version.dir || 'default'} 示例图`
-  shotPreviewOpen.value = true
+  const shotTitle = `${item.brand.name} · ${item.family.code}/${item.version.dir || 'default'} 示例图`
+  openImageViewer({ sources: [url], title: () => shotTitle })
 }
 
 function toggleFragment(item: { brand: unknown; family: unknown; version: { path: string } }): void {
@@ -599,11 +595,6 @@ async function generate(): Promise<void> {
         </el-descriptions>
       </section>
 
-      <!-- 候选卡片示例图大图预览（点击缩略图打开） -->
-      <el-dialog v-model="shotPreviewOpen" class="pick-shot-dialog" :title="shotPreviewTitle" width="900px" align-center
-                 :close-on-click-modal="false" :close-on-press-escape="false">
-        <img class="pick-shot-large" :src="shotPreviewUrl" alt="示例图大图" />
-      </el-dialog>
       <UploadTargetDialog v-model:open="targetOpen" :library="targetLibrary" state-key="edm::import-cuts" title="选择切图上传目标" @confirm="onTargetConfirm" />
     </div>
 
@@ -651,11 +642,4 @@ async function generate(): Promise<void> {
 .step3-preview-bar { display: flex; align-items: center; gap: var(--sshk-gap-md); margin-bottom: var(--sshk-gap-md); }
 .step3-preview-bar .el-alert { flex: 1; }
 .step3-preview { display: block; width: 100%; min-height: 520px; background: #fff; border: 1px solid var(--el-border-color); border-radius: 4px; }
-</style>
-
-<!-- 示例图大图弹窗 teleport 到 body，scoped :deep 打不进，覆盖样式走全局块 -->
-<style>
-.pick-shot-dialog.el-dialog { padding: 12px 16px 16px; }
-.pick-shot-dialog .el-dialog__body { padding: 0; text-align: center; }
-.pick-shot-large { display: block; max-width: 100%; max-height: 72vh; margin: 0 auto; object-fit: contain; background: #fff; }
 </style>

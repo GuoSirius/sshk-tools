@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import { CopyDocument, Picture, Search } from '@element-plus/icons-vue'
 import { FilePickerDialog, copyTextToClipboard, type FilePickerLibrary } from '@sshk/file-picker'
 import { toDisplaySrc } from '@sshk/rich-text'
+import { openImageViewer } from '@sshk/ui-kit'
 
 /**
  * 图片字段控件（image / image-list 单元）——EDM 与表单设计共用的唯一实现
@@ -64,8 +65,7 @@ async function copyUrl(): Promise<void> {
       :src="displaySrc"
       fit="cover"
       class="thumb"
-      :preview-src-list="previewBroken ? [] : [displaySrc]"
-      preview-teleported
+      @click="!previewBroken && openImageViewer({ sources: [displaySrc] })"
       @error="previewBroken = true"
       @load="previewBroken = false"
     >

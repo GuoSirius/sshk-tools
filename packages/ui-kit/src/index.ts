@@ -36,3 +36,6 @@ export { useAction, type RunActionOptions } from './composables/useAction'
 /** D-新4 开发者功能总开关渲染层统一订阅（判据真源仍在 @sshk/shared dev-flag.ts） */
 export { useDevFeatures } from './composables/useDevFeatures'
 export type { UseDevFeaturesOptions, UseDevFeaturesReturn } from './composables/useDevFeatures'
+/** 全项目统一图片查看器（#269）：放大/缩小/平移/旋转/翻转，替换 EP viewer 与自研 dialog 两套交互 */
+export { openImageViewer } from './image-viewer'
+export type { OpenImageViewerOptions } from './image-viewer'

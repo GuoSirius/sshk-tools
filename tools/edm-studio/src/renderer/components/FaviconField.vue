@@ -8,7 +8,7 @@
  */
 import { computed, ref } from 'vue'
 import { FilePickerDialog } from '@sshk/file-picker'
-import { FormHint, useToolId } from '@sshk/ui-kit'
+import { FormHint, openImageViewer, useToolId } from '@sshk/ui-kit'
 import { toDisplaySrc } from '@sshk/rich-text'
 import { FAVICON_EXTS } from '../../core/meta-contract'
 import { createImageLibrary } from '../upload'
@@ -41,8 +41,7 @@ function onConfirm(items: { url: string }[]): void {
         :src="displaySrc"
         fit="contain"
         class="favicon-thumb"
-        :preview-src-list="[displaySrc]"
-        preview-teleported
+        @click="openImageViewer({ sources: [displaySrc] })"
       >
         <template #error>
           <div class="favicon-broken" title="预览失败，存储值仍有效">?</div>

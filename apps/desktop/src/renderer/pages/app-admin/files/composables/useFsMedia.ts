@@ -14,6 +14,7 @@ import {
   type FsEntry,
 } from '@sshk/shared'
 import { friendlyError } from './useFsListing'
+import { openImageViewer } from '@sshk/ui-kit'
 
 /**
  * 打开/预览/编辑/播放（P4-4 自 FileExplorerPage 拆出）：
@@ -39,12 +40,12 @@ export interface FsMediaDeps {
 /** 音视频播放器：source=direct 走直链（服务端 Range，无下载进度）；=stream 走主进程边下边播。
  *  dlUploaded/dlTotal/dlDone 仅 stream 模式有意义，来自主进程 fs:media:event。 */
 export function useFsMedia(deps: FsMediaDeps) {
-  const preview = ref({ open: false, name: '', src: '', pdfUrl: '', scale: 1 })
+  const preview = ref({ open: false, name: '', pdfUrl: '' })
+  /** 图片查看器占用中（v-viewer 是 body 挂载的原生模态，非 el-dialog；供页面 keydown 屏蔽全局快捷键） */
+  const imageViewerOpen = ref(false)
   /** 关闭预览：PDF 的 Blob URL 释放内存（图片走 data URI 无需释放） */
   function onPreviewClose(): void {
     if (preview.value.pdfUrl) { URL.revokeObjectURL(preview.value.pdfUrl); preview.value.pdfUrl = '' }
-    preview.value.src = ''
-    preview.value.scale = 1
   }
   const editor = ref({
     open: false, path: '', name: '', content: '', readonly: false, saving: false,
@@ -175,7 +176,7 @@ export function useFsMedia(deps: FsMediaDeps) {
       const r = await fsApi.read({ profileId: deps.profileId(), path: entry.path, maxBytes: FS_PDF_PREVIEW_LIMIT })
       const bytes = Uint8Array.from(atob(r.contentBase64), (c) => c.charCodeAt(0))
       onPreviewClose()
-      preview.value = { open: true, name: entry.name, src: '', pdfUrl: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), scale: 1 }
+      preview.value = { open: true, name: entry.name, pdfUrl: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })) }
     } catch (err) {
       const msg = (err as Error).message ?? ''
       if (/过大|超过/.test(msg)) confirmDownload(entry, msg, '文件过大')
@@ -189,8 +190,16 @@ export function useFsMedia(deps: FsMediaDeps) {
     if (isFsImageName(entry.name)) {
       try {
         const r = await fsApi.read({ profileId: deps.profileId(), path: entry.path, maxBytes: FS_IMAGE_PREVIEW_LIMIT })
-        preview.value = { open: true, name: entry.name, src: dataUriOf(entry.name, r.contentBase64), pdfUrl: '', scale: 1 }
+        // #269：统一 v-viewer 大图查看（放大/缩小/拖拽平移/旋转/翻转）；v-viewer 模态自管关闭，
+        // 用 onHidden 复位占用标志，避免全局快捷键在查看器打开期间误触发。
+        imageViewerOpen.value = true
+        openImageViewer({
+          sources: [dataUriOf(entry.name, r.contentBase64)],
+          title: () => entry.name,
+          onHidden: () => { imageViewerOpen.value = false },
+        })
       } catch (err) {
+        imageViewerOpen.value = false
         ElMessage.warning(friendlyError(err))
       }
       return
@@ -275,7 +284,7 @@ export function useFsMedia(deps: FsMediaDeps) {
   })
 
   return {
-    preview, onPreviewClose,
+    preview, onPreviewClose, imageViewerOpen,
     editor, saveEditor,
     player, dlPercent, onMediaError,
     mediaLimitBytes, previewDirectLink, mediaLimitText, loadMediaLimit, applyCaps,

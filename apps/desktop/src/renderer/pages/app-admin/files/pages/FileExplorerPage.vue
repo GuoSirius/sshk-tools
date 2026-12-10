@@ -182,7 +182,7 @@ const media = useFsMedia({
   refreshList: () => { void list(false) },
 })
 const {
-  preview, onPreviewClose,
+  preview, onPreviewClose, imageViewerOpen,
   editor, saveEditor,
   player, onMediaError,
   mediaLimitText, loadMediaLimit,
@@ -279,9 +279,6 @@ function closePreview(): void {
   preview.value.open = false
   onPreviewClose() // PDF 的 Blob URL 释放内存（图片走 data URI 无需释放）
 }
-function onPreviewScale(value: number): void {
-  preview.value.scale = value
-}
 function closeEditor(): void {
   editor.value.open = false
 }
@@ -360,7 +357,7 @@ function rowMoreCommand(cmd: string, entry: FsEntry): void {
 // ── 键盘（§3.3） ──
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape' && ctxMenuState.value) { closeCtxMenu(); return }
-  if (preview.value.open || editor.value.open || player.value.open || mkdirOpen.value || renameOpen.value || moveOpen.value || deleteOpen.value) return
+  if (imageViewerOpen.value || preview.value.open || editor.value.open || player.value.open || mkdirOpen.value || renameOpen.value || moveOpen.value || deleteOpen.value) return
   const target = event.target as HTMLElement
   if (target && ['INPUT', 'TEXTAREA'].includes(target.tagName)) return
   if (event.key === 'F5') { event.preventDefault(); refresh(); return }
@@ -746,7 +743,7 @@ onMounted(() => {
     </el-dialog>
 
     <!-- 图片/PDF 预览 -->
-    <FsPreviewDialog :preview="preview" @close="closePreview" @scale="onPreviewScale" />
+    <FsPreviewDialog :preview="preview" @close="closePreview" />
 
     <!-- 文本编辑器（文件名 · 大小 统计信息置顶，用户 2026-11-18） -->
     <FsEditorDialog v-model:content="editor.content" :editor="editor" :theme-dark="themeDark" @close="closeEditor" @save="saveEditor" />

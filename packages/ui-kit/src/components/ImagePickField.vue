@@ -1,13 +1,14 @@
 <script setup lang="ts">
 /**
  * ImagePickField 本地图片选择回显控件（2026-12-03 用户拍板，对齐 ImageField 版式去掉复制钮）：
- * 版式：缩略图（点击放大，preview-src-list 覆盖全部所选图）→ 回显输入框（只读）→ 选择按钮。
+ * 版式：缩略图（点击放大，统一 viewer 覆盖全部所选图）→ 回显输入框（只读）→ 选择按钮。
  * src 由使用方构造（dataURL / 远端 URL / localres:// 均可），组件只负责展示与放大；
  * 加载失败显示占位块（不裸裂图）。替代 ImportPage 等自写的「按钮 + 纯文本 + 预览行」。
  */
 import { computed } from 'vue'
 import { Picture } from '@element-plus/icons-vue'
 import type { ImagePickItem } from '../field-types'
+import { openImageViewer } from '../image-viewer'
 
 const props = withDefaults(
   defineProps<{
@@ -36,6 +37,9 @@ const summary = computed(() => {
   return `${n} 张：${props.items[0]!.name}${n > 1 ? ' 等' : ''}`
 })
 const srcList = computed(() => props.items.map((i) => i.src).filter(Boolean))
+function openViewer(index: number): void {
+  openImageViewer({ sources: srcList.value, index })
+}
 </script>
 
 <template>
@@ -46,9 +50,7 @@ const srcList = computed(() => props.items.map((i) => i.src).filter(Boolean))
       :src="items[0]!.src"
       fit="cover"
       class="thumb"
-      :preview-src-list="srcList"
-      preview-teleported
-      hide-on-click-modal
+      @click="openViewer(0)"
     >
       <template #error>
         <div class="thumb thumb-error" title="预览加载失败（文件选择值仍有效）">

@@ -212,7 +212,7 @@ const rendered = computed<PoolItem[]>(() => {
   return visible.value.filter((i) => !inTaskCard.has(i.url)).slice(0, renderedCount.value)
 })
 
-/** 放大预览源始终取「当前可见全集」（非仅已渲染），可左右翻看；initial-index 用全集下标 */
+/** 放大预览源始终取「当前可见全集」（非仅已渲染），统一 viewer 可左右翻看 */
 const previewUrls = computed(() => visible.value.map((i) => resolveSrcOf(i.url)))
 function resolveSrcOf(url: string): string {
   return props.resolveSrc ? props.resolveSrc(url) : url

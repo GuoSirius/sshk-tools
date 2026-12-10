@@ -12,13 +12,14 @@ import type { PoolItem } from '../composables/useUploadPool'
 import type { PickerTab } from '../composables/useDirPicker'
 import { copyTextToClipboard } from '../clipboard'
 import { extOf, formatSize } from '../format'
+import { openImageViewer } from '@sshk/ui-kit'
 
 const props = defineProps<{
   /** 当前页签：决定角标（本次上传/来源作用域）与右上角按钮（移除已选 ✕ / 删除上传项 🗑） */
   tab: PickerTab
   /** 已渲染条目（分批渲染切片） */
   items: PoolItem[]
-  /** 当前页签可见全集（大图预览 initial-index 取此下标） */
+  /** 当前页签可见全集（统一 viewer 大图预览的起始下标取此集合） */
   visibleItems: PoolItem[]
   previewUrls: string[]
   /** 图片模式：缩略图 + 大图预览；文件模式：类型图标卡片 */
@@ -59,10 +60,7 @@ async function copyLink(item: PoolItem): Promise<void> {
       fit="cover"
       loading="lazy"
       class="thumb-img"
-      :preview-src-list="previewUrls"
-      :initial-index="visibleItems.indexOf(item)"
-      :preview-teleported="true"
-      @click.stop
+      @click.stop="openImageViewer({ sources: previewUrls, index: visibleItems.indexOf(item) })"
     >
       <template #placeholder>
         <div class="img-placeholder" aria-hidden="true">

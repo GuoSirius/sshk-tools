@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { CodeEditor, formatHtml, compactHtml } from '@sshk/code-editor'
-import { FormHint, ProviderModelSelect } from '@sshk/ui-kit'
+import { FormHint, openImageViewer, ProviderModelSelect } from '@sshk/ui-kit'
 import { Document, Delete } from '@element-plus/icons-vue'
 import { useMonacoSearch } from '../composables/useMonacoSearch'
 import {
@@ -203,10 +203,7 @@ function askRemoveRecent(item: RecentHtml): void {
                 :src="imageThumbs[file] ?? ''"
                 fit="cover"
                 class="image-thumb"
-                :preview-src-list="previewList"
-                :initial-index="index"
-                hide-on-click-modal
-                preview-teleported
+                @click="openImageViewer({ sources: previewList, index })"
                 @error="() => loadThumb(file)"
               >
                 <template #error>
