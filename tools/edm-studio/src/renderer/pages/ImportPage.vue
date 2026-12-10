@@ -212,6 +212,12 @@ function fragmentOptionLabel(fam: { code: string }, v: { dir: string; meta: Reco
   const slot = typeof v.meta['slot'] === 'string' ? v.meta['slot'] : 'body'
   return `${fam.code}/${v.dir}（${slot}）`
 }
+/** 平铺全部片段选项（2026-12-10 用户要求：下拉不分组；族 code 已含在 label 中，不丢识别信息） */
+const fragOptions = computed(() =>
+  fragFamilies.value.flatMap((fam) =>
+    fam.versions.map((v) => ({ value: v.path, label: fragmentOptionLabel(fam, v) })),
+  ),
+)
 const fragPathModel = computed<string[]>({
   get: () => w.selectedFragments.value.map((f) => f.version.path),
   set: (paths) => w.setFragmentSelection(paths),
@@ -531,9 +537,7 @@ async function generate(): Promise<void> {
         <el-form-item class="frag-manage">
           <template #label>全部片段<LabelHint detail="所选品牌下全部片段（含推荐漏掉的页头/页尾）；勾选加入映射、取消移除，顺序自动按页头→正文→页尾整理" /></template>
           <el-select v-model="fragPathModel" multiple filterable placeholder="勾选要进入第三步映射的片段">
-            <el-option-group v-for="fam in fragFamilies" :key="fam.code" :label="fam.code">
-              <el-option v-for="v in fam.versions" :key="v.path" :label="fragmentOptionLabel(fam, v)" :value="v.path" />
-            </el-option-group>
+            <el-option v-for="opt in fragOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </el-form-item>
         <el-button text type="warning" @click="suggestMissing">没有合适的？查看创建建议</el-button>
@@ -636,6 +640,7 @@ async function generate(): Promise<void> {
 .skeleton-card { margin-top: var(--sshk-gap-sm); padding: var(--sshk-gap-md); border: 1px dashed var(--el-border-color); border-radius: 4px; }
 /* 「全部片段」手动增删：select 占满行宽 */
 .frag-manage { margin-top: var(--sshk-gap-md); }
+.frag-manage :deep(.el-form-item__label) { align-items: center; }
 .frag-manage .el-select { width: 100%; }
 /* 第三步插槽块：装配板自身高度（ComposeEditor 默认 100% 依赖父容器，这里是流式区改为自适应） */
 .wizard-section :deep(.compose) { height: auto; }
