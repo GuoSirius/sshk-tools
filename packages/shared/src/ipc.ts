@@ -89,6 +89,8 @@ export const IPC_CHANNELS = {
   fsReadMedia: 'fs:readMedia',
   /** 主进程 → 渲染层：媒体边下边播下载进度（边下边写，供播放器进度条） */
   fsMediaEvent: 'fs:media:event',
+  /** 网格视图图片缩略图（可配置缓存开/关）：返回 localres URL 或空串（渲染层回退直链） */
+  fsThumbnail: 'fs:thumbnail',
   fsWrite: 'fs:write',
   fsTransferStart: 'fs:transfer:start',
   fsTransferList: 'fs:transfer:list',

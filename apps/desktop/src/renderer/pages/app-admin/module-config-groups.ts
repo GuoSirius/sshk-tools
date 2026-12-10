@@ -27,6 +27,12 @@ export const FILE_CONFIG_GROUPS: ToolConfigGroup[] = [
         hint: '内容管理的新建/编辑容器形态（弹框=弹窗、整页=整页视图），两种形态共用同一编辑器实现；保存后下次打开生效',
         default: 'dialog',
       },
+      {
+        key: 'app.modules.fileManager.thumbnailCache',
+        label: '网格缩略图缓存',
+        type: 'boolean',
+        hint: '网格视图的图片：开启后将缩略图缓存到系统临时目录（24 小时自动清理、最多 2000 张），再次打开更快但占少量磁盘；关闭则直连显示原图，零磁盘占用。视频封面始终按需加载不落盘',
+      },
     ],
   },
   {

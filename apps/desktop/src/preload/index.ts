@@ -367,6 +367,9 @@ const api = {
       invoke(IPC_CHANNELS.fsRead, req),
     readMedia: (req: { profileId: string; path: string }): Promise<import('@sshk/shared').FsReadMediaResult> =>
       invoke(IPC_CHANNELS.fsReadMedia, req),
+    /** 网格图片缩略图：返回 localres URL 或空串（失败渲染层回退直链/icon） */
+    thumbnail: (req: { profileId: string; path: string; modified?: number }): Promise<string> =>
+      invoke(IPC_CHANNELS.fsThumbnail, req),
     write: (req: import('@sshk/shared').FsWriteRequest): Promise<boolean> => invoke(IPC_CHANNELS.fsWrite, req),
     transferStart: (inputs: import('@sshk/shared').FsTransferInput[]): Promise<{ taskIds: string[] }> =>
       invoke(IPC_CHANNELS.fsTransferStart, inputs),

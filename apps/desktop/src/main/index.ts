@@ -25,6 +25,7 @@ import { registerDevTools } from './dev-tools'
 import { reloadManifestFile } from './discovery'
 import { seedDefaultProviders } from './provider-seed'
 import { installLocalResHandler } from './modules/file/local-res'
+import { stopTempCleaner, sweepTempDirs } from './modules/file/temp-cleaner'
 import { killUtilityTools } from './plugins'
 import { logger } from './logger'
 import { purgeExpiredUsageOnStart } from './usage'
@@ -79,6 +80,9 @@ async function onBeforeQuit(): Promise<void> {
   // ShareHub：停止监听 + 未过期路由落盘（plans/09）。2026-11-22 复核：await 落盘完成再退出，
   // 此前 fire-and-forget 可能被退出中断丢最后 ≤500ms 状态
   if (shareHubHost) await shareHubHost.dispose()
+  // 临时目录巡检器：退出前最后扫一次 + 停定时器（媒体/缩略图 TTL + 限量，在途文件受保护）
+  sweepTempDirs()
+  stopTempCleaner()
   // H6：退出兜底压缩（fire-and-forget；NeDB compact 原子替换，中断安全）
   void compactDatabase(services, 'quit')
   // plans/10：传输队列同步落盘（未完结 upload/download 持久化，重启恢复为 paused）

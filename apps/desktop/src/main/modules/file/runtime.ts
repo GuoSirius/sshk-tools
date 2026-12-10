@@ -50,6 +50,8 @@ import * as archive from './archive'
 import * as browser from './browser'
 import * as media from './media'
 import * as metadata from './metadata'
+import * as thumbnail from './thumbnail'
+import { startTempCleaner } from './temp-cleaner'
 import { readMultipartSettings } from './metadata'
 import { FsTransferEngine, type RuntimeResolved } from './transfer'
 
@@ -112,8 +114,8 @@ export class FsRuntime implements FsCore {
     })
     // plans/10 §7：启动恢复持久化任务（一律 paused，不自动续跑）
     this.engine.restore()
-    // 音视频临时播放文件：启动清理 24h 前残留
-    media.cleanMediaTemp()
+    // 临时目录统一巡检：启动立即一次 + 每 10 分钟一次（媒体/缩略图，TTL + 2000 上限，跳过在途媒体）
+    startTempCleaner()
   }
 
   private globalConfig() {
@@ -218,6 +220,11 @@ export class FsRuntime implements FsCore {
 
   readMedia(req: { profileId: string; path: string }): Promise<FsReadMediaResult> {
     return media.readMedia(this, req)
+  }
+
+  /** 网格图片缩略图：缓存开时返回 localres URL，失败返回空串（渲染层回退直链/icon） */
+  thumbnail(req: { profileId: string; path: string; modified?: number }): Promise<string> {
+    return thumbnail.thumbnail(this, req)
   }
 
   // ── 只读操作与浏览/写操作（browser 域） ──

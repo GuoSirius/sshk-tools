@@ -13,7 +13,12 @@ import { MODEL_MANAGER_PRESETS } from './llm/presets-data'
  * - 原 manifest 的 enabled / requiredGrant / dependsOn 为工具目录运行时策略，模块化后无对应物，不再保留。
  */
 const APP_MODULE_DEFAULTS = {
-  fileManager: { editorMode: 'dialog' },
+  fileManager: {
+    editorMode: 'dialog',
+    /** 网格视图缩略图缓存：默认关（用户 2026-12-10 担心磁盘累积）。开=缩略图落临时目录复用，
+     *  24h 启动清理 + 2000 张上限；关=图片直连显示（零磁盘占用，大图仍下载原图） */
+    thumbnailCache: false,
+  },
   modelManager: {
     defaultProviderId: '',
     chatTimeoutMs: 30000,

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import os from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -10,22 +10,12 @@ import type { FsCore } from './runtime'
 
 /**
  * 音视频在线播放（2026-11-19 · P3-3 自 fs.ts 拆出）：
- * 流式落临时文件返回 localres:// URL，边下边播；临时目录启动清理 24h 前残留。
- * 临时目录：系统 temp 下 sshk-media（播放器经 localres:// 回放，关闭后不即删，启动清理）。
+ * 流式落临时文件返回 localres:// URL，边下边播；临时目录归 temp-cleaner 统一巡检清理。
+ * 临时目录：系统 temp 下 sshk-media（播放器经 localres:// 回放，关闭后不即删，巡检清理）。
+ *
+ * 注意：临时文件受 in-flight 保护——isMediaStreaming(key) 为真的文件在下载/播放中，
+ * 统一巡检器会跳过，绝不会误删正在回放的文件。
  */
-
-/** 启动清理 24h 前残留播放文件 */
-export function cleanMediaTemp(): void {
-  try {
-    const dir = join(os.tmpdir(), 'sshk-media')
-    if (!existsSync(dir)) return
-    const cutoff = Date.now() - 24 * 3600 * 1000
-    for (const name of readdirSync(dir)) {
-      const p = join(dir, name)
-      try { if (statSync(p).mtimeMs < cutoff) rmSync(p, { force: true }) } catch { /* 单个失败忽略 */ }
-    }
-  } catch { /* 清理失败不影响功能 */ }
-}
 
 export async function readMedia(core: FsCore, req: { profileId: string; path: string }): Promise<FsReadMediaResult> {
   const { driver, channel } = core.resolve(req?.profileId)

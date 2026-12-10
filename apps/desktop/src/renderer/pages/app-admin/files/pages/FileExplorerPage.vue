@@ -56,6 +56,7 @@ import { useFsEntryOps } from '../composables/useFsEntryOps'
 import { useFsFavorites } from '../composables/useFsFavorites'
 import { useFsListing } from '../composables/useFsListing'
 import { useFsMedia } from '../composables/useFsMedia'
+import { useFsThumbnails } from '../composables/useFsThumbnails'
 import { useFsSearch } from '../composables/useFsSearch'
 import { useFsSelection } from '../composables/useFsSelection'
 import { useFsShareMarks } from '../composables/useFsShareMarks'
@@ -189,6 +190,22 @@ const {
   mediaLimitText, loadMediaLimit,
   openFile,
 } = media
+
+// ── 装配：网格缩略图（图片缩略/直连、视频首帧、懒加载；配置开关走 config 订阅）──
+const thumbs = useFsThumbnails({
+  profileId: () => profileId.value,
+  channelType: () => activeChannel.value?.type,
+  localRoot: () => activeChannel.value?.type === 'local' ? (activeChannel.value?.detail ?? '') : '',
+  mediaDirectUrl: (entry) => share.mediaDirectUrl(entry),
+  listEl: () => listEl.value,
+  readCacheEnabled: () => window.api.config.get('app.modules.fileManager.thumbnailCache').then(Boolean),
+  onConfigChanged: (cb) => window.api.config.onChanged((p) => {
+    if (p.namespace === 'app' && p.key === 'modules.fileManager.thumbnailCache') cb()
+  }),
+})
+const { thumbOf, thumbObserve } = thumbs
+// 模板 ref 绑定（v-thumb-observe 自定义指令按 setup 绑定名查找，vue-tsc 不识别模板引用故显式 void）
+void thumbObserve
 
 // ── 装配：剪贴板与复制/移动 ──
 const clipboardMove = useFsClipboardMove({
@@ -605,8 +622,26 @@ onMounted(() => {
             @contextmenu.prevent="openCtxMenu(entry, $event)"
           >
             <!-- 分享标记（用户 2026-11-19）：卡片视图叠在文件类型图标右上角作角标，不占行高 -->
-            <span class="fs-cell-icon-wrap">
-              <el-icon class="fs-cell-icon" :class="{ 'is-dir': entry.kind === 'dir' }"><component :is="fileIcon(entry)" /></el-icon>
+            <span v-thumb-observe="entry" class="fs-cell-icon-wrap">
+              <!-- 缩略图/封面：图片=原图或缓存缩略图，视频=首帧；加载失败 onThumbError 回退 icon -->
+              <img
+                v-if="thumbOf(entry).kind === 'image'"
+                class="fs-cell-thumb"
+                :src="thumbOf(entry).url"
+                :alt="entry.name"
+                loading="lazy"
+                @error="thumbs.onThumbError(entry)"
+              />
+              <video
+                v-else-if="thumbOf(entry).kind === 'video'"
+                class="fs-cell-thumb"
+                :src="thumbOf(entry).url"
+                preload="metadata"
+                muted
+                playsinline
+                @error="thumbs.onThumbError(entry)"
+              />
+              <el-icon v-else class="fs-cell-icon" :class="{ 'is-dir': entry.kind === 'dir' }"><component :is="fileIcon(entry)" /></el-icon>
               <el-tooltip v-if="shareMarkOf(entry).kind !== 'none'" :content="shareMarkTip(entry)" placement="top">
                 <el-icon
                   class="fs-share-mark"
@@ -1030,6 +1065,8 @@ onMounted(() => {
 .fs-cell.selected { background: var(--el-color-primary-light-9); border-color: var(--el-color-primary-light-5); }
 .fs-cell-icon { font-size: 40px; color: var(--el-text-color-secondary); }
 .fs-cell-icon.is-dir { color: var(--el-color-warning); }
+/* 网格缩略图/视频首帧：与 icon 同区域，126×80 覆盖 140px 卡片宽度留边距；圆角裁剪 + 深色底避免加载期闪白 */
+.fs-cell-thumb { width: 126px; height: 80px; object-fit: cover; border-radius: 6px; background: var(--el-fill-color); display: block; }
 /* 卡片视图分享角标：叠在类型图标右上角（用户 2026-11-19），带底色圆片避免与大图标混色 */
 .fs-cell-icon-wrap { position: relative; display: inline-flex; line-height: 1; }
 .fs-cell .fs-share-mark { position: absolute; top: -7px; right: -9px; font-size: 15px; padding: 2px; background: var(--el-bg-color); border-radius: 50%; box-shadow: 0 0 0 1px var(--el-border-color-lighter); }

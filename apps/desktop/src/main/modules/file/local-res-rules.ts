@@ -34,12 +34,15 @@ export const RES_MIME_BY_EXT: Record<string, string> = {
 /** 媒体临时目录（fs.readMedia 下载落点）：精确固定到这一个子目录，不放行整个 tmp */
 export const MEDIA_TMP_DIR = path.resolve(os.tmpdir(), 'sshk-media')
 
+/** 缩略图缓存目录（网格视图可配置开启）：同样精确固定单一子目录，24h 启动清理 + 2000 张上限 */
+export const THUMB_TMP_DIR = path.resolve(os.tmpdir(), 'sshk-thumbs')
+
 interface ConfigLike {
   get(key: string): unknown
 }
 
 export function collectResRoots(config: ConfigLike): string[] {
-  const roots: string[] = [MEDIA_TMP_DIR]
+  const roots: string[] = [MEDIA_TMP_DIR, THUMB_TMP_DIR]
   try {
     const cfg = normalizeUploadConfig(config.get('app.upload'))
     if (cfg.local.defaultDir) roots.push(path.resolve(cfg.local.defaultDir))

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import path from 'node:path'
-import { collectResRoots, isAllowedResPath, MEDIA_TMP_DIR, parseByteRange } from './local-res-rules'
+import { collectResRoots, isAllowedResPath, MEDIA_TMP_DIR, parseByteRange, THUMB_TMP_DIR } from './local-res-rules'
 
 /** 模拟配置读取：app.upload 全局 + tools.<id>.upload 覆盖 */
 function fakeConfig(data: Record<string, unknown>) {
@@ -20,13 +20,14 @@ describe('localres 白名单（local-res-rules）', () => {
     expect(roots).toContain(win('D:/upload'))
     expect(roots).toContain(win('D:/upload-badge'))
     expect(roots).toContain(MEDIA_TMP_DIR) // 媒体临时目录固定加入
-    expect(roots).toHaveLength(3) // 全局与 edm 覆盖相同 → 去重；+ 媒体目录
-    expect(collectResRoots(fakeConfig({}))).toEqual([MEDIA_TMP_DIR])
+    expect(roots).toContain(THUMB_TMP_DIR) // 缩略图临时目录固定加入
+    expect(roots).toHaveLength(4) // 全局与 edm 覆盖相同 → 去重；+ 媒体 + 缩略图目录
+    expect(collectResRoots(fakeConfig({}))).toEqual([MEDIA_TMP_DIR, THUMB_TMP_DIR])
   })
 
   it('collectResRoots：损坏配置不抛错（忽略该项）', () => {
     const roots = collectResRoots(fakeConfig({ 'app.upload': 'garbage' }))
-    expect(roots).toEqual([MEDIA_TMP_DIR])
+    expect(roots).toEqual([MEDIA_TMP_DIR, THUMB_TMP_DIR])
   })
 
   it('isAllowedResPath：根内放行、根外拒绝、扩展名白名单', () => {

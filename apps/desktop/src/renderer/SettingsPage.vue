@@ -2,7 +2,7 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Check, InfoFilled, Refresh, Setting, WarningFilled } from '@element-plus/icons-vue'
-import { ToolPageLayout, FormGrid, FormHint } from '@sshk/ui-kit'
+import { ToolPageLayout, FormGrid, LabelHint } from '@sshk/ui-kit'
 import { CodeEditor } from '@sshk/code-editor'
 import type { ToolConfigField, ToolConfigGroup } from '@sshk/shared'
 import { useToolCatalog } from './composables/useToolCatalog'
@@ -311,7 +311,7 @@ watch(() => props.section, (section) => {
                   <div class="switch-row">
                     <span class="switch-label">
                       {{ field.label }}
-                      <FormHint v-if="field.hint" :inline="true">{{ field.hint }}</FormHint>
+                      <LabelHint v-if="field.hint" :detail="field.hint" />
                     </span>
                     <el-switch v-model="values[field.key]" />
                   </div>
@@ -321,9 +321,9 @@ watch(() => props.section, (section) => {
                 <el-form-item
                   v-for="field in nonBooleanFields(group)"
                   :key="field.key"
-                  :label="field.label"
                   :class="{ full: field.full || field.type === 'textarea' || field.type === 'dir' || field.type === 'file' }"
                 >
+                  <template #label>{{ field.label }}<LabelHint v-if="field.hint" :detail="field.hint" /></template>
                   <el-input-number
                     v-if="field.type === 'number'"
                     v-model="values[field.key]"
@@ -363,7 +363,6 @@ watch(() => props.section, (section) => {
                     <el-option v-for="opt in dynamicOptions[field.key] ?? field.options" :key="opt.value" :label="opt.label" :value="opt.value" />
                   </el-select>
                   <el-input clearable v-else v-model="values[field.key]" />
-                  <FormHint v-if="field.hint">{{ field.hint }}</FormHint>
                 </el-form-item>
               </FormGrid>
             </el-form>
