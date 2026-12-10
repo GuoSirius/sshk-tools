@@ -3,7 +3,7 @@ import { zipToFile, type ZipEntries } from '@sshk/archive'
 import { dirname, extname, isAbsolute } from 'node:path'
 import type { IpcMain, IpcMainInvokeEvent } from 'electron'
 import { app } from 'electron'
-import { DEFAULT_BADGE_ATTR, DEFAULT_CLICKS_FIELD, DEFAULT_POSTER_WIDTH, AppError, IPC_CHANNELS, mimeOfOrNull, now, type ToolHostCapabilities } from '@sshk/shared'
+import { DEFAULT_BADGE_ATTR, DEFAULT_CLICKS_FIELD, DEFAULT_POSTER_WIDTH, AppError, IPC_CHANNELS, rasterImageMimeOfOrNull, now, type ToolHostCapabilities } from '@sshk/shared'
 import {
   entityId,
   posterOutputRel,
@@ -82,7 +82,7 @@ function resolveInputFile(file: string, outputRoot: string): string {
 
 /** 用户主动选择的图片：转 data URI 供视觉模型使用，限制体积避免撑爆请求 */
 function readImageDataUri(file: string): string {
-  const mime = mimeOfOrNull(file)
+  const mime = rasterImageMimeOfOrNull(file)
   if (!mime) throw new AppError('仅支持 png / jpg / webp / gif / bmp 图片')
   const buf = readFileSync(file)
   if (buf.byteLength > 8 * 1024 * 1024) throw new AppError('图片超过 8MB，请压缩后重试')

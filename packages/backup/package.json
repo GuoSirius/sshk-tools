@@ -11,10 +11,10 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@sshk/archive": "workspace:*",
     "@sshk/repository": "workspace:*",
     "@sshk/shared": "workspace:*",
-    "fflate": "latest",
-    "@sshk/archive": "workspace:*"
+    "fflate": "latest"
   },
   "devDependencies": {
     "typescript": "6",

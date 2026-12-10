@@ -51,6 +51,26 @@ for (const file of all.filter((f) => f.endsWith('.json'))) {
   }
 }
 
+// 1a. package.json 依赖键按 ASCII 字母排序（用户 2026-12-10 拍板）：dependencies / devDependencies /
+// peerDependencies / optionalDependencies 四类键位必须有序，防止追加依赖时随手插到末尾造成漂移
+for (const file of all.filter((f) => f.endsWith(`${sep}package.json`) || f.endsWith('/package.json'))) {
+  let parsed
+  try {
+    parsed = JSON.parse(readFileSync(file, 'utf8'))
+  } catch {
+    continue // 解析错误已由 1 报告
+  }
+  for (const key of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
+    const deps = parsed[key]
+    if (!deps) continue
+    const keys = Object.keys(deps)
+    const sorted = [...keys].sort()
+    if (keys.some((k, i) => k !== sorted[i])) {
+      errors.push(`依赖排序违规 ${relative(ROOT, file)}: ${key} 未按字母排序（期望顺序：${sorted.join('、')}）`)
+    }
+  }
+}
+
 // 2. 所有 JS/MJS/CJS 语法可过
 for (const file of all.filter((f) => /\.(mjs|cjs|js)$/.test(f))) {
   jsCount += 1

@@ -12,9 +12,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@sshk/shared": "workspace:*",
     "@aws-sdk/client-s3": "latest",
     "@azure/storage-blob": "latest",
+    "@sshk/shared": "workspace:*",
     "ali-oss": "latest",
     "basic-ftp": "latest",
     "bce-sdk-js": "latest",

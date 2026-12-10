@@ -11,7 +11,7 @@
  */
 import { strFromU8 } from 'fflate'
 import { unzipOf } from '@sshk/archive'
-import { mimeOfOrNull } from '@sshk/shared'
+import { rasterImageMimeOfOrNull } from '@sshk/shared'
 
 export interface ExcelEmbeddedImage {
   /** 所属 sheet 名 */
@@ -29,11 +29,6 @@ export interface ExcelEmbeddedImage {
 /** 提取上限与单图体积上限（防 token/内存失控；超限按序丢弃靠后的图） */
 const MAX_EMBEDDED_IMAGES = 10
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024
-
-/** 提取 media 路径的 dataURL mime；不支持的格式（emf/wmf/tiff 等）返回 null（审计 B1：取值收口 @sshk/shared） */
-function mimeOf(path: string): string | null {
-  return mimeOfOrNull(path)
-}
 
 /** 取某 zip 路径文本；不存在返回 null */
 function readText(files: Record<string, Uint8Array>, path: string): string | null {
@@ -154,7 +149,7 @@ export function parseExcelImages(buf: Uint8Array): ExcelEmbeddedImage[] {
     for (const a of parseDrawingAnchors(drawingXml)) {
       const mediaPath = mediaOf.get(a.embedId)
       if (!mediaPath) continue
-      const mime = mimeOf(mediaPath)
+      const mime = rasterImageMimeOfOrNull(mediaPath)
       const bytes = mediaPath ? files[mediaPath] : undefined
       if (!mime || !bytes || bytes.length > MAX_IMAGE_BYTES) continue
       out.push({

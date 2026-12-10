@@ -11,8 +11,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@sshk/shared": "workspace:*",
-    "@seald-io/nedb": "latest"
+    "@seald-io/nedb": "latest",
+    "@sshk/shared": "workspace:*"
   },
   "devDependencies": {
     "typescript": "6",

@@ -14,18 +14,18 @@
   },
   "dependencies": {
     "@element-plus/icons-vue": "latest",
+    "@sshk/archive": "workspace:*",
     "@sshk/code-editor": "workspace:*",
     "@sshk/repository": "workspace:*",
-    "@sshk/shared": "workspace:*",
     "@sshk/share-core": "workspace:*",
+    "@sshk/shared": "workspace:*",
     "@sshk/ui-kit": "workspace:*",
     "@zumer/snapdom": "latest",
     "cheerio": "latest",
     "element-plus": "latest",
     "vue": "latest",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "vue-router": "latest",
-    "@sshk/archive": "workspace:*"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "typescript": "6",

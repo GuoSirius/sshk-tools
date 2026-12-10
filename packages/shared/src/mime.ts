@@ -71,6 +71,20 @@ export function mimeOfOrNull(name: string): string | null {
 }
 
 /**
+ * 位图（光栅图）扩展名子集：png/jpg/jpeg/webp/gif/bmp。
+ * 收口前 badge（视觉模型入参）与 edm（Excel 内嵌图）的原表白名单完全一致，都是这六种；
+ * 统一大表后若直接用 mimeOfOrNull，html/zip/mp4 等也会放行（语义放宽回归），故派生此子集还原原语义。
+ * svg/avif/ico 虽属 image/*，但不在此列（矢量/图标非视觉模型可靠识别、Excel media 罕见，维持收口前行为）。
+ */
+export const RASTER_IMAGE_EXTS: ReadonlySet<string> = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'])
+
+/** 文件名 → 位图 MIME；非位图扩展名（含 svg/avif/ico/html 等）返回 null */
+export function rasterImageMimeOfOrNull(name: string): string | null {
+  const ext = extOf(name)
+  return RASTER_IMAGE_EXTS.has(ext) ? (MIME_BY_EXT[ext] ?? null) : null
+}
+
+/**
  * HTTP 响应用 MIME：文本类追加 charset（与 share-core 原表逐值一致）。
  * 规则：`text/*` 与 `application/json` 追加 `; charset=utf-8`，其余原样。
  */

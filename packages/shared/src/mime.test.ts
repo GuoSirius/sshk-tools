@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extOf, MIME_BY_EXT, mimeOf, mimeOfOrNull, mimeWithCharset } from './mime'
+import { extOf, MIME_BY_EXT, mimeOf, mimeOfOrNull, mimeWithCharset, rasterImageMimeOfOrNull } from './mime'
 
 describe('shared/mime 扩展名唯一口径', () => {
   it('extOf：小写含点；无扩展名/点开头整段不算后缀', () => {
@@ -21,6 +21,18 @@ describe('shared/mime 扩展名唯一口径', () => {
   it('mimeOfOrNull：未知扩展名返回 null（edm 只放行已知格式）', () => {
     expect(mimeOfOrNull('xl/media/i1.png')).toBe('image/png')
     expect(mimeOfOrNull('xl/media/i1.emf')).toBeNull()
+  })
+
+  it('rasterImageMimeOfOrNull：只放行位图六种，还原 badge/edm 收口前语义', () => {
+    for (const e of ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp']) {
+      expect(rasterImageMimeOfOrNull(`x.${e}`), e).toBeTruthy()
+    }
+    // 大表里能取到值但非位图：一律 null（防止统一表放宽语义后 html/zip 等混入图片场景）
+    for (const e of ['html', 'svg', 'avif', 'ico', 'zip', 'mp4', 'json']) {
+      expect(rasterImageMimeOfOrNull(`x.${e}`), e).toBeNull()
+    }
+    expect(rasterImageMimeOfOrNull('xl/media/i1.emf')).toBeNull()
+    expect(rasterImageMimeOfOrNull('noext')).toBeNull()
   })
 
   it('mimeWithCharset：text/* 与 json 追加 charset，其余原样（与原 share-core 表逐值一致）', () => {
