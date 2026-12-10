@@ -242,7 +242,7 @@ const entryOps = useFsEntryOps({
 })
 const {
   mkdirOpen, mkdirName, mkdirInputRef, submitMkdir,
-  renameOpen, renameName, renameInputRef, openRename, submitRename,
+  renameOpen, renameTarget, renameName, renameInputRef, renameHash, renameHashBusy, openRename, generateRenameHashName, submitRename,
   deleteOpen, deleteTargets, openDelete, confirmDelete,
   newFile,
   canPerm, permOpen, permTarget, permOctal, permSaving, openPerm, permBits, togglePermBit, submitPerm,
@@ -693,8 +693,15 @@ onMounted(() => {
     </el-dialog>
 
     <!-- 重命名 -->
-    <el-dialog v-model="renameOpen" title="重命名" width="420px" :close-on-click-modal="false" :close-on-press-escape="false">
-      <el-input ref="renameInputRef" clearable v-model="renameName" data-autofocus @keyup.enter="submitRename" />
+    <el-dialog v-model="renameOpen" title="重命名" width="460px" :close-on-click-modal="false" :close-on-press-escape="false">
+      <el-input ref="renameInputRef" clearable v-model="renameName" data-autofocus @keyup.enter="submitRename">
+        <template v-if="renameTarget?.kind === 'file'" #append>
+          <el-button :icon="MagicStick" :loading="renameHashBusy" title="按文件内容生成 hash 名（与主进程 B 类上传命名规则一致，基于输入框当前值）" @click="generateRenameHashName">生成 hash 名</el-button>
+        </template>
+      </el-input>
+      <div v-if="renameHash" class="fs-rename-hash">
+        <span class="fs-rename-hash-label">SHA-256：</span><code>{{ renameHash }}</code>
+      </div>
       <template #footer>
         <el-button @click="renameOpen = false">取消</el-button>
         <el-button type="primary" @click="submitRename">确定</el-button>
@@ -1001,6 +1008,9 @@ onMounted(() => {
 .fs-page { display: flex; flex-direction: column; height: 100%; min-height: 0; outline: none; gap: 8px; padding: 10px 20px 14px; }
 .fs-spacer { flex: 1; }
 .hint { font-size: 12px; opacity: .6; line-height: 1.5; }
+.fs-rename-hash { margin-top: 8px; padding: 6px 8px; border-radius: 4px; background: var(--el-fill-color-light); font-size: 11px; line-height: 1.6; word-break: break-all; }
+.fs-rename-hash-label { opacity: .7; }
+.fs-rename-hash code { font-family: var(--el-font-family-monospace, monospace); }
 
 .fs-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .fs-toolbar .el-button + .el-button { margin-left: 0; }

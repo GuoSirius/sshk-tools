@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeF
 import { join } from 'node:path'
 import { unzipSync } from 'fflate'
 import { BACKUP_COLLECTIONS, resolveSafe, type BaseEntity, type CollectionName, type Repository } from '@sshk/repository'
+import { sha256Checksum } from '@sshk/shared'
 import { SCHEMA_VERSION, type BackupManifest } from './manifest.js'
 import { decryptSecrets, type EncryptedBlob } from './crypto.js'
 
@@ -56,7 +57,7 @@ export function parseBackup(zipPath: string): ParsedBackup {
     hash.update(name)
     hash.update(entries[name]!)
   }
-  if (`sha256:${hash.digest('hex')}` !== manifest.checksum) {
+  if (sha256Checksum(hash.digest('hex')) !== manifest.checksum) {
     throw new Error('checksum 校验失败：备份包可能被篡改或损坏')
   }
 

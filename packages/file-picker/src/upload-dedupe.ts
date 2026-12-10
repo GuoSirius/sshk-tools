@@ -9,6 +9,7 @@
  * - Web Crypto 不可用时降级为「位置 + 文件名 + 大小」——装不上 hash 的环境也不至于完全不去重。
  */
 
+import { CONTENT_HASH_LEN, contentAddressName } from '@sshk/shared'
 import type { FilePickerConflict, FilePickerNaming } from './types'
 
 export interface UploadFingerprintInput {
@@ -35,7 +36,7 @@ export function fingerprintKey(input: UploadFingerprintInput): string {
 
 /** 内容寻址名里用的 hash 长度（hex 字符）：32 位 = 128bit，同目录万级同名文件 birthday 碰撞 ~5e-12。
  *  理论碰撞由探测命中后的 size 兜底 + 撞名升级全量 64 hex 名（isNameCollision / host-library）拦住（2026-12-05 狼哥拍板 8→32） */
-const NAME_HASH_LEN = 32
+const NAME_HASH_LEN = CONTENT_HASH_LEN
 
 /**
  * 内容寻址存储名：原文件名（去后缀）+ '-' + hash 前 hashLen 位 + 原后缀。
@@ -44,18 +45,12 @@ const NAME_HASH_LEN = 32
  * - 同名同内容：hash 相同 → 落到同一存储名，天然幂等；
  * - hashLen 可传 hash.length 生成全量名（探测发现撞名时升级用，见 isNameCollision）。
  * hash 不可用时退回原名（此时由上传前去重兜底，仍不产生重复请求）。
+ *
+ * 命名骨架统一走 @sshk/shared 的 contentAddressName；B 类上传对点开头文件
+ * （.gitignore / .env / .env.local）靠完整文件名被工具识别，故 dotfile:'keep' 保持原名。
  */
 export function contentName(name: string, hash: string, hashLen: number = NAME_HASH_LEN): string {
-  if (!hash) return name
-  // 点开头的文件（.gitignore / .env / .env.local）靠【完整文件名】被工具识别，
-  // 插入 hash（.gitignore-a1b2...）会让识别失效——这类文件保持原名，不改名。
-  // 代价：同名不同内容的点文件仍会落在同一存储名上（覆盖），但这类文件本就极少作为上传目标。
-  if (name.startsWith('.')) return name
-  const dot = name.lastIndexOf('.')
-  // 无后缀时整段当主名，避免生成 -hash. 的空后缀
-  const base = dot > 0 ? name.slice(0, dot) : name
-  const ext = dot > 0 ? name.slice(dot) : ''
-  return `${base}-${hash.slice(0, hashLen)}${ext}`
+  return contentAddressName(name, hash, { dotfile: 'keep', hashLen })
 }
 
 /** 已是内容寻址名 `xxx-<8~64位hex>[.ext]`（8=存量兼容；32=现行；64=撞名升级全量名；点开头文件例外，其完整名有意义） */

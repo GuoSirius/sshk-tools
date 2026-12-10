@@ -1,6 +1,6 @@
 import nunjucks from 'nunjucks'
 import juice from 'juice'
-import { AppError } from '@sshk/shared'
+import { AppError, sha256Checksum } from '@sshk/shared'
 import { renderErrorHint } from './render-error.js'
 import { EDM_JUICE_OPTIONS } from './juice-options.js'
 import { htmlMinify } from './minify.js'
@@ -94,7 +94,7 @@ export async function renderMail(input: RenderInput): Promise<RenderStages> {
     assembled,
     inlined,
     final,
-    sourceHash: `sha256:${createHash('sha256').update(final, 'utf8').digest('hex')}`,
+    sourceHash: sha256Checksum(createHash('sha256').update(final, 'utf8').digest('hex')),
   }
 }
 

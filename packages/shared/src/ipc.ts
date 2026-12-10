@@ -91,6 +91,8 @@ export const IPC_CHANNELS = {
   fsMediaEvent: 'fs:media:event',
   /** 网格视图图片缩略图（可配置缓存开/关）：返回 localres URL 或空串（渲染层回退直链） */
   fsThumbnail: 'fs:thumbnail',
+  /** 重命名弹窗生成 hash 名：主进程算 SHA-256 + 冲突探测，返回名字与完整 hash */
+  fsHashName: 'fs:hashName',
   fsWrite: 'fs:write',
   fsTransferStart: 'fs:transfer:start',
   fsTransferList: 'fs:transfer:list',

@@ -12,6 +12,8 @@ export * from './constants'
 export * from './ipc'
 export * from './ipc-result'
 export * from './fs'
+/** hash 命名与校验和格式唯一口径（内容寻址 / checksum；鉴权指纹不在此） */
+export * from './hash'
 /** 文件内容类别（kind）：列取过滤与选择弹框默认 accept 共用的扩展名白名单 */
 export * from './file-kinds'
 /** 浮层（右键菜单等）自动翻转/钳制定位（纯函数，渲染层共用） */

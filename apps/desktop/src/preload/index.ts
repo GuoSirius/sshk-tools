@@ -370,6 +370,15 @@ const api = {
     /** 网格图片缩略图：返回 localres URL 或空串（失败渲染层回退直链/icon） */
     thumbnail: (req: { profileId: string; path: string; modified?: number }): Promise<string> =>
       invoke(IPC_CHANNELS.fsThumbnail, req),
+    /** 重命名生成 hash 名：返回完整 hash + 候选名（name 为空需用户自定义） */
+    hashName: (req: { profileId: string; path: string; name: string }): Promise<{
+      hash: string
+      name: string
+      conflict: boolean
+      extChanged: boolean
+      usedExt: string
+      originalExt: string
+    }> => invoke(IPC_CHANNELS.fsHashName, req),
     write: (req: import('@sshk/shared').FsWriteRequest): Promise<boolean> => invoke(IPC_CHANNELS.fsWrite, req),
     transferStart: (inputs: import('@sshk/shared').FsTransferInput[]): Promise<{ taskIds: string[] }> =>
       invoke(IPC_CHANNELS.fsTransferStart, inputs),

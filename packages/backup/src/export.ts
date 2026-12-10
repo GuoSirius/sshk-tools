@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { zipSync, type Zippable } from 'fflate'
 import { BACKUP_COLLECTIONS, listOutputFiles, type BaseEntity, type Repository } from '@sshk/repository'
-import { now } from '@sshk/shared'
+import { now, sha256Checksum } from '@sshk/shared'
 import { README_TEXT, SCHEMA_VERSION, type BackupManifest, type SecretKdf } from './manifest.js'
 import { encryptSecrets, PBKDF2_ITERATIONS } from './crypto.js'
 
@@ -29,7 +29,7 @@ function checksumOf(entries: Zippable): string {
     hash.update(name)
     hash.update(entries[name] as Uint8Array)
   }
-  return `sha256:${hash.digest('hex')}`
+  return sha256Checksum(hash.digest('hex'))
 }
 
 /**

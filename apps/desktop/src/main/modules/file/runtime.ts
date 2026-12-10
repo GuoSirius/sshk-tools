@@ -51,6 +51,7 @@ import * as browser from './browser'
 import * as media from './media'
 import * as metadata from './metadata'
 import * as thumbnail from './thumbnail'
+import * as hashName from './hash-name'
 import { startTempCleaner } from './temp-cleaner'
 import { readMultipartSettings } from './metadata'
 import { FsTransferEngine, type RuntimeResolved } from './transfer'
@@ -225,6 +226,11 @@ export class FsRuntime implements FsCore {
   /** 网格图片缩略图：缓存开时返回 localres URL，失败返回空串（渲染层回退直链/icon） */
   thumbnail(req: { profileId: string; path: string; modified?: number }): Promise<string> {
     return thumbnail.thumbnail(this, req)
+  }
+
+  /** 重命名生成 hash 名：主进程算 SHA-256 + 冲突探测 */
+  hashName(req: hashName.FsHashNameRequest): Promise<hashName.FsHashNameResult> {
+    return hashName.hashName(this, req)
   }
 
   // ── 只读操作与浏览/写操作（browser 域） ──

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import path from 'node:path'
+import { CONTENT_HASH_LEN } from '@sshk/shared'
 import { RES_MIME_BY_EXT } from './local-res-rules'
 
 /**
@@ -21,7 +22,7 @@ export function isThumbableImage(name: string): boolean {
 /** 缓存文件名：sha256(profileId\0path\0modified) 前 32 位 + .jpg（JPEG 比 PNG 小一个量级） */
 export function thumbCacheName(profileId: string, entryPath: string, modified?: number): string {
   const raw = `${String(profileId ?? '')}\0${String(entryPath ?? '')}\0${String(modified ?? 0)}`
-  return `${createHash('sha256').update(raw).digest('hex').slice(0, 32)}.jpg`
+  return `${createHash('sha256').update(raw).digest('hex').slice(0, CONTENT_HASH_LEN)}.jpg`
 }
 
 /** 生成缓存文件路径（dir 为系统临时目录下的 sshk-thumbs） */

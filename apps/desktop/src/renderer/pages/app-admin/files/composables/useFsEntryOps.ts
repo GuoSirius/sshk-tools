@@ -52,12 +52,50 @@ export function useFsEntryOps(deps: FsEntryOpsDeps) {
   const renameTarget = ref<FsEntry | null>(null)
   const renameName = ref('')
   const renameInputRef = ref<{ focus: () => void; select: () => void } | null>(null)
+  /** 生成 hash 名：完整 SHA-256（展示在输入框下方，仅文件有值） */
+  const renameHash = ref('')
+  /** 生成中（按钮 loading 防重入） */
+  const renameHashBusy = ref(false)
   function openRename(entry: FsEntry): void {
     renameTarget.value = entry
     renameName.value = entry.name
+    renameHash.value = ''
+    renameHashBusy.value = false
     renameOpen.value = true
     // 页面级兜底聚焦（用户 2026-11-19：全局机制对部分弹框时序不稳）；重命名全选便于直接输入新名
     void nextTick(() => { renameInputRef.value?.focus(); renameInputRef.value?.select() })
+  }
+
+  /**
+   * 按 B 类规则生成 hash 名（2026-12-10 用户需求）：基于输入框当前值，
+   * 主进程算 SHA-256 + 全通道冲突探测。仅文件可用；目录无内容可哈希。
+   * 32 位撞名自动升级全量 64 位；仍冲突则提示用户自定义，绝不静默覆盖。
+   */
+  async function generateRenameHashName(): Promise<void> {
+    const target = renameTarget.value
+    if (!target || target.kind !== 'file' || renameHashBusy.value) return
+    const typed = renameName.value.trim()
+    if (!typed || /[\\/]/.test(typed)) { ElMessage.warning('请先输入合法文件名（不含斜杠）'); return }
+    renameHashBusy.value = true
+    try {
+      const r = await fsApi.hashName({ profileId: deps.profileId(), path: target.path, name: typed })
+      renameHash.value = r.hash
+      if (r.conflict) {
+        ElMessage.warning('32 位与全量 hash 名均被占用，请自定义一个文件名')
+        return
+      }
+      renameName.value = r.name
+      if (r.extChanged) {
+        ElMessage.warning(`已使用你输入的扩展名 ${r.usedExt || '（无）'}（原文件为 ${r.originalExt || '无扩展名'}）。hash 基于文件内容计算，不受扩展名影响；仅扩展名变更可能导致部分程序无法正确识别该文件。`)
+      } else {
+        ElMessage.success('已生成 hash 名（点「确定」后生效）')
+      }
+      void nextTick(() => renameInputRef.value?.focus())
+    } catch (err) {
+      ElMessage.error(friendlyError(err))
+    } finally {
+      renameHashBusy.value = false
+    }
   }
   async function submitRename(): Promise<void> {
     const target = renameTarget.value
@@ -253,7 +291,7 @@ export function useFsEntryOps(deps: FsEntryOpsDeps) {
   return {
     // 新建 / 重命名 / 删除 / 新建文件
     mkdirOpen, mkdirName, mkdirInputRef, submitMkdir,
-    renameOpen, renameTarget, renameName, renameInputRef, openRename, submitRename,
+    renameOpen, renameTarget, renameName, renameInputRef, renameHash, renameHashBusy, openRename, generateRenameHashName, submitRename,
     deleteOpen, deleteTargets, deleteInput, openDelete, confirmDelete, doDelete,
     newFile,
     // 权限
