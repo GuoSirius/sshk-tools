@@ -1,5 +1,16 @@
 import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import fsPromises from 'node:fs/promises'
+import {
+  atomicWriteJson,
+  checkpointMatches,
+  isMultipartCheckpoint,
+  readJsonChecked,
+  readRangeMeta as coreReadRangeMeta,
+  readSlice,
+  reconcileCheckpointParts,
+  rmForce,
+  type MultipartCheckpoint,
+} from './transfer-fs-core'
 import { dirname, join } from 'node:path'
 import { app } from 'electron'
 import {
@@ -36,33 +47,7 @@ export interface RuntimeResolved {
   channel: FsChannelInfo
 }
 
-/** 分片上传检查点（`userData/fs-transfer/checkpoints/<taskId>.json`，每片完成即原子写） */
-interface MultipartCheckpoint {
-  type: 'multipart'
-  uploadId: string
-  /** 目标远端路径（通道根相对） */
-  key: string
-  /** 源文件绝对路径 / size / mtime：任一不符即废弃检查点重开（防续传污染目标） */
-  localPath: string
-  size: number
-  mtimeMs: number
-  partSize: number
-  parts: { partNumber: number; size: number; etag: string }[]
-}
-
-/** 本地文件分片读（上传 multipart 用；读 [start,end) 区段） */
-async function readSlice(localPath: string, start: number, end: number): Promise<Buffer> {
-  const len = Math.max(0, end - start)
-  if (len === 0) return Buffer.alloc(0)
-  const fh = await fsPromises.open(localPath, 'r')
-  try {
-    const buf = Buffer.alloc(len)
-    const { bytesRead } = await fh.read(buf, 0, len, start)
-    return bytesRead === len ? buf : buf.subarray(0, bytesRead)
-  } finally {
-    await fh.close()
-  }
-}
+/** MultipartCheckpoint / readSlice / 区间元数据读写等纯文件逻辑已抽 transfer-fs-core.ts（A6 · 配单测） */
 
 /** 持久化队列条目（plans/10 §7：task 快照去运行时字段；schema 带 version，checkpoint 判别式见各文件） */
 interface PersistedTask {
@@ -609,29 +594,17 @@ export class FsTransferEngine {
   }
 
   private readUploadCheckpoint(id: string): MultipartCheckpoint | null {
-    try {
-      const raw = JSON.parse(readFileSync(this.checkpointPath(id), 'utf8')) as MultipartCheckpoint
-      if (raw?.type === 'multipart' && raw.uploadId) return raw
-      return null
-    } catch {
-      return null
-    }
+    return readJsonChecked<MultipartCheckpoint>(this.checkpointPath(id), isMultipartCheckpoint)
   }
 
   /** 每片完成即原子写（tmp+rename），崩溃/断电不落半截检查点 */
   private writeCheckpoint(id: string, cp: MultipartCheckpoint): void {
-    const tmp = `${this.checkpointPath(id)}.tmp`
-    try {
-      writeFileSync(tmp, JSON.stringify(cp), 'utf8')
-      renameSync(tmp, this.checkpointPath(id))
-    } catch (err) {
-      logger.warn('upload', `fs 分片检查点写入失败（续传能力受损）：${id}：${(err as Error).message}`)
-      try { rmSync(tmp, { force: true }) } catch { /* 忽略 */ }
-    }
+    atomicWriteJson(this.checkpointPath(id), cp, (msg) =>
+      logger.warn('upload', `fs 分片检查点写入失败（续传能力受损）：${id}：${msg}`))
   }
 
   private deleteCheckpoint(id: string): void {
-    try { rmSync(this.checkpointPath(id), { force: true }) } catch { /* 忽略 */ }
+    rmForce(this.checkpointPath(id))
   }
 
   /** 分片内存闸门：同时开片任务 ≤ MP_TASK_GATE；被暂停/取消的任务立即让位（上层 sample 会抛） */
@@ -670,7 +643,7 @@ export class FsTransferEngine {
     const plan = fsMultipartPlan(st.size, caps.partSizeMb)
     // 检查点续传：源文件 path/size/mtime 任一不符 → 废弃检查点并 abort 旧 uploadId 重开
     let cp = this.readUploadCheckpoint(t.id)
-    if (cp && (cp.key !== remotePath || cp.localPath !== localPath || cp.size !== st.size || cp.mtimeMs !== st.mtimeMs)) {
+    if (cp && !checkpointMatches(cp, { key: remotePath, localPath, size: st.size, mtimeMs: st.mtimeMs })) {
       try { await mp.abort(remotePath, cp.uploadId) } catch { /* 服务端碎片走「遗留分片」手动清理 */ }
       cp = null
       this.deleteCheckpoint(t.id)
@@ -685,11 +658,7 @@ export class FsTransferEngine {
     t.resumable = true
     // 与服务端比对：只保留服务端确实存在且大小一致的片（重试/重启续传正确性）
     const serverParts = await mp.listParts(remotePath, cp.uploadId)
-    const serverMap = new Map(serverParts.map((p) => [p.partNumber, p]))
-    cp.parts = cp.parts.filter((p) => {
-      const s = serverMap.get(p.partNumber)
-      return s != null && s.size === p.size
-    })
+    reconcileCheckpointParts(cp, serverParts)
     this.writeCheckpoint(t.id, cp)
     const done = new Set(cp.parts.map((p) => p.partNumber))
     const doneBytes = Math.min(st.size, cp.parts.reduce((s, p) => s + p.size, 0))
@@ -874,30 +843,18 @@ export class FsTransferEngine {
     this.push(t)
   }
 
-  private readRangeMeta(metaPath: string): { size: number; fingerprint: string; partSize: number; ranges: { start: number; end: number }[] } | null {
-    try {
-      const raw = JSON.parse(readFileSync(metaPath, 'utf8')) as { size?: number; fingerprint?: string; partSize?: number; ranges?: { start: number; end: number }[] }
-      if (!raw || typeof raw.fingerprint !== 'string' || !Array.isArray(raw.ranges)) return null
-      return { size: Number(raw.size) || 0, fingerprint: raw.fingerprint, partSize: Number(raw.partSize) || 0, ranges: raw.ranges.filter((r) => Number.isFinite(r.start) && Number.isFinite(r.end)) }
-    } catch {
-      return null
-    }
+  private readRangeMeta(metaPath: string): ReturnType<typeof coreReadRangeMeta> {
+    return coreReadRangeMeta(metaPath)
   }
 
-  private writeRangeMeta(metaPath: string, meta: { size: number; fingerprint: string; partSize: number; ranges: { start: number; end: number }[] }): void {
-    const tmp = `${metaPath}.tmp`
-    try {
-      writeFileSync(tmp, JSON.stringify(meta), 'utf8')
-      renameSync(tmp, metaPath)
-    } catch (err) {
-      logger.warn('upload', `fs 下载区间元数据写入失败（续传能力受损）：${metaPath}：${(err as Error).message}`)
-      try { rmSync(tmp, { force: true }) } catch { /* 忽略 */ }
-    }
+  private writeRangeMeta(metaPath: string, meta: NonNullable<ReturnType<typeof coreReadRangeMeta>>): void {
+    atomicWriteJson(metaPath, meta, (msg) =>
+      logger.warn('upload', `fs 下载区间元数据写入失败（续传能力受损）：${metaPath}：${msg}`))
   }
 
   private deleteRangeArtifacts(tmp: string, metaPath: string): void {
-    try { rmSync(tmp, { force: true }) } catch { /* 忽略 */ }
-    try { rmSync(metaPath, { force: true }) } catch { /* 忽略 */ }
+    rmForce(tmp)
+    rmForce(metaPath)
   }
 
   private async runCopy(t: FsTransferTask, driver: FsDriver): Promise<void> {
