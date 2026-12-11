@@ -144,7 +144,6 @@ export function registerDevTools(onManifestSaved?: (file: string) => unknown): D
   })
 
   handleOk(IPC_CHANNELS.devVerify, async () => run('pnpm', ['verify'], guard()))
-  handleOk(IPC_CHANNELS.devBuild, async () => run('pnpm', ['build'], guard()))
 
   // 创建工具（仅源码 dev）：表单 → 整套骨架文件落盘 tools/<id>/，目录已存在则拒绝（防覆盖）
   handleOk(IPC_CHANNELS.devToolCreate, (_event, rawReq: unknown) => {

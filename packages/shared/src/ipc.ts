@@ -174,7 +174,6 @@ export const IPC_CHANNELS = {
   devManifestGet: 'dev:manifestGet',
   devManifestSet: 'dev:manifestSet',
   devVerify: 'dev:verify',
-  devBuild: 'dev:build',
   devBuildExternal: 'dev:buildExternal',
   /** 外部变体探测（#278）：该 id 是否手写了零 import 作者态源码（examples/<id>/src），决定「构建外部产物」按钮可用性 */
   devExternalVariant: 'dev:externalVariant',

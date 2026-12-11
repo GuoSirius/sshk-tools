@@ -318,7 +318,6 @@ const api = {
     manifestSet: (id: string, raw: string): Promise<{ ok: boolean; output: string; catalog?: unknown }> =>
       invoke(IPC_CHANNELS.devManifestSet, id, raw),
     verify: (): Promise<{ ok: boolean; output: string }> => invoke(IPC_CHANNELS.devVerify),
-    build: (): Promise<{ ok: boolean; output: string }> => invoke(IPC_CHANNELS.devBuild),
     buildExternal: (id: string): Promise<{ ok: boolean; output: string }> =>
       invoke(IPC_CHANNELS.devBuildExternal, id),
     externalVariant: (id: string): Promise<{ hasAuthorSrc: boolean; hasManifest: boolean }> =>

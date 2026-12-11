@@ -348,7 +348,6 @@ async function saveAndVerify(): Promise<void> {
 }
 function close(): void { emit('update:modelValue', false) }
 function buildExternalAction(): void { execute('构建外部产物', () => window.api.dev.buildExternal(props.toolId)) }
-function buildBuiltinAction(): void { execute('打包应用（内建）', () => window.api.dev.build()) }
 function packAction(): void { execute('导出 .sshktool', () => window.api.dev.pack(props.toolId, signBeforePack.value)) }
 const title = computed(() => `工具清单配置 · ${props.toolId}`)
 </script>
@@ -489,7 +488,6 @@ const title = computed(() => `工具清单配置 · ${props.toolId}`)
               >构建外部产物</el-button>
             </span>
           </el-tooltip>
-          <el-button type="info" size="small" :loading="busy" @click="buildBuiltinAction">打包应用（内建）</el-button>
           <el-button type="success" size="small" :loading="busy" @click="packAction">导出 .sshktool</el-button>
           <el-checkbox v-model="signBeforePack" size="small">导出前签名</el-checkbox>
           <el-button size="small" type="info" plain class="action-close" @click="close">关闭</el-button>
