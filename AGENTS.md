@@ -23,4 +23,4 @@
 - **第四轮审查二次复核与决策台账** `docs/2026-12-05-第四轮审查二次复核与决策.md` 是决策统一位置。2026-12-05 二次拍板已全部落定并执行（D-新1 knip 全层生效清零 58 项、D-新2 图片闭环/文件入口另立、D-新3 大文件按安全边界拆、D-新4 useDevFeatures 跨层抽取、D-新5 三能力归属应用管+双消费）；后续新增决策项 AI 不得擅自定夺，一律登记该台账待拍板。
 - **CodeReview 文档归档**（2026-11-23 更新）：历史 CodeReview 报告已在文档清理中删除、结论固化到 `00-index.md` §四看板；今后如需 review 报告，按 `YYYY-MM-DD-主题.md` 命名新建于 `docs/` 对应分类目录，不再单设 `06-codereview/`。过期文档移入 `99-archive/`（只移不删）。
 - 需求/优化/决策一律登记 `docs/02-architecture/工具插件化需求台账.md`（含跨会话补记）。
-- 门禁：`pnpm verify` 全绿才准提交（13 道检查 + vitest）；提交用 conventional commits，推送 main。
+- 门禁：`pnpm verify` 全绿才准提交（12 道检查 + vitest）；外部产物检查（`check:external` / `check:signature`）为手动诊断，不进自动流程；提交用 conventional commits，推送 main。

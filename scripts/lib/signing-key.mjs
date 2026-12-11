@@ -13,7 +13,8 @@
  *
  * 跨设备策略：不搬运私钥，而是每台设备各自持有一把密钥、把公钥登记进
  * packages/shared/src/official-keys.json（纯数据文件，支持多把并存，追加只改数据）。
- * 已签名的 .sshktool 产物本身已入库，新设备 clone 后跑 verify 只需要公钥，不需要私钥。
+ * 产物（dist / .sshktool / SIGNATURE）不入库：新设备 clone 后只有源码与公钥，
+ * 需本地 build:external → sign-tool → pack-tool 才产出签名包，验签只需公钥不需私钥。
  */
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'

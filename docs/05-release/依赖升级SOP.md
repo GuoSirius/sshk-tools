@@ -11,7 +11,7 @@
    - 定点：`pnpm up <pkg>@latest`（优先，变更面最小）；
    - 全量：`pnpm up --latest`（仅 audit 全线告警或大版本节奏需要时）；
    - **例外（永远钉大版本）**：Vue2/Vue3 双线库（`@vue/composition-api`、`vue-demi`、`editor-for-vue` 之类），升 latest 会破坏双线兼容——见踩坑 #17。
-3. **必跑验证**：`pnpm verify`（13 道门禁 + desktop build + 全部单测）→ `pnpm audit --registry=https://registry.npmjs.org`（官方源复核，镜像源 audit 不可信）。
+3. **必跑验证**：`pnpm verify`（12 道门禁 + desktop build + 全部单测）→ `pnpm audit --registry=https://registry.npmjs.org`（官方源复核，镜像源 audit 不可信）。
 4. **破坏处理**：
    - TS 大版本类 breaking（如 TS5→TS6）：参照 D24 模式——受控例外写入 `check-latest` 白名单，其余全量 latest；
    - API breaking：修复改动单独 commit（不与 lockfile 混合），commit message 说明适配点。
@@ -23,7 +23,7 @@
 ```
 git status                                  # 必须干净
 pnpm up <pkg>@latest                        # 定点升级
-pnpm verify                                 # 13 道门禁全绿
+pnpm verify                                 # 12 道门禁全绿
 pnpm audit --registry=https://registry.npmjs.org
 git add pnpm-lock.yaml && git commit -m "chore(deps): upgrade <pkg> <from>→<to>"
 # 台账登记 + 重大版本补 CHANGELOG

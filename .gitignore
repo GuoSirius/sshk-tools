@@ -4,13 +4,10 @@ node_modules/
 dist*/
 dist/
 out/
-# 例外 1：tools/<id>/dist/ 是外部运行时产物（T1 单源构建 page.js / main.js），
-# 必须入库，否则 checkout 后 verify 的 check:external 新鲜度门禁与打包链无源可比
-!tools/*/dist/
-!tools/*/dist/**
-# 例外 2：dist-release/ 是签好名的分发产物（.sshktool），check:signature 门禁扫描对象
-!dist-release/
-!dist-release/**
+# 外部工具产物一律不入库（2026-12-11 拍板）：源码是唯一真相源，
+# dist/page.js|main.js、.sshktool 分发包、SIGNATURE 均由发布时本地构建生成。
+# check:external / check:signature 仅手动诊断，不进 verify/CI/发布流程。
+tools/*/SIGNATURE
 # 注意：不要忽略 build/ —— apps/desktop/build/ 是必须提交的应用图标与品牌资源
 .vite/
 coverage/
