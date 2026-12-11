@@ -100,8 +100,8 @@ function replaceInlineImages(html, pairs) {
 	return out;
 }
 // tools/edm-studio/src/renderer/upload-progress.ts
-var { reactive } = window.SSHK;
-var uploadSession = reactive({
+var { reactive: reactive$1 } = window.SSHK;
+var uploadSession = reactive$1({
 	active: false,
 	total: 0,
 	items: [],
@@ -375,30 +375,31 @@ async function generateSample(fields, chat, context) {
 }
 // tools/edm-studio/src/renderer/components/SampleForm.vue?vue&type=script&setup=true&lang.ts
 var { withAsyncContext: _withAsyncContext$6, defineComponent: _defineComponent$14 } = window.SSHK;
-var { unref: _unref$13, createCommentVNode: _createCommentVNode$13, toDisplayString: _toDisplayString$9, createElementVNode: _createElementVNode$9, createTextVNode: _createTextVNode$10, resolveComponent: _resolveComponent$12, withCtx: _withCtx$13, createVNode: _createVNode$14, openBlock: _openBlock$14, createElementBlock: _createElementBlock$12 } = window.SSHK;
-var _hoisted_1$11 = { class: "sample-form" };
-var _hoisted_2$11 = {
-	key: 0,
-	class: "ai-bar"
-};
-var _hoisted_3$8 = { class: "ai-hint" };
-var _hoisted_4$7 = { class: "diff-grid" };
 var SampleForm_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ _defineComponent$14({
 	__name: "SampleForm",
 	props: {
-		fields: {},
-		modelValue: {},
+		fields: {
+			type: Array,
+			required: true
+		},
+		modelValue: {
+			type: Object,
+			required: true
+		},
 		readonly: {
 			type: Boolean,
+			required: false,
 			default: false
 		},
 		showAiFill: {
 			type: Boolean,
+			required: false,
 			default: true
 		}
 	},
 	emits: ["update:modelValue"],
-	async setup(__props, { emit: __emit }) {
+	async setup(__props, { expose: __expose, emit: __emit }) {
+		__expose();
 		let __temp, __restore;
 		const { computed, onMounted, ref } = window.SSHK;
 		const { ElMessage } = window.SSHK.ep;
@@ -513,102 +514,215 @@ var SampleForm_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ _defi
 			polish.value.open = false;
 			ElMessage.success("润色结果已写回");
 		}
-		return (_ctx, _cache) => {
-			const _component_el_button = _resolveComponent$12("el-button");
-			const _component_el_dialog = _resolveComponent$12("el-dialog");
-			return _openBlock$14(), _createElementBlock$12("div", _hoisted_1$11, [
-				_createVNode$14(_unref$13(FormFieldRenderer), {
-					fields: __props.fields,
-					"model-value": __props.modelValue,
-					readonly: __props.readonly,
-					"image-library": _unref$13(library),
-					"rich-state-key-prefix": "edm:",
-					"image-field": _unref$13(ImageField),
-					"image-state-key": "edm::image-field",
-					polishable: "",
-					"polish-loading": _unref$13(aiLoading),
-					"onUpdate:modelValue": _cache[0] || (_cache[0] = (v) => emit("update:modelValue", v)),
-					onPolish: aiPolish
-				}, {
-					toolbar: _withCtx$13(() => [_createCommentVNode$13(" D-Q2 顶层工具行：AI 填充按钮（正式组装场景 showAiFill=false 隐藏） "), __props.showAiFill && __props.fields.length > 0 ? (_openBlock$14(), _createElementBlock$12("div", _hoisted_2$11, [_createElementVNode$9("span", _hoisted_3$8, _toDisplayString$9(_unref$13(noProvider) ? "需在「模型管理」配置并启用 Provider 后使用" : "按字段 schema 生成示例数据，预览确认后才写入"), 1), _createVNode$14(_component_el_button, {
-						size: "small",
-						type: "primary",
-						plain: "",
-						loading: _unref$13(aiLoading),
-						disabled: __props.readonly,
-						title: _unref$13(noProvider) ? "未配置可用模型 Provider：请先在「模型管理」配置并启用" : "按字段 schema 生成一版示例数据（预览确认后写入）",
-						onClick: aiFill
-					}, {
-						default: _withCtx$13(() => [..._cache[4] || (_cache[4] = [_createTextVNode$10(" AI 填充 ", -1)])]),
-						_: 1
-					}, 8, [
-						"loading",
-						"disabled",
-						"title"
-					])])) : _createCommentVNode$13("v-if", true)]),
-					_: 1
-				}, 8, [
-					"fields",
-					"model-value",
-					"readonly",
-					"image-library",
-					"image-field",
-					"polish-loading"
-				]),
-				_createCommentVNode$13(" AI 填充 diff 预览：旧 / 新并排，接受才写入（放弃零改动） "),
-				_createVNode$14(_component_el_dialog, {
-					modelValue: _unref$13(aiPreview).open,
-					"onUpdate:modelValue": _cache[2] || (_cache[2] = ($event) => _unref$13(aiPreview).open = $event),
-					title: "AI 示例数据预览（接受才写入，放弃零改动）",
-					width: "720px",
-					"close-on-click-modal": false,
-					"close-on-press-escape": false
-				}, {
-					footer: _withCtx$13(() => [_createVNode$14(_component_el_button, {
-						size: "small",
-						onClick: _cache[1] || (_cache[1] = ($event) => _unref$13(aiPreview).open = false)
-					}, {
-						default: _withCtx$13(() => [..._cache[7] || (_cache[7] = [_createTextVNode$10("放弃", -1)])]),
-						_: 1
-					}), _createVNode$14(_component_el_button, {
-						size: "small",
-						type: "primary",
-						onClick: acceptAiFill
-					}, {
-						default: _withCtx$13(() => [..._cache[8] || (_cache[8] = [_createTextVNode$10("接受并写入", -1)])]),
-						_: 1
-					})]),
-					default: _withCtx$13(() => [_createElementVNode$9("div", _hoisted_4$7, [_createElementVNode$9("div", null, [_cache[5] || (_cache[5] = _createElementVNode$9("div", { class: "diff-cap" }, "当前数据", -1)), _createVNode$14(_unref$13(CodeEditor), {
-						"model-value": _unref$13(aiPreview).prev,
-						language: "json",
-						height: "240px",
-						readonly: ""
-					}, null, 8, ["model-value"])]), _createElementVNode$9("div", null, [_cache[6] || (_cache[6] = _createElementVNode$9("div", { class: "diff-cap" }, "AI 生成", -1)), _createVNode$14(_unref$13(CodeEditor), {
-						"model-value": JSON.stringify(_unref$13(aiPreview).next, null, 2),
-						language: "json",
-						height: "240px",
-						readonly: ""
-					}, null, 8, ["model-value"])])])]),
-					_: 1
-				}, 8, ["modelValue"]),
-				_createCommentVNode$13(" AI 润色 diff 预览（共享 AiPolishDialog）：旧 / 新并排，接受才写回 "),
-				_createVNode$14(_unref$13(AiPolishDialog), {
-					open: _unref$13(polish).open,
-					"onUpdate:open": _cache[3] || (_cache[3] = ($event) => _unref$13(polish).open = $event),
-					label: _unref$13(polish).label,
-					before: _unref$13(polish).before,
-					after: _unref$13(polish).after,
-					onAccept: acceptPolish
-				}, null, 8, [
-					"open",
-					"label",
-					"before",
-					"after"
-				])
-			]);
+		const __returned__ = {
+			computed,
+			onMounted,
+			ref,
+			ElMessage,
+			AiPolishDialog,
+			FormFieldRenderer,
+			ImageField,
+			useAiChat,
+			CodeEditor,
+			useToolId,
+			polishRichText,
+			props,
+			emit,
+			toolId,
+			library,
+			set,
+			strVal,
+			aiLoading,
+			noProvider,
+			ensureProvider,
+			chat,
+			aiPreview,
+			aiFill,
+			acceptAiFill,
+			polish,
+			aiPolish,
+			acceptPolish
 		};
+		Object.defineProperty(__returned__, "__isScriptSetup", {
+			enumerable: false,
+			value: true
+		});
+		return __returned__;
 	}
 });
+// \0sshk-bridge:vue
+var SSHK_NS = window.SSHK;
+SSHK_NS["compile"];
+var Transition = SSHK_NS["Transition"];
+SSHK_NS["TransitionGroup"];
+SSHK_NS["VueElement"];
+SSHK_NS["createApp"];
+SSHK_NS["createSSRApp"];
+SSHK_NS["defineCustomElement"];
+SSHK_NS["defineSSRCustomElement"];
+SSHK_NS["hydrate"];
+SSHK_NS["initDirectivesForSSR"];
+SSHK_NS["nodeOps"];
+SSHK_NS["patchProp"];
+SSHK_NS["render"];
+SSHK_NS["useCssModule"];
+SSHK_NS["useCssVars"];
+SSHK_NS["useHost"];
+SSHK_NS["useShadowRoot"];
+SSHK_NS["vModelCheckbox"];
+SSHK_NS["vModelDynamic"];
+SSHK_NS["vModelRadio"];
+SSHK_NS["vModelSelect"];
+SSHK_NS["vModelText"];
+var vShow = SSHK_NS["vShow"];
+var withKeys = SSHK_NS["withKeys"];
+var withModifiers = SSHK_NS["withModifiers"];
+SSHK_NS["EffectScope"];
+SSHK_NS["ReactiveEffect"];
+SSHK_NS["TrackOpTypes"];
+SSHK_NS["TriggerOpTypes"];
+SSHK_NS["customRef"];
+SSHK_NS["effect"];
+SSHK_NS["effectScope"];
+SSHK_NS["getCurrentScope"];
+SSHK_NS["getCurrentWatcher"];
+SSHK_NS["isProxy"];
+SSHK_NS["isReactive"];
+SSHK_NS["isReadonly"];
+SSHK_NS["isRef"];
+SSHK_NS["isShallow"];
+SSHK_NS["markRaw"];
+SSHK_NS["onScopeDispose"];
+SSHK_NS["onWatcherCleanup"];
+SSHK_NS["proxyRefs"];
+SSHK_NS["reactive"];
+SSHK_NS["readonly"];
+SSHK_NS["ref"];
+SSHK_NS["shallowReactive"];
+SSHK_NS["shallowReadonly"];
+SSHK_NS["shallowRef"];
+SSHK_NS["stop"];
+SSHK_NS["toRaw"];
+SSHK_NS["toRef"];
+SSHK_NS["toRefs"];
+SSHK_NS["toValue"];
+SSHK_NS["triggerRef"];
+SSHK_NS["unref"];
+SSHK_NS["camelize"];
+SSHK_NS["capitalize"];
+var normalizeClass = SSHK_NS["normalizeClass"];
+SSHK_NS["normalizeProps"];
+var normalizeStyle = SSHK_NS["normalizeStyle"];
+var toDisplayString = SSHK_NS["toDisplayString"];
+SSHK_NS["toHandlerKey"];
+SSHK_NS["BaseTransition"];
+SSHK_NS["BaseTransitionPropsValidators"];
+SSHK_NS["Comment"];
+SSHK_NS["DeprecationTypes"];
+SSHK_NS["ErrorCodes"];
+SSHK_NS["ErrorTypeStrings"];
+var Fragment = SSHK_NS["Fragment"];
+SSHK_NS["KeepAlive"];
+SSHK_NS["Static"];
+SSHK_NS["Suspense"];
+var Teleport = SSHK_NS["Teleport"];
+SSHK_NS["Text"];
+SSHK_NS["assertNumber"];
+SSHK_NS["callWithAsyncErrorHandling"];
+SSHK_NS["callWithErrorHandling"];
+SSHK_NS["cloneVNode"];
+SSHK_NS["compatUtils"];
+SSHK_NS["computed"];
+var createBlock = SSHK_NS["createBlock"];
+var createCommentVNode = SSHK_NS["createCommentVNode"];
+var createElementBlock = SSHK_NS["createElementBlock"];
+var createElementVNode = SSHK_NS["createElementVNode"];
+SSHK_NS["createHydrationRenderer"];
+SSHK_NS["createPropsRestProxy"];
+SSHK_NS["createRenderer"];
+SSHK_NS["createSlots"];
+SSHK_NS["createStaticVNode"];
+var createTextVNode = SSHK_NS["createTextVNode"];
+var createVNode = SSHK_NS["createVNode"];
+SSHK_NS["defineAsyncComponent"];
+SSHK_NS["defineComponent"];
+SSHK_NS["defineEmits"];
+SSHK_NS["defineExpose"];
+SSHK_NS["defineModel"];
+SSHK_NS["defineOptions"];
+SSHK_NS["defineProps"];
+SSHK_NS["defineSlots"];
+SSHK_NS["devtools"];
+SSHK_NS["getCurrentInstance"];
+SSHK_NS["getTransitionRawChildren"];
+SSHK_NS["guardReactiveProps"];
+SSHK_NS["h"];
+SSHK_NS["handleError"];
+SSHK_NS["hasInjectionContext"];
+SSHK_NS["hydrateOnIdle"];
+SSHK_NS["hydrateOnInteraction"];
+SSHK_NS["hydrateOnMediaQuery"];
+SSHK_NS["hydrateOnVisible"];
+SSHK_NS["initCustomFormatter"];
+SSHK_NS["inject"];
+SSHK_NS["isMemoSame"];
+SSHK_NS["isRuntimeOnly"];
+SSHK_NS["isVNode"];
+SSHK_NS["mergeDefaults"];
+SSHK_NS["mergeModels"];
+SSHK_NS["mergeProps"];
+SSHK_NS["nextTick"];
+SSHK_NS["onActivated"];
+SSHK_NS["onBeforeMount"];
+SSHK_NS["onBeforeUnmount"];
+SSHK_NS["onBeforeUpdate"];
+SSHK_NS["onDeactivated"];
+SSHK_NS["onErrorCaptured"];
+SSHK_NS["onMounted"];
+SSHK_NS["onRenderTracked"];
+SSHK_NS["onRenderTriggered"];
+SSHK_NS["onServerPrefetch"];
+SSHK_NS["onUnmounted"];
+SSHK_NS["onUpdated"];
+var openBlock = SSHK_NS["openBlock"];
+SSHK_NS["popScopeId"];
+SSHK_NS["provide"];
+SSHK_NS["pushScopeId"];
+SSHK_NS["queuePostFlushCb"];
+SSHK_NS["registerRuntimeCompiler"];
+var renderList = SSHK_NS["renderList"];
+var renderSlot = SSHK_NS["renderSlot"];
+var resolveComponent = SSHK_NS["resolveComponent"];
+var resolveDirective = SSHK_NS["resolveDirective"];
+var resolveDynamicComponent = SSHK_NS["resolveDynamicComponent"];
+SSHK_NS["resolveFilter"];
+SSHK_NS["resolveTransitionHooks"];
+SSHK_NS["setBlockTracking"];
+SSHK_NS["setDevtoolsHook"];
+SSHK_NS["setTransitionHooks"];
+SSHK_NS["ssrContextKey"];
+SSHK_NS["ssrUtils"];
+SSHK_NS["toHandlers"];
+SSHK_NS["transformVNodeArgs"];
+SSHK_NS["useAttrs"];
+SSHK_NS["useId"];
+SSHK_NS["useModel"];
+SSHK_NS["useSSRContext"];
+SSHK_NS["useSlots"];
+SSHK_NS["useTemplateRef"];
+SSHK_NS["useTransitionState"];
+SSHK_NS["version"];
+SSHK_NS["warn"];
+SSHK_NS["watch"];
+SSHK_NS["watchEffect"];
+SSHK_NS["watchPostEffect"];
+SSHK_NS["watchSyncEffect"];
+SSHK_NS["withAsyncContext"];
+var withCtx = SSHK_NS["withCtx"];
+SSHK_NS["withDefaults"];
+var withDirectives = SSHK_NS["withDirectives"];
+SSHK_NS["withMemo"];
+SSHK_NS["withScopeId"];
 // \0plugin-vue:export-helper
 var _plugin_vue_export_helper_default = (sfc, props) => {
 	const target = sfc.__vccOpts || sfc;
@@ -616,49 +730,153 @@ var _plugin_vue_export_helper_default = (sfc, props) => {
 	return target;
 };
 // tools/edm-studio/src/renderer/components/SampleForm.vue
-var SampleForm_default = /*#__PURE__*/ _plugin_vue_export_helper_default(SampleForm_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-707b7418"]]);
+var _hoisted_1$11 = { class: "sample-form" };
+var _hoisted_2$11 = {
+	key: 0,
+	class: "ai-bar"
+};
+var _hoisted_3$8 = { class: "ai-hint" };
+var _hoisted_4$7 = { class: "diff-grid" };
+function _sfc_render$14(_ctx, _cache, $props, $setup, $data, $options) {
+	const _component_el_button = resolveComponent("el-button");
+	const _component_el_dialog = resolveComponent("el-dialog");
+	return openBlock(), createElementBlock("div", _hoisted_1$11, [
+		createVNode($setup["FormFieldRenderer"], {
+			fields: $props.fields,
+			"model-value": $props.modelValue,
+			readonly: $props.readonly,
+			"image-library": $setup.library,
+			"rich-state-key-prefix": "edm:",
+			"image-field": $setup.ImageField,
+			"image-state-key": "edm::image-field",
+			polishable: "",
+			"polish-loading": $setup.aiLoading,
+			"onUpdate:modelValue": _cache[0] || (_cache[0] = (v) => $setup.emit("update:modelValue", v)),
+			onPolish: $setup.aiPolish
+		}, {
+			toolbar: withCtx(() => [createCommentVNode(" D-Q2 顶层工具行：AI 填充按钮（正式组装场景 showAiFill=false 隐藏） "), $props.showAiFill && $props.fields.length > 0 ? (openBlock(), createElementBlock("div", _hoisted_2$11, [createElementVNode("span", _hoisted_3$8, toDisplayString($setup.noProvider ? "需在「模型管理」配置并启用 Provider 后使用" : "按字段 schema 生成示例数据，预览确认后才写入"), 1), createVNode(_component_el_button, {
+				size: "small",
+				type: "primary",
+				plain: "",
+				loading: $setup.aiLoading,
+				disabled: $props.readonly,
+				title: $setup.noProvider ? "未配置可用模型 Provider：请先在「模型管理」配置并启用" : "按字段 schema 生成一版示例数据（预览确认后写入）",
+				onClick: $setup.aiFill
+			}, {
+				default: withCtx(() => [..._cache[4] || (_cache[4] = [createTextVNode(" AI 填充 ", -1)])]),
+				_: 1
+			}, 8, [
+				"loading",
+				"disabled",
+				"title"
+			])])) : createCommentVNode("v-if", true)]),
+			_: 1
+		}, 8, [
+			"fields",
+			"model-value",
+			"readonly",
+			"image-library",
+			"image-field",
+			"polish-loading"
+		]),
+		createCommentVNode(" AI 填充 diff 预览：旧 / 新并排，接受才写入（放弃零改动） "),
+		createVNode(_component_el_dialog, {
+			modelValue: $setup.aiPreview.open,
+			"onUpdate:modelValue": _cache[2] || (_cache[2] = ($event) => $setup.aiPreview.open = $event),
+			title: "AI 示例数据预览（接受才写入，放弃零改动）",
+			width: "720px",
+			"close-on-click-modal": false,
+			"close-on-press-escape": false
+		}, {
+			footer: withCtx(() => [createVNode(_component_el_button, {
+				size: "small",
+				onClick: _cache[1] || (_cache[1] = ($event) => $setup.aiPreview.open = false)
+			}, {
+				default: withCtx(() => [..._cache[7] || (_cache[7] = [createTextVNode("放弃", -1)])]),
+				_: 1
+			}), createVNode(_component_el_button, {
+				size: "small",
+				type: "primary",
+				onClick: $setup.acceptAiFill
+			}, {
+				default: withCtx(() => [..._cache[8] || (_cache[8] = [createTextVNode("接受并写入", -1)])]),
+				_: 1
+			})]),
+			default: withCtx(() => [createElementVNode("div", _hoisted_4$7, [createElementVNode("div", null, [_cache[5] || (_cache[5] = createElementVNode("div", { class: "diff-cap" }, "当前数据", -1)), createVNode($setup["CodeEditor"], {
+				"model-value": $setup.aiPreview.prev,
+				language: "json",
+				height: "240px",
+				readonly: ""
+			}, null, 8, ["model-value"])]), createElementVNode("div", null, [_cache[6] || (_cache[6] = createElementVNode("div", { class: "diff-cap" }, "AI 生成", -1)), createVNode($setup["CodeEditor"], {
+				"model-value": JSON.stringify($setup.aiPreview.next, null, 2),
+				language: "json",
+				height: "240px",
+				readonly: ""
+			}, null, 8, ["model-value"])])])]),
+			_: 1
+		}, 8, ["modelValue"]),
+		createCommentVNode(" AI 润色 diff 预览（共享 AiPolishDialog）：旧 / 新并排，接受才写回 "),
+		createVNode($setup["AiPolishDialog"], {
+			open: $setup.polish.open,
+			"onUpdate:open": _cache[3] || (_cache[3] = ($event) => $setup.polish.open = $event),
+			label: $setup.polish.label,
+			before: $setup.polish.before,
+			after: $setup.polish.after,
+			onAccept: $setup.acceptPolish
+		}, null, 8, [
+			"open",
+			"label",
+			"before",
+			"after"
+		])
+	]);
+}
+var SampleForm_default = /*#__PURE__*/ _plugin_vue_export_helper_default(SampleForm_vue_vue_type_script_setup_true_lang_default, [
+	["render", _sfc_render$14],
+	["__scopeId", "data-v-494c3b40"],
+	["__file", "D:/workspace/code/sshk-tools/tools/edm-studio/src/renderer/components/SampleForm.vue"]
+]);
 // tools/edm-studio/src/renderer/components/ComposeEditor.vue?vue&type=script&setup=true&lang.ts
 var { withAsyncContext: _withAsyncContext$5, defineComponent: _defineComponent$13 } = window.SSHK;
-var { createCommentVNode: _createCommentVNode$12, createTextVNode: _createTextVNode$9, unref: _unref$12, withCtx: _withCtx$12, openBlock: _openBlock$13, createBlock: _createBlock$11, renderList: _renderList$7, Fragment: _Fragment$7, createElementBlock: _createElementBlock$11, resolveComponent: _resolveComponent$11, createVNode: _createVNode$13, toDisplayString: _toDisplayString$8, createElementVNode: _createElementVNode$8, normalizeClass: _normalizeClass$3, renderSlot: _renderSlot$1, vShow: _vShow$1, withDirectives: _withDirectives$2 } = window.SSHK;
-var _hoisted_1$10 = { class: "blocks" };
-var _hoisted_2$10 = { class: "block-head" };
-var _hoisted_3$7 = { class: "block-name" };
-var _hoisted_4$6 = { class: "block-key" };
-var _hoisted_5$6 = { class: "block-count" };
-var _hoisted_6$6 = { class: "placement" };
-var _hoisted_7$6 = {
-	class: "handle",
-	title: "拖拽排序"
-};
-var _hoisted_8$5 = ["title"];
-var _hoisted_9$4 = { class: "data-panel" };
-var _hoisted_10$3 = {
-	key: 1,
-	class: "block-empty"
-};
-// tools/edm-studio/src/renderer/components/ComposeEditor.vue
-var ComposeEditor_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @__PURE__ */ _defineComponent$13({
+var ComposeEditor_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ _defineComponent$13({
 	__name: "ComposeEditor",
 	props: {
-		slots: {},
-		fragmentOptions: {},
-		modelValue: {},
+		slots: {
+			type: Array,
+			required: true
+		},
+		fragmentOptions: {
+			type: Array,
+			required: true
+		},
+		modelValue: {
+			type: Array,
+			required: true
+		},
 		readonly: {
 			type: Boolean,
+			required: false,
 			default: false
 		},
 		mailMode: {
 			type: Boolean,
+			required: false,
 			default: false
 		},
 		inlineData: {
 			type: Boolean,
+			required: false,
 			default: false
 		},
-		aliasErrors: { default: () => /* @__PURE__ */ new Set() }
+		aliasErrors: {
+			type: Set,
+			required: false,
+			default: () => /* @__PURE__ */ new Set()
+		}
 	},
 	emits: ["update:modelValue", "editData"],
-	async setup(__props, { emit: __emit }) {
+	async setup(__props, { expose: __expose, emit: __emit }) {
+		__expose();
 		let __temp, __restore;
 		const { ref, watch } = window.SSHK;
 		const { VueDraggable } = ([__temp, __restore] = _withAsyncContext$5(() => window.SSHK.loadVueDraggable()), __temp = await __temp, __restore(), __temp);
@@ -777,178 +995,246 @@ var ComposeEditor_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @
 				alias: v
 			} : x));
 		}
-		return (_ctx, _cache) => {
-			const _component_el_icon = _resolveComponent$11("el-icon");
-			const _component_el_button = _resolveComponent$11("el-button");
-			const _component_el_option = _resolveComponent$11("el-option");
-			const _component_el_select = _resolveComponent$11("el-select");
-			const _component_el_input = _resolveComponent$11("el-input");
-			return _openBlock$13(), _createElementBlock$11("div", { class: _normalizeClass$3(["compose", { readonly: __props.readonly }]) }, [
-				_createCommentVNode$12(" 说明按场景分化（2026-11-25 反馈：非 mail 场景无「片段数据」，提示重复且误导；非 mail 由宿主给一行说明） "),
-				__props.mailMode ? (_openBlock$13(), _createBlock$11(_unref$12(FormHint), {
-					key: 0,
-					inline: ""
-				}, {
-					default: _withCtx$12(() => [..._cache[0] || (_cache[0] = [_createTextVNode$9("拖拽 ≡ 区块内排序；「片段数据」= 该片段独立表单数据（留空回落模板数据）；备注名用于区分同片段的多次使用，必填", -1)])]),
-					_: 1
-				})) : _createCommentVNode$12("v-if", true),
-				_createElementVNode$8("div", _hoisted_1$10, [(_openBlock$13(true), _createElementBlock$11(_Fragment$7, null, _renderList$7(__props.slots, (s) => {
-					return _openBlock$13(), _createElementBlock$11("div", {
-						key: s.key,
-						class: "block"
-					}, [
-						_createCommentVNode$12(" 区块头 sticky 吸顶（#198 ⑦）：片段下拉 + 添加随滚动常驻，就地添加不用来回滚 "),
-						_createElementVNode$8("div", _hoisted_2$10, [
-							_createVNode$13(_component_el_button, {
-								size: "small",
-								text: "",
-								class: "fold-btn",
-								"aria-label": _unref$12(collapsedKeys).has(s.key) ? "展开区块" : "折叠区块",
-								onClick: ($event) => toggleBlock(s.key)
-							}, {
-								default: _withCtx$12(() => [_createVNode$13(_component_el_icon, null, {
-									default: _withCtx$12(() => [!_unref$12(collapsedKeys).has(s.key) ? (_openBlock$13(), _createBlock$11(_unref$12(ArrowDown), { key: 0 })) : (_openBlock$13(), _createBlock$11(_unref$12(ArrowRight), { key: 1 }))]),
-									_: 2
-								}, 1024)]),
-								_: 2
-							}, 1032, ["aria-label", "onClick"]),
-							_createElementVNode$8("span", _hoisted_3$7, _toDisplayString$8(s.label || s.key), 1),
-							_createElementVNode$8("code", _hoisted_4$6, _toDisplayString$8(s.key), 1),
-							_createVNode$13(_component_el_select, {
-								modelValue: _unref$12(pickBySlot)[s.key],
-								"onUpdate:modelValue": ($event) => _unref$12(pickBySlot)[s.key] = $event,
-								size: "small",
-								filterable: "",
-								clearable: "",
-								placeholder: "选择片段",
-								class: "head-pick",
-								onChange: () => {}
-							}, {
-								default: _withCtx$12(() => [(_openBlock$13(true), _createElementBlock$11(_Fragment$7, null, _renderList$7(pickOptions(s.key), (f) => {
-									return _openBlock$13(), _createBlock$11(_component_el_option, {
-										key: f.id,
-										value: f.id,
-										label: f.label
-									}, null, 8, ["value", "label"]);
-								}), 128))]),
-								_: 2
-							}, 1032, ["modelValue", "onUpdate:modelValue"]),
-							_createVNode$13(_component_el_button, {
-								size: "small",
-								type: "primary",
-								plain: "",
-								disabled: __props.readonly || !_unref$12(pickBySlot)[s.key],
-								onClick: ($event) => addPlacement(s.key)
-							}, {
-								default: _withCtx$12(() => [..._cache[1] || (_cache[1] = [_createTextVNode$9("添加", -1)])]),
-								_: 1
-							}, 8, ["disabled", "onClick"]),
-							_createElementVNode$8("span", _hoisted_5$6, _toDisplayString$8(itemsOf(s.key).length) + " 项", 1)
-						]),
-						itemsOf(s.key).length ? _withDirectives$2((_openBlock$13(), _createBlock$11(_unref$12(VueDraggable), {
-							key: 0,
-							"model-value": itemsOf(s.key),
-							handle: ".handle",
-							animation: 180,
-							disabled: __props.readonly,
-							"ghost-class": "drag-ghost",
-							class: "block-body",
-							"onUpdate:modelValue": (arr) => onSlotReorder(s.key, arr)
-						}, {
-							default: _withCtx$12(() => [(_openBlock$13(true), _createElementBlock$11(_Fragment$7, null, _renderList$7(itemsOf(s.key), (p) => {
-								return _openBlock$13(), _createElementBlock$11("div", {
-									key: p.uid,
-									class: "placement-wrap"
-								}, [
-									_createElementVNode$8("div", _hoisted_6$6, [
-										_createElementVNode$8("span", _hoisted_7$6, [_createVNode$13(_component_el_icon, null, {
-											default: _withCtx$12(() => [_createVNode$13(_unref$12(Rank))]),
-											_: 1
-										})]),
-										_createElementVNode$8("span", {
-											class: "lbl",
-											title: p.label
-										}, _toDisplayString$8(p.label), 9, _hoisted_8$5),
-										_createCommentVNode$12(" 备注名（2026-11-25 用户反馈：替代原「次数」，区分同片段多次使用；仅 mail 场景可编辑保存 "),
-										__props.mailMode ? (_openBlock$13(), _createBlock$11(_component_el_input, {
-											key: 0,
-											"model-value": p.alias,
-											size: "small",
-											clearable: "",
-											placeholder: "备注名",
-											class: _normalizeClass$3(["alias", { "alias-error": __props.aliasErrors.has(p.uid) }]),
-											"onUpdate:modelValue": (v) => setAlias(p, v)
-										}, null, 8, [
-											"model-value",
-											"class",
-											"onUpdate:modelValue"
-										])) : _createCommentVNode$12("v-if", true),
-										_createVNode$13(_component_el_select, {
-											"model-value": p.slot,
-											size: "small",
-											class: "slot-sel",
-											"onUpdate:modelValue": (v) => moveTo(p, v)
-										}, {
-											default: _withCtx$12(() => [(_openBlock$13(true), _createElementBlock$11(_Fragment$7, null, _renderList$7(__props.slots, (s2) => {
-												return _openBlock$13(), _createBlock$11(_component_el_option, {
-													key: s2.key,
-													value: s2.key,
-													label: `→ ${s2.label || s2.key}`
-												}, null, 8, ["value", "label"]);
-											}), 128))]),
-											_: 1
-										}, 8, ["model-value", "onUpdate:modelValue"]),
-										__props.mailMode || __props.inlineData ? (_openBlock$13(), _createBlock$11(_component_el_button, {
-											key: 1,
-											size: "small",
-											type: __props.inlineData && _unref$12(expandedUids).has(p.uid) ? "warning" : "primary",
-											text: "",
-											onClick: () => {
-												if (__props.inlineData) toggleDataPanel(p.uid);
-												else emit("editData", p);
-											}
-										}, {
-											default: _withCtx$12(() => [..._cache[2] || (_cache[2] = [_createTextVNode$9("片段数据", -1)])]),
-											_: 1
-										}, 8, ["type", "onClick"])) : _createCommentVNode$12("v-if", true),
-										!__props.readonly ? (_openBlock$13(), _createBlock$11(_component_el_button, {
-											key: 2,
-											size: "small",
-											text: "",
-											type: "danger",
-											icon: _unref$12(Delete),
-											onClick: ($event) => removePlacement(p)
-										}, null, 8, ["icon", "onClick"])) : _createCommentVNode$12("v-if", true)
-									]),
-									_createCommentVNode$12(" 行内数据面板（inlineData 模式）：内容由宿主提供（导入向导=字段映射表） "),
-									_withDirectives$2(_createElementVNode$8("div", _hoisted_9$4, [_renderSlot$1(_ctx.$slots, "data", { item: p }, void 0, true)], 512), [[_vShow$1, __props.inlineData && _unref$12(expandedUids).has(p.uid)]])
-								]);
-							}), 128))]),
-							_: 2
-						}, 1032, [
-							"model-value",
-							"disabled",
-							"onUpdate:modelValue"
-						])), [[_vShow$1, !_unref$12(collapsedKeys).has(s.key)]]) : !_unref$12(collapsedKeys).has(s.key) ? (_openBlock$13(), _createElementBlock$11("div", _hoisted_10$3, "空区块 —— 在上方选择片段后「添加」")) : _createCommentVNode$12("v-if", true)
-					]);
-				}), 128))])
-			], 2);
+		const __returned__ = {
+			ref,
+			watch,
+			VueDraggable,
+			ElMessage,
+			ElMessageBox,
+			ArrowDown,
+			ArrowRight,
+			Delete,
+			Rank,
+			FormHint,
+			props,
+			emit,
+			pickBySlot,
+			get uidSeed() {
+				return uidSeed;
+			},
+			set uidSeed(v) {
+				uidSeed = v;
+			},
+			collapsedKeys,
+			toggleBlock,
+			expandedUids,
+			toggleDataPanel,
+			pickOptions,
+			itemsOf,
+			emitChange,
+			onSlotReorder,
+			addPlacement,
+			moveTo,
+			removePlacement,
+			setAlias
 		};
+		Object.defineProperty(__returned__, "__isScriptSetup", {
+			enumerable: false,
+			value: true
+		});
+		return __returned__;
 	}
-}), [["__scopeId", "data-v-774ea78e"]]);
+});
+// tools/edm-studio/src/renderer/components/ComposeEditor.vue
+var _hoisted_1$10 = { class: "blocks" };
+var _hoisted_2$10 = { class: "block-head" };
+var _hoisted_3$7 = { class: "block-name" };
+var _hoisted_4$6 = { class: "block-key" };
+var _hoisted_5$6 = { class: "block-count" };
+var _hoisted_6$6 = { class: "placement" };
+var _hoisted_7$6 = {
+	class: "handle",
+	title: "拖拽排序"
+};
+var _hoisted_8$5 = ["title"];
+var _hoisted_9$4 = { class: "data-panel" };
+var _hoisted_10$3 = {
+	key: 1,
+	class: "block-empty"
+};
+function _sfc_render$13(_ctx, _cache, $props, $setup, $data, $options) {
+	const _component_el_icon = resolveComponent("el-icon");
+	const _component_el_button = resolveComponent("el-button");
+	const _component_el_option = resolveComponent("el-option");
+	const _component_el_select = resolveComponent("el-select");
+	const _component_el_input = resolveComponent("el-input");
+	return openBlock(), createElementBlock("div", { class: normalizeClass(["compose", { readonly: $props.readonly }]) }, [
+		createCommentVNode(" 说明按场景分化（2026-11-25 反馈：非 mail 场景无「片段数据」，提示重复且误导；非 mail 由宿主给一行说明） "),
+		$props.mailMode ? (openBlock(), createBlock($setup["FormHint"], {
+			key: 0,
+			inline: ""
+		}, {
+			default: withCtx(() => [..._cache[0] || (_cache[0] = [createTextVNode("拖拽 ≡ 区块内排序；「片段数据」= 该片段独立表单数据（留空回落模板数据）；备注名用于区分同片段的多次使用，必填", -1)])]),
+			_: 1
+		})) : createCommentVNode("v-if", true),
+		createElementVNode("div", _hoisted_1$10, [(openBlock(true), createElementBlock(Fragment, null, renderList($props.slots, (s) => {
+			return openBlock(), createElementBlock("div", {
+				key: s.key,
+				class: "block"
+			}, [
+				createCommentVNode(" 区块头 sticky 吸顶（#198 ⑦）：片段下拉 + 添加随滚动常驻，就地添加不用来回滚 "),
+				createElementVNode("div", _hoisted_2$10, [
+					createVNode(_component_el_button, {
+						size: "small",
+						text: "",
+						class: "fold-btn",
+						"aria-label": $setup.collapsedKeys.has(s.key) ? "展开区块" : "折叠区块",
+						onClick: ($event) => $setup.toggleBlock(s.key)
+					}, {
+						default: withCtx(() => [createVNode(_component_el_icon, null, {
+							default: withCtx(() => [!$setup.collapsedKeys.has(s.key) ? (openBlock(), createBlock($setup["ArrowDown"], { key: 0 })) : (openBlock(), createBlock($setup["ArrowRight"], { key: 1 }))]),
+							_: 2
+						}, 1024)]),
+						_: 2
+					}, 1032, ["aria-label", "onClick"]),
+					createElementVNode("span", _hoisted_3$7, toDisplayString(s.label || s.key), 1),
+					createElementVNode("code", _hoisted_4$6, toDisplayString(s.key), 1),
+					createVNode(_component_el_select, {
+						modelValue: $setup.pickBySlot[s.key],
+						"onUpdate:modelValue": ($event) => $setup.pickBySlot[s.key] = $event,
+						size: "small",
+						filterable: "",
+						clearable: "",
+						placeholder: "选择片段",
+						class: "head-pick",
+						onChange: () => {}
+					}, {
+						default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.pickOptions(s.key), (f) => {
+							return openBlock(), createBlock(_component_el_option, {
+								key: f.id,
+								value: f.id,
+								label: f.label
+							}, null, 8, ["value", "label"]);
+						}), 128))]),
+						_: 2
+					}, 1032, ["modelValue", "onUpdate:modelValue"]),
+					createVNode(_component_el_button, {
+						size: "small",
+						type: "primary",
+						plain: "",
+						disabled: $props.readonly || !$setup.pickBySlot[s.key],
+						onClick: ($event) => $setup.addPlacement(s.key)
+					}, {
+						default: withCtx(() => [..._cache[1] || (_cache[1] = [createTextVNode("添加", -1)])]),
+						_: 1
+					}, 8, ["disabled", "onClick"]),
+					createElementVNode("span", _hoisted_5$6, toDisplayString($setup.itemsOf(s.key).length) + " 项", 1)
+				]),
+				$setup.itemsOf(s.key).length ? withDirectives((openBlock(), createBlock($setup["VueDraggable"], {
+					key: 0,
+					"model-value": $setup.itemsOf(s.key),
+					handle: ".handle",
+					animation: 180,
+					disabled: $props.readonly,
+					"ghost-class": "drag-ghost",
+					class: "block-body",
+					"onUpdate:modelValue": (arr) => $setup.onSlotReorder(s.key, arr)
+				}, {
+					default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.itemsOf(s.key), (p) => {
+						return openBlock(), createElementBlock("div", {
+							key: p.uid,
+							class: "placement-wrap"
+						}, [
+							createElementVNode("div", _hoisted_6$6, [
+								createElementVNode("span", _hoisted_7$6, [createVNode(_component_el_icon, null, {
+									default: withCtx(() => [createVNode($setup["Rank"])]),
+									_: 1
+								})]),
+								createElementVNode("span", {
+									class: "lbl",
+									title: p.label
+								}, toDisplayString(p.label), 9, _hoisted_8$5),
+								createCommentVNode(" 备注名（2026-11-25 用户反馈：替代原「次数」，区分同片段多次使用；仅 mail 场景可编辑保存 "),
+								$props.mailMode ? (openBlock(), createBlock(_component_el_input, {
+									key: 0,
+									"model-value": p.alias,
+									size: "small",
+									clearable: "",
+									placeholder: "备注名",
+									class: normalizeClass(["alias", { "alias-error": $props.aliasErrors.has(p.uid) }]),
+									"onUpdate:modelValue": (v) => $setup.setAlias(p, v)
+								}, null, 8, [
+									"model-value",
+									"class",
+									"onUpdate:modelValue"
+								])) : createCommentVNode("v-if", true),
+								createVNode(_component_el_select, {
+									"model-value": p.slot,
+									size: "small",
+									class: "slot-sel",
+									"onUpdate:modelValue": (v) => $setup.moveTo(p, v)
+								}, {
+									default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($props.slots, (s2) => {
+										return openBlock(), createBlock(_component_el_option, {
+											key: s2.key,
+											value: s2.key,
+											label: `→ ${s2.label || s2.key}`
+										}, null, 8, ["value", "label"]);
+									}), 128))]),
+									_: 1
+								}, 8, ["model-value", "onUpdate:modelValue"]),
+								$props.mailMode || $props.inlineData ? (openBlock(), createBlock(_component_el_button, {
+									key: 1,
+									size: "small",
+									type: $props.inlineData && $setup.expandedUids.has(p.uid) ? "warning" : "primary",
+									text: "",
+									onClick: () => {
+										if ($props.inlineData) $setup.toggleDataPanel(p.uid);
+										else $setup.emit("editData", p);
+									}
+								}, {
+									default: withCtx(() => [..._cache[2] || (_cache[2] = [createTextVNode("片段数据", -1)])]),
+									_: 1
+								}, 8, ["type", "onClick"])) : createCommentVNode("v-if", true),
+								!$props.readonly ? (openBlock(), createBlock(_component_el_button, {
+									key: 2,
+									size: "small",
+									text: "",
+									type: "danger",
+									icon: $setup.Delete,
+									onClick: ($event) => $setup.removePlacement(p)
+								}, null, 8, ["icon", "onClick"])) : createCommentVNode("v-if", true)
+							]),
+							createCommentVNode(" 行内数据面板（inlineData 模式）：内容由宿主提供（导入向导=字段映射表） "),
+							withDirectives(createElementVNode("div", _hoisted_9$4, [renderSlot(_ctx.$slots, "data", { item: p }, void 0, true)], 512), [[vShow, $props.inlineData && $setup.expandedUids.has(p.uid)]])
+						]);
+					}), 128))]),
+					_: 2
+				}, 1032, [
+					"model-value",
+					"disabled",
+					"onUpdate:modelValue"
+				])), [[vShow, !$setup.collapsedKeys.has(s.key)]]) : !$setup.collapsedKeys.has(s.key) ? (openBlock(), createElementBlock("div", _hoisted_10$3, "空区块 —— 在上方选择片段后「添加」")) : createCommentVNode("v-if", true)
+			]);
+		}), 128))])
+	], 2);
+}
+var ComposeEditor_default = /*#__PURE__*/ _plugin_vue_export_helper_default(ComposeEditor_vue_vue_type_script_setup_true_lang_default, [
+	["render", _sfc_render$13],
+	["__scopeId", "data-v-657ee5e7"],
+	["__file", "D:/workspace/code/sshk-tools/tools/edm-studio/src/renderer/components/ComposeEditor.vue"]
+]);
 // tools/edm-studio/src/renderer/components/PlacementDataDialog.vue?vue&type=script&setup=true&lang.ts
 var { withAsyncContext: _withAsyncContext$4, defineComponent: _defineComponent$12 } = window.SSHK;
-var { createCommentVNode: _createCommentVNode$11, unref: _unref$11, isRef: _isRef$5, createVNode: _createVNode$12, resolveComponent: _resolveComponent$10, withCtx: _withCtx$11, openBlock: _openBlock$12, createBlock: _createBlock$10, createTextVNode: _createTextVNode$8 } = window.SSHK;
-// tools/edm-studio/src/renderer/components/PlacementDataDialog.vue
-var PlacementDataDialog_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @__PURE__ */ _defineComponent$12({
+var PlacementDataDialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ _defineComponent$12({
 	__name: "PlacementDataDialog",
 	props: {
-		open: { type: Boolean },
-		fields: {},
-		data: {}
+		open: {
+			type: Boolean,
+			required: true
+		},
+		fields: {
+			type: Array,
+			required: true
+		},
+		data: {
+			type: Object,
+			required: true
+		}
 	},
 	emits: ["update:open", "save"],
-	async setup(__props, { emit: __emit }) {
+	async setup(__props, { expose: __expose, emit: __emit }) {
+		__expose();
 		let __temp, __restore;
 		const { ref, watch } = window.SSHK;
 		const { ElMessage } = window.SSHK.ep;
@@ -990,67 +1276,92 @@ var PlacementDataDialog_default = /*#__PURE__*/ _plugin_vue_export_helper_defaul
 			else data = { ...formObj.value };
 			emit("save", data);
 		}
-		return (_ctx, _cache) => {
-			const _component_el_tab_pane = _resolveComponent$10("el-tab-pane");
-			const _component_el_tabs = _resolveComponent$10("el-tabs");
-			const _component_el_button = _resolveComponent$10("el-button");
-			const _component_el_dialog = _resolveComponent$10("el-dialog");
-			return _openBlock$12(), _createBlock$10(_component_el_dialog, {
-				"model-value": __props.open,
-				title: "片段数据",
-				width: "800px",
-				class: "pd-dialog",
-				"append-to-body": "",
-				"close-on-click-modal": false,
-				"close-on-press-escape": false,
-				"onUpdate:modelValue": _cache[4] || (_cache[4] = (v) => emit("update:open", v))
-			}, {
-				footer: _withCtx$11(() => [_createVNode$12(_component_el_button, { onClick: _cache[3] || (_cache[3] = ($event) => emit("update:open", false)) }, {
-					default: _withCtx$11(() => [..._cache[5] || (_cache[5] = [_createTextVNode$8("取消", -1)])]),
-					_: 1
-				}), _createVNode$12(_component_el_button, {
-					type: "primary",
-					onClick: doSave
-				}, {
-					default: _withCtx$11(() => [..._cache[6] || (_cache[6] = [_createTextVNode$8("保存并刷新预览", -1)])]),
-					_: 1
-				})]),
-				default: _withCtx$11(() => [_createVNode$12(_component_el_tabs, {
-					modelValue: _unref$11(activeTab),
-					"onUpdate:modelValue": _cache[2] || (_cache[2] = ($event) => _isRef$5(activeTab) ? activeTab.value = $event : null),
-					class: "pd-tabs"
-				}, {
-					default: _withCtx$11(() => [__props.fields.length ? (_openBlock$12(), _createBlock$10(_component_el_tab_pane, {
-						key: 0,
-						label: "表单",
-						name: "form"
-					}, {
-						default: _withCtx$11(() => [_createVNode$12(SampleForm_default, {
-							modelValue: _unref$11(formObj),
-							"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => _isRef$5(formObj) ? formObj.value = $event : null),
-							fields: __props.fields,
-							"show-ai-fill": false
-						}, null, 8, ["modelValue", "fields"])]),
-						_: 1
-					})) : _createCommentVNode$11("v-if", true), _createVNode$12(_component_el_tab_pane, {
-						label: "JSON",
-						name: "json"
-					}, {
-						default: _withCtx$11(() => [_createVNode$12(_unref$11(CodeEditor), {
-							"model-value": _unref$11(jsonText),
-							language: "json",
-							height: "100%",
-							"onUpdate:modelValue": _cache[1] || (_cache[1] = (v) => jsonText.value = v)
-						}, null, 8, ["model-value"])]),
-						_: 1
-					})]),
-					_: 1
-				}, 8, ["modelValue"])]),
-				_: 1
-			}, 8, ["model-value"]);
+		const __returned__ = {
+			ref,
+			watch,
+			ElMessage,
+			CodeEditor,
+			props,
+			emit,
+			activeTab,
+			formObj,
+			jsonText,
+			parseJson,
+			doSave,
+			SampleForm: SampleForm_default
 		};
+		Object.defineProperty(__returned__, "__isScriptSetup", {
+			enumerable: false,
+			value: true
+		});
+		return __returned__;
 	}
-}), [["__scopeId", "data-v-0bc3abcb"]]);
+});
+// tools/edm-studio/src/renderer/components/PlacementDataDialog.vue
+function _sfc_render$12(_ctx, _cache, $props, $setup, $data, $options) {
+	const _component_el_tab_pane = resolveComponent("el-tab-pane");
+	const _component_el_tabs = resolveComponent("el-tabs");
+	const _component_el_button = resolveComponent("el-button");
+	const _component_el_dialog = resolveComponent("el-dialog");
+	return openBlock(), createBlock(_component_el_dialog, {
+		"model-value": $props.open,
+		title: "片段数据",
+		width: "800px",
+		class: "pd-dialog",
+		"append-to-body": "",
+		"close-on-click-modal": false,
+		"close-on-press-escape": false,
+		"onUpdate:modelValue": _cache[4] || (_cache[4] = (v) => $setup.emit("update:open", v))
+	}, {
+		footer: withCtx(() => [createVNode(_component_el_button, { onClick: _cache[3] || (_cache[3] = ($event) => $setup.emit("update:open", false)) }, {
+			default: withCtx(() => [..._cache[5] || (_cache[5] = [createTextVNode("取消", -1)])]),
+			_: 1
+		}), createVNode(_component_el_button, {
+			type: "primary",
+			onClick: $setup.doSave
+		}, {
+			default: withCtx(() => [..._cache[6] || (_cache[6] = [createTextVNode("保存并刷新预览", -1)])]),
+			_: 1
+		})]),
+		default: withCtx(() => [createVNode(_component_el_tabs, {
+			modelValue: $setup.activeTab,
+			"onUpdate:modelValue": _cache[2] || (_cache[2] = ($event) => $setup.activeTab = $event),
+			class: "pd-tabs"
+		}, {
+			default: withCtx(() => [$props.fields.length ? (openBlock(), createBlock(_component_el_tab_pane, {
+				key: 0,
+				label: "表单",
+				name: "form"
+			}, {
+				default: withCtx(() => [createVNode($setup["SampleForm"], {
+					modelValue: $setup.formObj,
+					"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => $setup.formObj = $event),
+					fields: $props.fields,
+					"show-ai-fill": false
+				}, null, 8, ["modelValue", "fields"])]),
+				_: 1
+			})) : createCommentVNode("v-if", true), createVNode(_component_el_tab_pane, {
+				label: "JSON",
+				name: "json"
+			}, {
+				default: withCtx(() => [createVNode($setup["CodeEditor"], {
+					"model-value": $setup.jsonText,
+					language: "json",
+					height: "100%",
+					"onUpdate:modelValue": _cache[1] || (_cache[1] = (v) => $setup.jsonText = v)
+				}, null, 8, ["model-value"])]),
+				_: 1
+			})]),
+			_: 1
+		}, 8, ["modelValue"])]),
+		_: 1
+	}, 8, ["model-value"]);
+}
+var PlacementDataDialog_default = /*#__PURE__*/ _plugin_vue_export_helper_default(PlacementDataDialog_vue_vue_type_script_setup_true_lang_default, [
+	["render", _sfc_render$12],
+	["__scopeId", "data-v-c571fcdb"],
+	["__file", "D:/workspace/code/sshk-tools/tools/edm-studio/src/renderer/components/PlacementDataDialog.vue"]
+]);
 // tools/edm-studio/src/renderer/store.ts
 init_tool_api();
 var { ref: ref$10 } = window.SSHK;
@@ -2222,31 +2533,47 @@ function useComposeDialog(deps) {
 }
 // tools/edm-studio/src/renderer/components/ComposeDialog.vue?vue&type=script&setup=true&lang.ts
 var { withAsyncContext: _withAsyncContext$3, defineComponent: _defineComponent$11 } = window.SSHK;
-var { unref: _unref$10, createCommentVNode: _createCommentVNode$10, renderSlot: _renderSlot, renderList: _renderList$6, Fragment: _Fragment$6, openBlock: _openBlock$11, createElementBlock: _createElementBlock$10, resolveComponent: _resolveComponent$9, createBlock: _createBlock$9, withCtx: _withCtx$10, createVNode: _createVNode$11, createElementVNode: _createElementVNode$7, createTextVNode: _createTextVNode$7, isRef: _isRef$4, normalizeClass: _normalizeClass$2 } = window.SSHK;
-var _hoisted_1$9 = {
-	key: 0,
-	class: "selector-grid"
-};
-var _hoisted_2$9 = { class: "slot-layout" };
-var _hoisted_3$6 = { class: "slot-editor" };
-var _hoisted_4$5 = { class: "mail-data" };
-var _hoisted_5$5 = { class: "md-head mx-[1px]" };
-var _hoisted_6$5 = { class: "md-body" };
-var _hoisted_7$5 = { class: "preview-bar" };
-var _hoisted_8$4 = ["srcdoc"];
-var _hoisted_9$3 = { class: "footer" };
-// tools/edm-studio/src/renderer/components/ComposeDialog.vue
-var ComposeDialog_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @__PURE__ */ _defineComponent$11({
+var ComposeDialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ _defineComponent$11({
 	__name: "ComposeDialog",
 	props: {
-		visible: { type: Boolean },
-		scene: {},
-		mail: { default: null },
-		slots: { default: () => [] },
-		fragmentOptions: { default: () => [] },
-		placements: { default: () => [] },
-		previewHtml: { default: "" },
-		title: { default: "" }
+		visible: {
+			type: Boolean,
+			required: true
+		},
+		scene: {
+			type: String,
+			required: true
+		},
+		mail: {
+			type: null,
+			required: false,
+			default: null
+		},
+		slots: {
+			type: Array,
+			required: false,
+			default: () => []
+		},
+		fragmentOptions: {
+			type: Array,
+			required: false,
+			default: () => []
+		},
+		placements: {
+			type: Array,
+			required: false,
+			default: () => []
+		},
+		previewHtml: {
+			type: String,
+			required: false,
+			default: ""
+		},
+		title: {
+			type: String,
+			required: false,
+			default: ""
+		}
 	},
 	emits: [
 		"update:visible",
@@ -2258,7 +2585,8 @@ var ComposeDialog_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @
 		"copy",
 		"close"
 	],
-	async setup(__props, { emit: __emit }) {
+	async setup(__props, { expose: __expose, emit: __emit }) {
+		__expose();
 		let __temp, __restore;
 		/**
 		* 统一组装弹框（2026-11-25 需求 3.9-3.13）：邮件组装 / 模板预览 / 片段预览三场景共用一套布局。
@@ -2329,317 +2657,387 @@ var ComposeDialog_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @
 		function saveEditData(data) {
 			if (isMail.value) mailDeps.savePlacementData(data);
 		}
-		return (_ctx, _cache) => {
-			const _component_el_option = _resolveComponent$9("el-option");
-			const _component_el_select = _resolveComponent$9("el-select");
-			const _component_el_form_item = _resolveComponent$9("el-form-item");
-			const _component_el_empty = _resolveComponent$9("el-empty");
-			const _component_el_tab_pane = _resolveComponent$9("el-tab-pane");
-			const _component_el_radio_button = _resolveComponent$9("el-radio-button");
-			const _component_el_radio_group = _resolveComponent$9("el-radio-group");
-			const _component_el_button = _resolveComponent$9("el-button");
-			const _component_el_tabs = _resolveComponent$9("el-tabs");
-			const _component_el_dialog = _resolveComponent$9("el-dialog");
-			return _openBlock$11(), _createElementBlock$10(_Fragment$6, null, [
-				_createVNode$11(_component_el_dialog, {
-					"model-value": __props.visible,
-					title: _unref$10(titleText),
-					width: "1060px",
-					top: "4vh",
-					class: "compose-dialog",
-					"close-on-click-modal": false,
-					"close-on-press-escape": false,
-					"onUpdate:modelValue": _cache[9] || (_cache[9] = (v) => {
-						if (!v) doClose();
-					})
-				}, {
-					footer: _withCtx$10(() => [_createElementVNode$7("div", _hoisted_9$3, [
-						_unref$10(isMail) ? (_openBlock$11(), _createElementBlock$10(_Fragment$6, { key: 0 }, [_createVNode$11(_component_el_button, {
-							type: "primary",
-							loading: _unref$10(saving),
-							onClick: onConfirm
-						}, {
-							default: _withCtx$10(() => [..._cache[15] || (_cache[15] = [_createTextVNode$7("保存", -1)])]),
-							_: 1
-						}, 8, ["loading"]), _createVNode$11(_component_el_button, {
-							type: "success",
-							loading: _unref$10(saving),
-							onClick: onGenerate
-						}, {
-							default: _withCtx$10(() => [..._cache[16] || (_cache[16] = [_createTextVNode$7("生成", -1)])]),
-							_: 1
-						}, 8, ["loading"])], 64)) : (_openBlock$11(), _createBlock$9(_component_el_button, {
-							key: 1,
-							type: "primary",
-							onClick: onConfirm
-						}, {
-							default: _withCtx$10(() => [..._cache[17] || (_cache[17] = [_createTextVNode$7("保存并刷新预览", -1)])]),
-							_: 1
-						})),
-						_createVNode$11(_component_el_button, {
-							type: "warning",
-							onClick: onExport
-						}, {
-							default: _withCtx$10(() => [..._cache[18] || (_cache[18] = [_createTextVNode$7("导出", -1)])]),
-							_: 1
-						}),
-						_createVNode$11(_component_el_button, {
-							type: "warning",
-							onClick: onCopy
-						}, {
-							default: _withCtx$10(() => [..._cache[19] || (_cache[19] = [_createTextVNode$7("复制", -1)])]),
-							_: 1
-						}),
-						_createVNode$11(_component_el_button, { onClick: doClose }, {
-							default: _withCtx$10(() => [..._cache[20] || (_cache[20] = [_createTextVNode$7("取消", -1)])]),
-							_: 1
-						})
-					])]),
-					default: _withCtx$10(() => [
-						_renderSlot(_ctx.$slots, "selector-extra", {}, void 0, true),
-						_unref$10(isMail) ? (_openBlock$11(), _createElementBlock$10("div", _hoisted_1$9, [
-							_createVNode$11(_component_el_form_item, {
-								label: "来源",
-								class: "sel-item"
-							}, {
-								default: _withCtx$10(() => [_createVNode$11(_component_el_select, {
-									modelValue: _unref$10(draft).origin,
-									"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => _unref$10(draft).origin = $event),
-									size: "small",
-									onChange: _unref$10(mailDeps).onOriginChange
-								}, {
-									default: _withCtx$10(() => [(_openBlock$11(true), _createElementBlock$10(_Fragment$6, null, _renderList$6(_unref$10(originOptions), (o) => {
-										return _openBlock$11(), _createBlock$9(_component_el_option, {
-											key: o.value,
-											value: o.value,
-											label: o.label
-										}, null, 8, ["value", "label"]);
-									}), 128))]),
-									_: 1
-								}, 8, ["modelValue", "onChange"])]),
-								_: 1
-							}),
-							_createVNode$11(_component_el_form_item, {
-								label: "品牌",
-								class: "sel-item"
-							}, {
-								default: _withCtx$10(() => [_createVNode$11(_component_el_select, {
-									modelValue: _unref$10(draft).brandId,
-									"onUpdate:modelValue": _cache[1] || (_cache[1] = ($event) => _unref$10(draft).brandId = $event),
-									size: "small",
-									filterable: "",
-									placeholder: "选择品牌",
-									onChange: _unref$10(mailDeps).onBrandChange
-								}, {
-									default: _withCtx$10(() => [(_openBlock$11(true), _createElementBlock$10(_Fragment$6, null, _renderList$6(_unref$10(brandOptions), (b) => {
-										return _openBlock$11(), _createBlock$9(_component_el_option, {
-											key: b.value,
-											value: b.value,
-											label: b.label
-										}, null, 8, ["value", "label"]);
-									}), 128))]),
-									_: 1
-								}, 8, ["modelValue", "onChange"])]),
-								_: 1
-							}),
-							_createVNode$11(_component_el_form_item, {
-								label: "模板",
-								class: "sel-item"
-							}, {
-								default: _withCtx$10(() => [_createVNode$11(_component_el_select, {
-									modelValue: _unref$10(draft).templateId,
-									"onUpdate:modelValue": _cache[2] || (_cache[2] = ($event) => _unref$10(draft).templateId = $event),
-									size: "small",
-									filterable: "",
-									placeholder: "选择模板",
-									disabled: !_unref$10(draft).brandId,
-									onChange: _unref$10(mailDeps).onTemplateFamilyChange
-								}, {
-									default: _withCtx$10(() => [(_openBlock$11(true), _createElementBlock$10(_Fragment$6, null, _renderList$6(_unref$10(templateOptions), (t) => {
-										return _openBlock$11(), _createBlock$9(_component_el_option, {
-											key: t.value,
-											value: t.value,
-											label: t.label
-										}, null, 8, ["value", "label"]);
-									}), 128))]),
-									_: 1
-								}, 8, [
-									"modelValue",
-									"disabled",
-									"onChange"
-								])]),
-								_: 1
-							}),
-							_createVNode$11(_component_el_form_item, {
-								label: "版本",
-								class: "sel-item"
-							}, {
-								default: _withCtx$10(() => [_createVNode$11(_component_el_select, {
-									modelValue: _unref$10(draft).templateVersionId,
-									"onUpdate:modelValue": _cache[3] || (_cache[3] = ($event) => _unref$10(draft).templateVersionId = $event),
-									size: "small",
-									filterable: "",
-									placeholder: "选择版本",
-									disabled: !_unref$10(draft).templateId,
-									onChange: _unref$10(mailDeps).onTemplateChange
-								}, {
-									default: _withCtx$10(() => [(_openBlock$11(true), _createElementBlock$10(_Fragment$6, null, _renderList$6(_unref$10(versionOptions), (v) => {
-										return _openBlock$11(), _createBlock$9(_component_el_option, {
-											key: v.value,
-											value: v.value,
-											label: v.label
-										}, null, 8, ["value", "label"]);
-									}), 128))]),
-									_: 1
-								}, 8, [
-									"modelValue",
-									"disabled",
-									"onChange"
-								])]),
-								_: 1
-							})
-						])) : _createCommentVNode$10("v-if", true),
-						_createVNode$11(_component_el_tabs, {
-							modelValue: _unref$10(activeTab),
-							"onUpdate:modelValue": _cache[7] || (_cache[7] = ($event) => _isRef$4(activeTab) ? activeTab.value = $event : null),
-							class: _normalizeClass$2(["compose-tabs", { "no-tabs": !_unref$10(isMail) }]),
-							onTabChange: _cache[8] || (_cache[8] = (name) => switchTab(name))
-						}, {
-							default: _withCtx$10(() => [
-								_createVNode$11(_component_el_tab_pane, {
-									label: "插槽块",
-									name: "slots"
-								}, {
-									default: _withCtx$10(() => [_createElementVNode$7("div", _hoisted_2$9, [_createElementVNode$7("div", _hoisted_3$6, [_unref$10(slots).length ? (_openBlock$11(), _createBlock$9(ComposeEditor_default, {
-										key: 0,
-										"model-value": _unref$10(placements),
-										slots: _unref$10(slots),
-										"fragment-options": _unref$10(fragmentOptions),
-										"mail-mode": _unref$10(isMail),
-										"alias-errors": _unref$10(aliasErrors),
-										"onUpdate:modelValue": updatePlacements,
-										onEditData: openEditData
-									}, null, 8, [
-										"model-value",
-										"slots",
-										"fragment-options",
-										"mail-mode",
-										"alias-errors"
-									])) : (_openBlock$11(), _createBlock$9(_component_el_empty, {
-										key: 1,
-										description: "请先选择模板版本（模板未声明 slots 区块）",
-										"image-size": 70
-									}))])])]),
-									_: 1
-								}),
-								_createCommentVNode$10(" 模板数据 tab（#201）：邮件级模板变量（主题/preheader 等）每封邮件独立，表单默认 + JSON 兜底 "),
-								_unref$10(isMail) ? (_openBlock$11(), _createBlock$9(_component_el_tab_pane, {
-									key: 0,
-									label: "模板数据",
-									name: "mailData"
-								}, {
-									default: _withCtx$10(() => [_createElementVNode$7("div", _hoisted_4$5, [_createElementVNode$7("div", _hoisted_5$5, [_createVNode$11(_unref$10(FormHint), { detail: "邮件级模板变量（如主题、preheader），每封邮件独立；模板 njk 里的同名变量从这里取值，片段未填「片段数据」时也回落到这里。" }), _createVNode$11(_component_el_radio_group, {
-										modelValue: _unref$10(dataTab),
-										"onUpdate:modelValue": _cache[4] || (_cache[4] = ($event) => _isRef$4(dataTab) ? dataTab.value = $event : null),
-										size: "small",
-										class: "flex-none"
-									}, {
-										default: _withCtx$10(() => [_createVNode$11(_component_el_radio_button, { value: "form" }, {
-											default: _withCtx$10(() => [..._cache[11] || (_cache[11] = [_createTextVNode$7("表单", -1)])]),
-											_: 1
-										}), _createVNode$11(_component_el_radio_button, { value: "json" }, {
-											default: _withCtx$10(() => [..._cache[12] || (_cache[12] = [_createTextVNode$7("JSON", -1)])]),
-											_: 1
-										})]),
-										_: 1
-									}, 8, ["modelValue"])]), _createElementVNode$7("div", _hoisted_6$5, [_unref$10(dataTab) === "form" && _unref$10(mailDataFields).length ? (_openBlock$11(), _createBlock$9(SampleForm_default, {
-										key: 0,
-										"model-value": _unref$10(mailDataObj),
-										fields: _unref$10(mailDataFields),
-										"show-ai-fill": false,
-										"onUpdate:modelValue": _unref$10(mailDeps).onMailDataFormChange
-									}, null, 8, [
-										"model-value",
-										"fields",
-										"onUpdate:modelValue"
-									])) : _unref$10(dataTab) === "form" ? (_openBlock$11(), _createBlock$9(_component_el_empty, {
-										key: 1,
-										description: "当前模板未声明 fields（meta.yaml fields:），请切 JSON 编辑",
-										"image-size": 70
-									})) : _createCommentVNode$10("v-if", true), _unref$10(dataTab) === "json" ? (_openBlock$11(), _createBlock$9(_unref$10(CodeEditor), {
-										key: 2,
-										"model-value": _unref$10(mailDataText),
-										language: "json",
-										height: "100%",
-										"onUpdate:modelValue": _cache[5] || (_cache[5] = (v) => mailDataText.value = v),
-										onSave: _cache[6] || (_cache[6] = ($event) => _unref$10(mailDeps).refreshPreview())
-									}, null, 8, ["model-value"])) : _createCommentVNode$10("v-if", true)])])]),
-									_: 1
-								})) : _createCommentVNode$10("v-if", true),
-								_unref$10(isMail) ? (_openBlock$11(), _createBlock$9(_component_el_tab_pane, {
-									key: 1,
-									label: "组装预览",
-									name: "preview"
-								}, {
-									default: _withCtx$10(() => [_createElementVNode$7("div", _hoisted_7$5, [_createVNode$11(_unref$10(FormHint), { inline: "" }, {
-										default: _withCtx$10(() => [..._cache[13] || (_cache[13] = [_createTextVNode$7("草稿渲染（不落库）", -1)])]),
-										_: 1
-									}), _unref$10(isMail) ? (_openBlock$11(), _createBlock$9(_component_el_button, {
-										key: 0,
-										size: "small",
-										type: "success",
-										plain: "",
-										loading: _unref$10(previewing),
-										onClick: _unref$10(mailDeps).refreshPreview
-									}, {
-										default: _withCtx$10(() => [..._cache[14] || (_cache[14] = [_createTextVNode$7("刷新预览", -1)])]),
-										_: 1
-									}, 8, ["loading", "onClick"])) : _createCommentVNode$10("v-if", true)]), _unref$10(previewHtml) ? (_openBlock$11(), _createElementBlock$10("iframe", {
-										key: 0,
-										class: "preview-frame",
-										srcdoc: _unref$10(previewHtml)
-									}, null, 8, _hoisted_8$4)) : (_openBlock$11(), _createBlock$9(_component_el_empty, {
-										key: 1,
-										description: "切到本 tab 自动生成预览",
-										"image-size": 70
-									}))]),
-									_: 1
-								})) : _createCommentVNode$10("v-if", true)
-							]),
-							_: 1
-						}, 8, ["modelValue", "class"])
-					]),
-					_: 3
-				}, 8, ["model-value", "title"]),
-				_createCommentVNode$10(" placement 独立数据编辑（mail 场景；#200 双 tab：表单/JSON） "),
-				_unref$10(isMail) ? (_openBlock$11(), _createBlock$9(PlacementDataDialog_default, {
-					key: 0,
-					open: _unref$10(placementData).open,
-					fields: _unref$10(placementData).fields,
-					data: _unref$10(placementData).data,
-					"onUpdate:open": _cache[10] || (_cache[10] = (v) => _unref$10(placementData).open = v),
-					onSave: saveEditData
-				}, null, 8, [
-					"open",
-					"fields",
-					"data"
-				])) : _createCommentVNode$10("v-if", true)
-			], 64);
+		const __returned__ = {
+			computed,
+			ref,
+			FormHint,
+			CodeEditor,
+			props,
+			emit,
+			mailDeps,
+			draft,
+			mailDataText,
+			previewing,
+			saving,
+			innerTab,
+			originOptions,
+			brandOptions,
+			templateOptions,
+			versionOptions,
+			placementData,
+			aliasErrors,
+			mailDataFields,
+			mailDataObj,
+			slots,
+			fragmentOptions,
+			placements,
+			previewHtml,
+			activeTab,
+			dataTab,
+			updatePlacements,
+			switchTab,
+			titleText,
+			isMail,
+			doClose,
+			onConfirm,
+			onGenerate,
+			onExport,
+			onCopy,
+			openEditData,
+			saveEditData,
+			ComposeEditor: ComposeEditor_default,
+			PlacementDataDialog: PlacementDataDialog_default,
+			SampleForm: SampleForm_default
 		};
+		Object.defineProperty(__returned__, "__isScriptSetup", {
+			enumerable: false,
+			value: true
+		});
+		return __returned__;
 	}
-}), [["__scopeId", "data-v-ec94d808"]]);
+});
+// tools/edm-studio/src/renderer/components/ComposeDialog.vue
+var _hoisted_1$9 = {
+	key: 0,
+	class: "selector-grid"
+};
+var _hoisted_2$9 = { class: "slot-layout" };
+var _hoisted_3$6 = { class: "slot-editor" };
+var _hoisted_4$5 = { class: "mail-data" };
+var _hoisted_5$5 = { class: "md-head mx-[1px]" };
+var _hoisted_6$5 = { class: "md-body" };
+var _hoisted_7$5 = { class: "preview-bar" };
+var _hoisted_8$4 = ["srcdoc"];
+var _hoisted_9$3 = { class: "footer" };
+function _sfc_render$11(_ctx, _cache, $props, $setup, $data, $options) {
+	const _component_el_option = resolveComponent("el-option");
+	const _component_el_select = resolveComponent("el-select");
+	const _component_el_form_item = resolveComponent("el-form-item");
+	const _component_el_empty = resolveComponent("el-empty");
+	const _component_el_tab_pane = resolveComponent("el-tab-pane");
+	const _component_el_radio_button = resolveComponent("el-radio-button");
+	const _component_el_radio_group = resolveComponent("el-radio-group");
+	const _component_el_button = resolveComponent("el-button");
+	const _component_el_tabs = resolveComponent("el-tabs");
+	const _component_el_dialog = resolveComponent("el-dialog");
+	return openBlock(), createElementBlock(Fragment, null, [
+		createVNode(_component_el_dialog, {
+			"model-value": $props.visible,
+			title: $setup.titleText,
+			width: "1060px",
+			top: "4vh",
+			class: "compose-dialog",
+			"close-on-click-modal": false,
+			"close-on-press-escape": false,
+			"onUpdate:modelValue": _cache[9] || (_cache[9] = (v) => {
+				if (!v) $setup.doClose();
+			})
+		}, {
+			footer: withCtx(() => [createElementVNode("div", _hoisted_9$3, [
+				$setup.isMail ? (openBlock(), createElementBlock(Fragment, { key: 0 }, [createVNode(_component_el_button, {
+					type: "primary",
+					loading: $setup.saving,
+					onClick: $setup.onConfirm
+				}, {
+					default: withCtx(() => [..._cache[15] || (_cache[15] = [createTextVNode("保存", -1)])]),
+					_: 1
+				}, 8, ["loading"]), createVNode(_component_el_button, {
+					type: "success",
+					loading: $setup.saving,
+					onClick: $setup.onGenerate
+				}, {
+					default: withCtx(() => [..._cache[16] || (_cache[16] = [createTextVNode("生成", -1)])]),
+					_: 1
+				}, 8, ["loading"])], 64)) : (openBlock(), createBlock(_component_el_button, {
+					key: 1,
+					type: "primary",
+					onClick: $setup.onConfirm
+				}, {
+					default: withCtx(() => [..._cache[17] || (_cache[17] = [createTextVNode("保存并刷新预览", -1)])]),
+					_: 1
+				})),
+				createVNode(_component_el_button, {
+					type: "warning",
+					onClick: $setup.onExport
+				}, {
+					default: withCtx(() => [..._cache[18] || (_cache[18] = [createTextVNode("导出", -1)])]),
+					_: 1
+				}),
+				createVNode(_component_el_button, {
+					type: "warning",
+					onClick: $setup.onCopy
+				}, {
+					default: withCtx(() => [..._cache[19] || (_cache[19] = [createTextVNode("复制", -1)])]),
+					_: 1
+				}),
+				createVNode(_component_el_button, { onClick: $setup.doClose }, {
+					default: withCtx(() => [..._cache[20] || (_cache[20] = [createTextVNode("取消", -1)])]),
+					_: 1
+				})
+			])]),
+			default: withCtx(() => [
+				renderSlot(_ctx.$slots, "selector-extra", {}, void 0, true),
+				$setup.isMail ? (openBlock(), createElementBlock("div", _hoisted_1$9, [
+					createVNode(_component_el_form_item, {
+						label: "来源",
+						class: "sel-item"
+					}, {
+						default: withCtx(() => [createVNode(_component_el_select, {
+							modelValue: $setup.draft.origin,
+							"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => $setup.draft.origin = $event),
+							size: "small",
+							onChange: $setup.mailDeps.onOriginChange
+						}, {
+							default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.originOptions, (o) => {
+								return openBlock(), createBlock(_component_el_option, {
+									key: o.value,
+									value: o.value,
+									label: o.label
+								}, null, 8, ["value", "label"]);
+							}), 128))]),
+							_: 1
+						}, 8, ["modelValue", "onChange"])]),
+						_: 1
+					}),
+					createVNode(_component_el_form_item, {
+						label: "品牌",
+						class: "sel-item"
+					}, {
+						default: withCtx(() => [createVNode(_component_el_select, {
+							modelValue: $setup.draft.brandId,
+							"onUpdate:modelValue": _cache[1] || (_cache[1] = ($event) => $setup.draft.brandId = $event),
+							size: "small",
+							filterable: "",
+							placeholder: "选择品牌",
+							onChange: $setup.mailDeps.onBrandChange
+						}, {
+							default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.brandOptions, (b) => {
+								return openBlock(), createBlock(_component_el_option, {
+									key: b.value,
+									value: b.value,
+									label: b.label
+								}, null, 8, ["value", "label"]);
+							}), 128))]),
+							_: 1
+						}, 8, ["modelValue", "onChange"])]),
+						_: 1
+					}),
+					createVNode(_component_el_form_item, {
+						label: "模板",
+						class: "sel-item"
+					}, {
+						default: withCtx(() => [createVNode(_component_el_select, {
+							modelValue: $setup.draft.templateId,
+							"onUpdate:modelValue": _cache[2] || (_cache[2] = ($event) => $setup.draft.templateId = $event),
+							size: "small",
+							filterable: "",
+							placeholder: "选择模板",
+							disabled: !$setup.draft.brandId,
+							onChange: $setup.mailDeps.onTemplateFamilyChange
+						}, {
+							default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.templateOptions, (t) => {
+								return openBlock(), createBlock(_component_el_option, {
+									key: t.value,
+									value: t.value,
+									label: t.label
+								}, null, 8, ["value", "label"]);
+							}), 128))]),
+							_: 1
+						}, 8, [
+							"modelValue",
+							"disabled",
+							"onChange"
+						])]),
+						_: 1
+					}),
+					createVNode(_component_el_form_item, {
+						label: "版本",
+						class: "sel-item"
+					}, {
+						default: withCtx(() => [createVNode(_component_el_select, {
+							modelValue: $setup.draft.templateVersionId,
+							"onUpdate:modelValue": _cache[3] || (_cache[3] = ($event) => $setup.draft.templateVersionId = $event),
+							size: "small",
+							filterable: "",
+							placeholder: "选择版本",
+							disabled: !$setup.draft.templateId,
+							onChange: $setup.mailDeps.onTemplateChange
+						}, {
+							default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.versionOptions, (v) => {
+								return openBlock(), createBlock(_component_el_option, {
+									key: v.value,
+									value: v.value,
+									label: v.label
+								}, null, 8, ["value", "label"]);
+							}), 128))]),
+							_: 1
+						}, 8, [
+							"modelValue",
+							"disabled",
+							"onChange"
+						])]),
+						_: 1
+					})
+				])) : createCommentVNode("v-if", true),
+				createVNode(_component_el_tabs, {
+					modelValue: $setup.activeTab,
+					"onUpdate:modelValue": _cache[7] || (_cache[7] = ($event) => $setup.activeTab = $event),
+					class: normalizeClass(["compose-tabs", { "no-tabs": !$setup.isMail }]),
+					onTabChange: _cache[8] || (_cache[8] = (name) => $setup.switchTab(name))
+				}, {
+					default: withCtx(() => [
+						createVNode(_component_el_tab_pane, {
+							label: "插槽块",
+							name: "slots"
+						}, {
+							default: withCtx(() => [createElementVNode("div", _hoisted_2$9, [createElementVNode("div", _hoisted_3$6, [$setup.slots.length ? (openBlock(), createBlock($setup["ComposeEditor"], {
+								key: 0,
+								"model-value": $setup.placements,
+								slots: $setup.slots,
+								"fragment-options": $setup.fragmentOptions,
+								"mail-mode": $setup.isMail,
+								"alias-errors": $setup.aliasErrors,
+								"onUpdate:modelValue": $setup.updatePlacements,
+								onEditData: $setup.openEditData
+							}, null, 8, [
+								"model-value",
+								"slots",
+								"fragment-options",
+								"mail-mode",
+								"alias-errors"
+							])) : (openBlock(), createBlock(_component_el_empty, {
+								key: 1,
+								description: "请先选择模板版本（模板未声明 slots 区块）",
+								"image-size": 70
+							}))])])]),
+							_: 1
+						}),
+						createCommentVNode(" 模板数据 tab（#201）：邮件级模板变量（主题/preheader 等）每封邮件独立，表单默认 + JSON 兜底 "),
+						$setup.isMail ? (openBlock(), createBlock(_component_el_tab_pane, {
+							key: 0,
+							label: "模板数据",
+							name: "mailData"
+						}, {
+							default: withCtx(() => [createElementVNode("div", _hoisted_4$5, [createElementVNode("div", _hoisted_5$5, [createVNode($setup["FormHint"], { detail: "邮件级模板变量（如主题、preheader），每封邮件独立；模板 njk 里的同名变量从这里取值，片段未填「片段数据」时也回落到这里。" }), createVNode(_component_el_radio_group, {
+								modelValue: $setup.dataTab,
+								"onUpdate:modelValue": _cache[4] || (_cache[4] = ($event) => $setup.dataTab = $event),
+								size: "small",
+								class: "flex-none"
+							}, {
+								default: withCtx(() => [createVNode(_component_el_radio_button, { value: "form" }, {
+									default: withCtx(() => [..._cache[11] || (_cache[11] = [createTextVNode("表单", -1)])]),
+									_: 1
+								}), createVNode(_component_el_radio_button, { value: "json" }, {
+									default: withCtx(() => [..._cache[12] || (_cache[12] = [createTextVNode("JSON", -1)])]),
+									_: 1
+								})]),
+								_: 1
+							}, 8, ["modelValue"])]), createElementVNode("div", _hoisted_6$5, [$setup.dataTab === "form" && $setup.mailDataFields.length ? (openBlock(), createBlock($setup["SampleForm"], {
+								key: 0,
+								"model-value": $setup.mailDataObj,
+								fields: $setup.mailDataFields,
+								"show-ai-fill": false,
+								"onUpdate:modelValue": $setup.mailDeps.onMailDataFormChange
+							}, null, 8, [
+								"model-value",
+								"fields",
+								"onUpdate:modelValue"
+							])) : $setup.dataTab === "form" ? (openBlock(), createBlock(_component_el_empty, {
+								key: 1,
+								description: "当前模板未声明 fields（meta.yaml fields:），请切 JSON 编辑",
+								"image-size": 70
+							})) : createCommentVNode("v-if", true), $setup.dataTab === "json" ? (openBlock(), createBlock($setup["CodeEditor"], {
+								key: 2,
+								"model-value": $setup.mailDataText,
+								language: "json",
+								height: "100%",
+								"onUpdate:modelValue": _cache[5] || (_cache[5] = (v) => $setup.mailDataText = v),
+								onSave: _cache[6] || (_cache[6] = ($event) => $setup.mailDeps.refreshPreview())
+							}, null, 8, ["model-value"])) : createCommentVNode("v-if", true)])])]),
+							_: 1
+						})) : createCommentVNode("v-if", true),
+						$setup.isMail ? (openBlock(), createBlock(_component_el_tab_pane, {
+							key: 1,
+							label: "组装预览",
+							name: "preview"
+						}, {
+							default: withCtx(() => [createElementVNode("div", _hoisted_7$5, [createVNode($setup["FormHint"], { inline: "" }, {
+								default: withCtx(() => [..._cache[13] || (_cache[13] = [createTextVNode("草稿渲染（不落库）", -1)])]),
+								_: 1
+							}), $setup.isMail ? (openBlock(), createBlock(_component_el_button, {
+								key: 0,
+								size: "small",
+								type: "success",
+								plain: "",
+								loading: $setup.previewing,
+								onClick: $setup.mailDeps.refreshPreview
+							}, {
+								default: withCtx(() => [..._cache[14] || (_cache[14] = [createTextVNode("刷新预览", -1)])]),
+								_: 1
+							}, 8, ["loading", "onClick"])) : createCommentVNode("v-if", true)]), $setup.previewHtml ? (openBlock(), createElementBlock("iframe", {
+								key: 0,
+								class: "preview-frame",
+								srcdoc: $setup.previewHtml
+							}, null, 8, _hoisted_8$4)) : (openBlock(), createBlock(_component_el_empty, {
+								key: 1,
+								description: "切到本 tab 自动生成预览",
+								"image-size": 70
+							}))]),
+							_: 1
+						})) : createCommentVNode("v-if", true)
+					]),
+					_: 1
+				}, 8, ["modelValue", "class"])
+			]),
+			_: 3
+		}, 8, ["model-value", "title"]),
+		createCommentVNode(" placement 独立数据编辑（mail 场景；#200 双 tab：表单/JSON） "),
+		$setup.isMail ? (openBlock(), createBlock($setup["PlacementDataDialog"], {
+			key: 0,
+			open: $setup.placementData.open,
+			fields: $setup.placementData.fields,
+			data: $setup.placementData.data,
+			"onUpdate:open": _cache[10] || (_cache[10] = (v) => $setup.placementData.open = v),
+			onSave: $setup.saveEditData
+		}, null, 8, [
+			"open",
+			"fields",
+			"data"
+		])) : createCommentVNode("v-if", true)
+	], 64);
+}
+var ComposeDialog_default = /*#__PURE__*/ _plugin_vue_export_helper_default(ComposeDialog_vue_vue_type_script_setup_true_lang_default, [
+	["render", _sfc_render$11],
+	["__scopeId", "data-v-4a80c1a6"],
+	["__file", "D:/workspace/code/sshk-tools/tools/edm-studio/src/renderer/components/ComposeDialog.vue"]
+]);
 // tools/edm-studio/src/renderer/components/CssTabsEditor.vue?vue&type=script&setup=true&lang.ts
 var { withAsyncContext: _withAsyncContext$2, defineComponent: _defineComponent$10 } = window.SSHK;
-var { renderList: _renderList$5, Fragment: _Fragment$5, openBlock: _openBlock$10, createElementBlock: _createElementBlock$9, resolveComponent: _resolveComponent$8, createBlock: _createBlock$8, withCtx: _withCtx$9, createVNode: _createVNode$10, unref: _unref$9, createTextVNode: _createTextVNode$6, createElementVNode: _createElementVNode$6, createCommentVNode: _createCommentVNode$9 } = window.SSHK;
-var _hoisted_1$8 = { class: "css-editor" };
-var _hoisted_2$8 = { class: "editor-toolbar" };
-// tools/edm-studio/src/renderer/components/CssTabsEditor.vue
-var CssTabsEditor_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @__PURE__ */ _defineComponent$10({
+var CssTabsEditor_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ _defineComponent$10({
 	__name: "CssTabsEditor",
 	props: {
-		tabs: {},
-		active: {},
-		canEdit: { type: Boolean }
+		tabs: {
+			type: Array,
+			required: true
+		},
+		active: {
+			type: String,
+			required: true
+		},
+		canEdit: {
+			type: Boolean,
+			required: true
+		}
 	},
 	emits: [
 		"update:active",
@@ -2649,7 +3047,8 @@ var CssTabsEditor_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @
 		"save-all",
 		"close"
 	],
-	async setup(__props, { emit: __emit }) {
+	async setup(__props, { expose: __expose, emit: __emit }) {
+		__expose();
 		let __temp, __restore;
 		/**
 		* css 多 tab 编辑容器（P6-4 自 ContentManagePage 拆出）：tab 条切换 + 工具栏 + 单实例 CodeEditor。
@@ -2667,78 +3066,101 @@ var CssTabsEditor_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @
 		function basename(p) {
 			return p.split(/[/\\]/).pop() ?? p;
 		}
-		return (_ctx, _cache) => {
-			const _component_el_tab_pane = _resolveComponent$8("el-tab-pane");
-			const _component_el_tabs = _resolveComponent$8("el-tabs");
-			const _component_el_button = _resolveComponent$8("el-button");
-			return _openBlock$10(), _createElementBlock$9("div", _hoisted_1$8, [_createVNode$10(_component_el_tabs, {
-				"model-value": __props.active,
-				type: "card",
-				closable: "",
-				"onUpdate:modelValue": _cache[0] || (_cache[0] = (v) => emit("update:active", String(v))),
-				onTabRemove: _cache[1] || (_cache[1] = ($event) => emit("close", String($event)))
-			}, {
-				default: _withCtx$9(() => [(_openBlock$10(true), _createElementBlock$9(_Fragment$5, null, _renderList$5(__props.tabs, (t) => {
-					return _openBlock$10(), _createBlock$8(_component_el_tab_pane, {
-						key: t.id,
-						name: t.id,
-						label: `${t.source === "custom" ? "自定义·" : "系统·"}${basename(t.file)}${t.dirty ? " ●" : ""}`
-					}, null, 8, ["name", "label"]);
-				}), 128))]),
-				_: 1
-			}, 8, ["model-value"]), _unref$9(activeTab) ? (_openBlock$10(), _createElementBlock$9(_Fragment$5, { key: 0 }, [_createElementVNode$6("div", _hoisted_2$8, [
-				_createVNode$10(_unref$9(FormHint), { inline: "" }, {
-					default: _withCtx$9(() => [..._cache[7] || (_cache[7] = [_createTextVNode$6("外置 css：渲染时 <link> 引入（就近链，越深优先级越高）", -1)])]),
-					_: 1
-				}),
-				_createVNode$10(_component_el_button, {
-					size: "small",
-					type: "warning",
-					plain: "",
-					icon: _unref$9(MagicStick),
-					disabled: !__props.canEdit,
-					class: "push-right",
-					onClick: _cache[2] || (_cache[2] = ($event) => emit("format", _unref$9(activeTab)))
-				}, {
-					default: _withCtx$9(() => [..._cache[8] || (_cache[8] = [_createTextVNode$6("格式化", -1)])]),
-					_: 1
-				}, 8, ["icon", "disabled"]),
-				_createVNode$10(_component_el_button, {
-					size: "small",
-					type: "success",
-					plain: "",
-					disabled: !__props.tabs.some((x) => x.dirty),
-					class: "!ml-0",
-					onClick: _cache[3] || (_cache[3] = ($event) => emit("save-all"))
-				}, {
-					default: _withCtx$9(() => [..._cache[9] || (_cache[9] = [_createTextVNode$6("保存全部", -1)])]),
-					_: 1
-				}, 8, ["disabled"]),
-				_createVNode$10(_component_el_button, {
-					size: "small",
-					type: "primary",
-					class: "!ml-0",
-					onClick: _cache[4] || (_cache[4] = ($event) => emit("save", _unref$9(activeTab)))
-				}, {
-					default: _withCtx$9(() => [..._cache[10] || (_cache[10] = [_createTextVNode$6("保存", -1)])]),
-					_: 1
-				})
-			]), _createVNode$10(_unref$9(CodeEditor), {
-				"model-value": _unref$9(activeTab).content,
-				path: _unref$9(activeTab).file,
-				language: "css",
-				readonly: !__props.canEdit,
-				height: "calc(100% - 80px)",
-				"onUpdate:modelValue": _cache[5] || (_cache[5] = (v) => emit("edit", _unref$9(activeTab).id, v)),
-				onSave: _cache[6] || (_cache[6] = ($event) => _unref$9(activeTab) && emit("save", _unref$9(activeTab)))
-			}, null, 8, [
-				"model-value",
-				"path",
-				"readonly"
-			])], 64)) : _createCommentVNode$9("v-if", true)]);
+		const __returned__ = {
+			computed,
+			MagicStick,
+			CodeEditor,
+			FormHint,
+			props,
+			emit,
+			activeTab,
+			basename
 		};
+		Object.defineProperty(__returned__, "__isScriptSetup", {
+			enumerable: false,
+			value: true
+		});
+		return __returned__;
 	}
-}), [["__scopeId", "data-v-fb02f32b"]]);
+});
+// tools/edm-studio/src/renderer/components/CssTabsEditor.vue
+var _hoisted_1$8 = { class: "css-editor" };
+var _hoisted_2$8 = { class: "editor-toolbar" };
+function _sfc_render$10(_ctx, _cache, $props, $setup, $data, $options) {
+	const _component_el_tab_pane = resolveComponent("el-tab-pane");
+	const _component_el_tabs = resolveComponent("el-tabs");
+	const _component_el_button = resolveComponent("el-button");
+	return openBlock(), createElementBlock("div", _hoisted_1$8, [createVNode(_component_el_tabs, {
+		"model-value": $props.active,
+		type: "card",
+		closable: "",
+		"onUpdate:modelValue": _cache[0] || (_cache[0] = (v) => $setup.emit("update:active", String(v))),
+		onTabRemove: _cache[1] || (_cache[1] = ($event) => $setup.emit("close", String($event)))
+	}, {
+		default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($props.tabs, (t) => {
+			return openBlock(), createBlock(_component_el_tab_pane, {
+				key: t.id,
+				name: t.id,
+				label: `${t.source === "custom" ? "自定义·" : "系统·"}${$setup.basename(t.file)}${t.dirty ? " ●" : ""}`
+			}, null, 8, ["name", "label"]);
+		}), 128))]),
+		_: 1
+	}, 8, ["model-value"]), $setup.activeTab ? (openBlock(), createElementBlock(Fragment, { key: 0 }, [createElementVNode("div", _hoisted_2$8, [
+		createVNode($setup["FormHint"], { inline: "" }, {
+			default: withCtx(() => [..._cache[7] || (_cache[7] = [createTextVNode("外置 css：渲染时 <link> 引入（就近链，越深优先级越高）", -1)])]),
+			_: 1
+		}),
+		createVNode(_component_el_button, {
+			size: "small",
+			type: "warning",
+			plain: "",
+			icon: $setup.MagicStick,
+			disabled: !$props.canEdit,
+			class: "push-right",
+			onClick: _cache[2] || (_cache[2] = ($event) => $setup.emit("format", $setup.activeTab))
+		}, {
+			default: withCtx(() => [..._cache[8] || (_cache[8] = [createTextVNode("格式化", -1)])]),
+			_: 1
+		}, 8, ["icon", "disabled"]),
+		createVNode(_component_el_button, {
+			size: "small",
+			type: "success",
+			plain: "",
+			disabled: !$props.tabs.some((x) => x.dirty),
+			class: "!ml-0",
+			onClick: _cache[3] || (_cache[3] = ($event) => $setup.emit("save-all"))
+		}, {
+			default: withCtx(() => [..._cache[9] || (_cache[9] = [createTextVNode("保存全部", -1)])]),
+			_: 1
+		}, 8, ["disabled"]),
+		createVNode(_component_el_button, {
+			size: "small",
+			type: "primary",
+			class: "!ml-0",
+			onClick: _cache[4] || (_cache[4] = ($event) => $setup.emit("save", $setup.activeTab))
+		}, {
+			default: withCtx(() => [..._cache[10] || (_cache[10] = [createTextVNode("保存", -1)])]),
+			_: 1
+		})
+	]), createVNode($setup["CodeEditor"], {
+		"model-value": $setup.activeTab.content,
+		path: $setup.activeTab.file,
+		language: "css",
+		readonly: !$props.canEdit,
+		height: "calc(100% - 80px)",
+		"onUpdate:modelValue": _cache[5] || (_cache[5] = (v) => $setup.emit("edit", $setup.activeTab.id, v)),
+		onSave: _cache[6] || (_cache[6] = ($event) => $setup.activeTab && $setup.emit("save", $setup.activeTab))
+	}, null, 8, [
+		"model-value",
+		"path",
+		"readonly"
+	])], 64)) : createCommentVNode("v-if", true)]);
+}
+var CssTabsEditor_default = /*#__PURE__*/ _plugin_vue_export_helper_default(CssTabsEditor_vue_vue_type_script_setup_true_lang_default, [
+	["render", _sfc_render$10],
+	["__scopeId", "data-v-511f9707"],
+	["__file", "D:/workspace/code/sshk-tools/tools/edm-studio/src/renderer/components/CssTabsEditor.vue"]
+]);
 // tools/edm-studio/src/renderer/composables/save-as-routing.ts
 /**
 * 另存为路由口径（纯函数，便于回归）：
@@ -2766,17 +3188,25 @@ function pickValidTarget(target, candidates) {
 }
 // tools/edm-studio/src/renderer/components/SaveAsDialog.vue?vue&type=script&setup=true&lang.ts
 var { defineComponent: _defineComponent$9 } = window.SSHK;
-var { unref: _unref$8, resolveComponent: _resolveComponent$7, createVNode: _createVNode$9, withCtx: _withCtx$8, createTextVNode: _createTextVNode$5, openBlock: _openBlock$9, createBlock: _createBlock$7, createCommentVNode: _createCommentVNode$8, renderList: _renderList$4, Fragment: _Fragment$4, createElementBlock: _createElementBlock$8 } = window.SSHK;
-// tools/edm-studio/src/renderer/components/SaveAsDialog.vue
-var SaveAsDialog_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @__PURE__ */ _defineComponent$9({
+var SaveAsDialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ _defineComponent$9({
 	__name: "SaveAsDialog",
 	props: {
-		state: {},
-		targetOptions: {},
-		cssDirs: {}
+		state: {
+			type: null,
+			required: true
+		},
+		targetOptions: {
+			type: Array,
+			required: true
+		},
+		cssDirs: {
+			type: Array,
+			required: true
+		}
 	},
 	emits: ["confirm"],
-	setup(__props, { emit: __emit }) {
+	setup(__props, { expose: __expose, emit: __emit }) {
+		__expose();
 		/**
 		* 另存为弹框（P6-4 自 ContentManagePage 拆出）：一屏简化版——实体（品牌/族/版本）走名称/目录/目标根，
 		* css（目录/文件）走目标 css 目录 + 新文件名；state 对象由 useSaveAs 域持有（含 visible 与确认逻辑）。
@@ -2784,183 +3214,199 @@ var SaveAsDialog_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @_
 		const { computed } = window.SSHK;
 		const { FormHint } = window.SSHK.uiKit;
 		const props = __props;
-		const emit = __emit;
-		const isEntity = computed(() => isEntityKind(props.state.node?.kind ?? ""));
-		const isCssFile = computed(() => props.state.node?.kind === "cssFile");
-		return (_ctx, _cache) => {
-			const _component_el_input = _resolveComponent$7("el-input");
-			const _component_el_form_item = _resolveComponent$7("el-form-item");
-			const _component_el_option = _resolveComponent$7("el-option");
-			const _component_el_select = _resolveComponent$7("el-select");
-			const _component_el_radio = _resolveComponent$7("el-radio");
-			const _component_el_radio_group = _resolveComponent$7("el-radio-group");
-			const _component_el_form = _resolveComponent$7("el-form");
-			const _component_el_button = _resolveComponent$7("el-button");
-			const _component_el_dialog = _resolveComponent$7("el-dialog");
-			return _openBlock$9(), _createBlock$7(_component_el_dialog, {
-				"model-value": __props.state.visible,
-				title: "另存为",
-				width: "480px",
-				"close-on-click-modal": false,
-				"close-on-press-escape": false,
-				"onUpdate:modelValue": _cache[9] || (_cache[9] = (v) => __props.state.visible = v)
-			}, {
-				footer: _withCtx$8(() => [_createVNode$9(_component_el_button, { onClick: _cache[7] || (_cache[7] = ($event) => __props.state.visible = false) }, {
-					default: _withCtx$8(() => [..._cache[18] || (_cache[18] = [_createTextVNode$5("取消", -1)])]),
-					_: 1
-				}), _createVNode$9(_component_el_button, {
-					type: "primary",
-					onClick: _cache[8] || (_cache[8] = ($event) => emit("confirm"))
-				}, {
-					default: _withCtx$8(() => [..._cache[19] || (_cache[19] = [_createTextVNode$5("确定", -1)])]),
-					_: 1
-				})]),
-				default: _withCtx$8(() => [_createVNode$9(_component_el_form, { "label-width": "auto" }, {
-					default: _withCtx$8(() => [_unref$8(isEntity) ? (_openBlock$9(), _createElementBlock$8(_Fragment$4, { key: 0 }, [
-						_createVNode$9(_component_el_form_item, { label: "新名称" }, {
-							default: _withCtx$8(() => [_createVNode$9(_component_el_input, {
-								clearable: "",
-								modelValue: __props.state.name,
-								"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => __props.state.name = $event),
-								placeholder: "默认带 -copy 后缀"
-							}, null, 8, ["modelValue"])]),
-							_: 1
-						}),
-						__props.state.node?.kind !== "version" && __props.state.origin === "system" ? (_openBlock$9(), _createBlock$7(_component_el_form_item, {
-							key: 0,
-							label: "code"
-						}, {
-							default: _withCtx$8(() => [_createVNode$9(_component_el_input, {
-								clearable: "",
-								modelValue: __props.state.code,
-								"onUpdate:modelValue": _cache[1] || (_cache[1] = ($event) => __props.state.code = $event),
-								placeholder: "留空则用新名称"
-							}, null, 8, ["modelValue"]), _createVNode$9(_unref$8(FormHint), null, {
-								default: _withCtx$8(() => [..._cache[10] || (_cache[10] = [_createTextVNode$5("真实目录名，留空则用新名称", -1)])]),
-								_: 1
-							})]),
-							_: 1
-						})) : _createCommentVNode$8("v-if", true),
-						__props.state.node?.kind === "family" || __props.state.node?.kind === "version" ? (_openBlock$9(), _createBlock$7(_component_el_form_item, {
-							key: 1,
-							label: "目标位置"
-						}, {
-							default: _withCtx$8(() => [_createVNode$9(_component_el_select, {
-								modelValue: __props.state.target,
-								"onUpdate:modelValue": _cache[2] || (_cache[2] = ($event) => __props.state.target = $event),
-								filterable: "",
-								style: { "width": "100%" }
-							}, {
-								default: _withCtx$8(() => [(_openBlock$9(true), _createElementBlock$8(_Fragment$4, null, _renderList$4(__props.targetOptions, (t) => {
-									return _openBlock$9(), _createBlock$7(_component_el_option, {
-										key: t.path,
-										value: t.path,
-										label: t.label
-									}, null, 8, ["value", "label"]);
-								}), 128))]),
-								_: 1
-							}, 8, ["modelValue"])]),
-							_: 1
-						})) : _createCommentVNode$8("v-if", true),
-						_createVNode$9(_component_el_form_item, { label: "保存目标" }, {
-							default: _withCtx$8(() => [_createVNode$9(_component_el_radio_group, {
-								modelValue: __props.state.origin,
-								"onUpdate:modelValue": _cache[3] || (_cache[3] = ($event) => __props.state.origin = $event)
-							}, {
-								default: _withCtx$8(() => [_createVNode$9(_component_el_radio, { value: "system" }, {
-									default: _withCtx$8(() => [..._cache[11] || (_cache[11] = [_createTextVNode$5("系统自带（文件域）", -1)])]),
-									_: 1
-								}), _createVNode$9(_component_el_radio, { value: "custom" }, {
-									default: _withCtx$8(() => [..._cache[12] || (_cache[12] = [_createTextVNode$5("自定义（文件域）", -1)])]),
-									_: 1
-								})]),
-								_: 1
-							}, 8, ["modelValue"])]),
-							_: 1
-						}),
-						__props.state.origin === "custom" && __props.state.node?.data.source === "system" ? (_openBlock$9(), _createBlock$7(_component_el_form_item, {
-							key: 2,
-							label: "携带内容"
-						}, {
-							default: _withCtx$8(() => [_createVNode$9(_unref$8(FormHint), null, {
-								default: _withCtx$8(() => [..._cache[13] || (_cache[13] = [_createTextVNode$5("派生为自定义副本：整棵内容（meta/源码/示例/css）写入自定义文件根，可在邮件编辑器直接使用", -1)])]),
-								_: 1
-							})]),
-							_: 1
-						})) : _createCommentVNode$8("v-if", true),
-						__props.state.node?.kind === "version" ? (_openBlock$9(), _createBlock$7(_component_el_form_item, {
-							key: 3,
-							label: "携带内容"
-						}, {
-							default: _withCtx$8(() => [_createVNode$9(_unref$8(FormHint), null, {
-								default: _withCtx$8(() => [..._cache[14] || (_cache[14] = [_createTextVNode$5("版本内全部文件 + 版本级 css 目录（品牌/族级 css 与元数据不跟）", -1)])]),
-								_: 1
-							})]),
-							_: 1
-						})) : _createCommentVNode$8("v-if", true)
-					], 64)) : (_openBlock$9(), _createElementBlock$8(_Fragment$4, { key: 1 }, [
-						_createVNode$9(_component_el_form_item, { label: "保存目标" }, {
-							default: _withCtx$8(() => [_createVNode$9(_component_el_radio_group, {
-								modelValue: __props.state.origin,
-								"onUpdate:modelValue": _cache[4] || (_cache[4] = ($event) => __props.state.origin = $event)
-							}, {
-								default: _withCtx$8(() => [_createVNode$9(_component_el_radio, { value: "system" }, {
-									default: _withCtx$8(() => [..._cache[15] || (_cache[15] = [_createTextVNode$5("系统自带", -1)])]),
-									_: 1
-								}), _createVNode$9(_component_el_radio, { value: "custom" }, {
-									default: _withCtx$8(() => [..._cache[16] || (_cache[16] = [_createTextVNode$5("自定义", -1)])]),
-									_: 1
-								})]),
-								_: 1
-							}, 8, ["modelValue"])]),
-							_: 1
-						}),
-						_createVNode$9(_component_el_form_item, { label: "目标 css 目录" }, {
-							default: _withCtx$8(() => [_createVNode$9(_component_el_select, {
-								modelValue: __props.state.target,
-								"onUpdate:modelValue": _cache[5] || (_cache[5] = ($event) => __props.state.target = $event),
-								filterable: "",
-								style: { "width": "100%" }
-							}, {
-								default: _withCtx$8(() => [(_openBlock$9(true), _createElementBlock$8(_Fragment$4, null, _renderList$4(__props.cssDirs.filter((x) => x.source === __props.state.origin), (d) => {
-									return _openBlock$9(), _createBlock$7(_component_el_option, {
-										key: d.path,
-										value: d.path,
-										label: d.label
-									}, null, 8, ["value", "label"]);
-								}), 128))]),
-								_: 1
-							}, 8, ["modelValue"])]),
-							_: 1
-						}),
-						_unref$8(isCssFile) ? (_openBlock$9(), _createBlock$7(_component_el_form_item, {
-							key: 0,
-							label: "新文件名"
-						}, {
-							default: _withCtx$8(() => [_createVNode$9(_component_el_input, {
-								clearable: "",
-								modelValue: __props.state.name,
-								"onUpdate:modelValue": _cache[6] || (_cache[6] = ($event) => __props.state.name = $event)
-							}, null, 8, ["modelValue"])]),
-							_: 1
-						})) : (_openBlock$9(), _createBlock$7(_component_el_form_item, {
-							key: 1,
-							label: "携带内容"
-						}, {
-							default: _withCtx$8(() => [_createVNode$9(_unref$8(FormHint), null, {
-								default: _withCtx$8(() => [..._cache[17] || (_cache[17] = [_createTextVNode$5("目录下全部 css 文件（目录名恒为 css，文件名不变，冲突时询问）", -1)])]),
-								_: 1
-							})]),
-							_: 1
-						}))
-					], 64))]),
-					_: 1
-				})]),
-				_: 1
-			}, 8, ["model-value"]);
+		const __returned__ = {
+			computed,
+			FormHint,
+			props,
+			emit: __emit,
+			isEntity: computed(() => isEntityKind(props.state.node?.kind ?? "")),
+			isCssFile: computed(() => props.state.node?.kind === "cssFile")
 		};
+		Object.defineProperty(__returned__, "__isScriptSetup", {
+			enumerable: false,
+			value: true
+		});
+		return __returned__;
 	}
-}), [["__scopeId", "data-v-4a4d1017"]]);
+});
+// tools/edm-studio/src/renderer/components/SaveAsDialog.vue
+function _sfc_render$9(_ctx, _cache, $props, $setup, $data, $options) {
+	const _component_el_input = resolveComponent("el-input");
+	const _component_el_form_item = resolveComponent("el-form-item");
+	const _component_el_option = resolveComponent("el-option");
+	const _component_el_select = resolveComponent("el-select");
+	const _component_el_radio = resolveComponent("el-radio");
+	const _component_el_radio_group = resolveComponent("el-radio-group");
+	const _component_el_form = resolveComponent("el-form");
+	const _component_el_button = resolveComponent("el-button");
+	const _component_el_dialog = resolveComponent("el-dialog");
+	return openBlock(), createBlock(_component_el_dialog, {
+		"model-value": $props.state.visible,
+		title: "另存为",
+		width: "480px",
+		"close-on-click-modal": false,
+		"close-on-press-escape": false,
+		"onUpdate:modelValue": _cache[9] || (_cache[9] = (v) => $props.state.visible = v)
+	}, {
+		footer: withCtx(() => [createVNode(_component_el_button, { onClick: _cache[7] || (_cache[7] = ($event) => $props.state.visible = false) }, {
+			default: withCtx(() => [..._cache[18] || (_cache[18] = [createTextVNode("取消", -1)])]),
+			_: 1
+		}), createVNode(_component_el_button, {
+			type: "primary",
+			onClick: _cache[8] || (_cache[8] = ($event) => $setup.emit("confirm"))
+		}, {
+			default: withCtx(() => [..._cache[19] || (_cache[19] = [createTextVNode("确定", -1)])]),
+			_: 1
+		})]),
+		default: withCtx(() => [createVNode(_component_el_form, { "label-width": "auto" }, {
+			default: withCtx(() => [$setup.isEntity ? (openBlock(), createElementBlock(Fragment, { key: 0 }, [
+				createVNode(_component_el_form_item, { label: "新名称" }, {
+					default: withCtx(() => [createVNode(_component_el_input, {
+						clearable: "",
+						modelValue: $props.state.name,
+						"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => $props.state.name = $event),
+						placeholder: "默认带 -copy 后缀"
+					}, null, 8, ["modelValue"])]),
+					_: 1
+				}),
+				$props.state.node?.kind !== "version" && $props.state.origin === "system" ? (openBlock(), createBlock(_component_el_form_item, {
+					key: 0,
+					label: "code"
+				}, {
+					default: withCtx(() => [createVNode(_component_el_input, {
+						clearable: "",
+						modelValue: $props.state.code,
+						"onUpdate:modelValue": _cache[1] || (_cache[1] = ($event) => $props.state.code = $event),
+						placeholder: "留空则用新名称"
+					}, null, 8, ["modelValue"]), createVNode($setup["FormHint"], null, {
+						default: withCtx(() => [..._cache[10] || (_cache[10] = [createTextVNode("真实目录名，留空则用新名称", -1)])]),
+						_: 1
+					})]),
+					_: 1
+				})) : createCommentVNode("v-if", true),
+				$props.state.node?.kind === "family" || $props.state.node?.kind === "version" ? (openBlock(), createBlock(_component_el_form_item, {
+					key: 1,
+					label: "目标位置"
+				}, {
+					default: withCtx(() => [createVNode(_component_el_select, {
+						modelValue: $props.state.target,
+						"onUpdate:modelValue": _cache[2] || (_cache[2] = ($event) => $props.state.target = $event),
+						filterable: "",
+						style: { "width": "100%" }
+					}, {
+						default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($props.targetOptions, (t) => {
+							return openBlock(), createBlock(_component_el_option, {
+								key: t.path,
+								value: t.path,
+								label: t.label
+							}, null, 8, ["value", "label"]);
+						}), 128))]),
+						_: 1
+					}, 8, ["modelValue"])]),
+					_: 1
+				})) : createCommentVNode("v-if", true),
+				createVNode(_component_el_form_item, { label: "保存目标" }, {
+					default: withCtx(() => [createVNode(_component_el_radio_group, {
+						modelValue: $props.state.origin,
+						"onUpdate:modelValue": _cache[3] || (_cache[3] = ($event) => $props.state.origin = $event)
+					}, {
+						default: withCtx(() => [createVNode(_component_el_radio, { value: "system" }, {
+							default: withCtx(() => [..._cache[11] || (_cache[11] = [createTextVNode("系统自带（文件域）", -1)])]),
+							_: 1
+						}), createVNode(_component_el_radio, { value: "custom" }, {
+							default: withCtx(() => [..._cache[12] || (_cache[12] = [createTextVNode("自定义（文件域）", -1)])]),
+							_: 1
+						})]),
+						_: 1
+					}, 8, ["modelValue"])]),
+					_: 1
+				}),
+				$props.state.origin === "custom" && $props.state.node?.data.source === "system" ? (openBlock(), createBlock(_component_el_form_item, {
+					key: 2,
+					label: "携带内容"
+				}, {
+					default: withCtx(() => [createVNode($setup["FormHint"], null, {
+						default: withCtx(() => [..._cache[13] || (_cache[13] = [createTextVNode("派生为自定义副本：整棵内容（meta/源码/示例/css）写入自定义文件根，可在邮件编辑器直接使用", -1)])]),
+						_: 1
+					})]),
+					_: 1
+				})) : createCommentVNode("v-if", true),
+				$props.state.node?.kind === "version" ? (openBlock(), createBlock(_component_el_form_item, {
+					key: 3,
+					label: "携带内容"
+				}, {
+					default: withCtx(() => [createVNode($setup["FormHint"], null, {
+						default: withCtx(() => [..._cache[14] || (_cache[14] = [createTextVNode("版本内全部文件 + 版本级 css 目录（品牌/族级 css 与元数据不跟）", -1)])]),
+						_: 1
+					})]),
+					_: 1
+				})) : createCommentVNode("v-if", true)
+			], 64)) : (openBlock(), createElementBlock(Fragment, { key: 1 }, [
+				createVNode(_component_el_form_item, { label: "保存目标" }, {
+					default: withCtx(() => [createVNode(_component_el_radio_group, {
+						modelValue: $props.state.origin,
+						"onUpdate:modelValue": _cache[4] || (_cache[4] = ($event) => $props.state.origin = $event)
+					}, {
+						default: withCtx(() => [createVNode(_component_el_radio, { value: "system" }, {
+							default: withCtx(() => [..._cache[15] || (_cache[15] = [createTextVNode("系统自带", -1)])]),
+							_: 1
+						}), createVNode(_component_el_radio, { value: "custom" }, {
+							default: withCtx(() => [..._cache[16] || (_cache[16] = [createTextVNode("自定义", -1)])]),
+							_: 1
+						})]),
+						_: 1
+					}, 8, ["modelValue"])]),
+					_: 1
+				}),
+				createVNode(_component_el_form_item, { label: "目标 css 目录" }, {
+					default: withCtx(() => [createVNode(_component_el_select, {
+						modelValue: $props.state.target,
+						"onUpdate:modelValue": _cache[5] || (_cache[5] = ($event) => $props.state.target = $event),
+						filterable: "",
+						style: { "width": "100%" }
+					}, {
+						default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($props.cssDirs.filter((x) => x.source === $props.state.origin), (d) => {
+							return openBlock(), createBlock(_component_el_option, {
+								key: d.path,
+								value: d.path,
+								label: d.label
+							}, null, 8, ["value", "label"]);
+						}), 128))]),
+						_: 1
+					}, 8, ["modelValue"])]),
+					_: 1
+				}),
+				$setup.isCssFile ? (openBlock(), createBlock(_component_el_form_item, {
+					key: 0,
+					label: "新文件名"
+				}, {
+					default: withCtx(() => [createVNode(_component_el_input, {
+						clearable: "",
+						modelValue: $props.state.name,
+						"onUpdate:modelValue": _cache[6] || (_cache[6] = ($event) => $props.state.name = $event)
+					}, null, 8, ["modelValue"])]),
+					_: 1
+				})) : (openBlock(), createBlock(_component_el_form_item, {
+					key: 1,
+					label: "携带内容"
+				}, {
+					default: withCtx(() => [createVNode($setup["FormHint"], null, {
+						default: withCtx(() => [..._cache[17] || (_cache[17] = [createTextVNode("目录下全部 css 文件（目录名恒为 css，文件名不变，冲突时询问）", -1)])]),
+						_: 1
+					})]),
+					_: 1
+				}))
+			], 64))]),
+			_: 1
+		})]),
+		_: 1
+	}, 8, ["model-value"]);
+}
+var SaveAsDialog_default = /*#__PURE__*/ _plugin_vue_export_helper_default(SaveAsDialog_vue_vue_type_script_setup_true_lang_default, [
+	["render", _sfc_render$9],
+	["__scopeId", "data-v-0c3cbc08"],
+	["__file", "D:/workspace/code/sshk-tools/tools/edm-studio/src/renderer/components/SaveAsDialog.vue"]
+]);
 // tools/edm-studio/src/core/meta-contract.ts
 /**
 * EDM 元数据统一契约（2026-11-23 用户拍板）：
@@ -2998,24 +3444,33 @@ function resolveFavicon(own, parentFavicon = "") {
 }
 // tools/edm-studio/src/renderer/components/FaviconField.vue?vue&type=script&setup=true&lang.ts
 var { defineComponent: _defineComponent$8 } = window.SSHK;
-var { unref: _unref$7, createElementVNode: _createElementVNode$5, resolveComponent: _resolveComponent$6, withCtx: _withCtx$7, openBlock: _openBlock$8, createBlock: _createBlock$6, createCommentVNode: _createCommentVNode$7, createVNode: _createVNode$8, createElementBlock: _createElementBlock$7, createTextVNode: _createTextVNode$4, toDisplayString: _toDisplayString$7, isRef: _isRef$3 } = window.SSHK;
-var _hoisted_1$7 = { class: "favicon-field" };
-var _hoisted_2$7 = { class: "favicon-row" };
-var _hoisted_3$5 = ["title"];
-// tools/edm-studio/src/renderer/components/FaviconField.vue
-var FaviconField_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @__PURE__ */ _defineComponent$8({
+var FaviconField_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ _defineComponent$8({
 	__name: "FaviconField",
 	props: {
-		modelValue: { default: "" },
+		modelValue: {
+			type: String,
+			required: false,
+			default: ""
+		},
 		readonly: {
 			type: Boolean,
+			required: false,
 			default: false
 		},
-		inheritHint: { default: "" },
-		inheritedValue: { default: "" }
+		inheritHint: {
+			type: String,
+			required: false,
+			default: ""
+		},
+		inheritedValue: {
+			type: String,
+			required: false,
+			default: ""
+		}
 	},
 	emits: ["update:modelValue"],
-	setup(__props, { emit: __emit }) {
+	setup(__props, { expose: __expose, emit: __emit }) {
+		__expose();
 		/**
 		* 四级元数据 favicon 字段（2026-11-23 定版）：
 		* - 走共享 FilePickerDialog（图片库，允许所有可当图标的图片类型，含 ico/png/svg/webp/avif）
@@ -3039,80 +3494,140 @@ var FaviconField_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @_
 			if (url) emit("update:modelValue", url);
 			pickerOpen.value = false;
 		}
-		return (_ctx, _cache) => {
-			const _component_el_image = _resolveComponent$6("el-image");
-			const _component_el_button = _resolveComponent$6("el-button");
-			const _component_el_input = _resolveComponent$6("el-input");
-			return _openBlock$8(), _createElementBlock$7("div", _hoisted_1$7, [
-				_createElementVNode$5("div", _hoisted_2$7, [
-					__props.modelValue ? (_openBlock$8(), _createBlock$6(_component_el_image, {
-						key: _unref$7(displaySrc),
-						src: _unref$7(displaySrc),
-						fit: "contain",
-						class: "favicon-thumb",
-						onClick: _cache[0] || (_cache[0] = ($event) => _unref$7(openImageViewer)({ sources: [_unref$7(displaySrc)] }))
-					}, {
-						error: _withCtx$7(() => [..._cache[4] || (_cache[4] = [_createElementVNode$5("div", {
-							class: "favicon-broken",
-							title: "预览失败，存储值仍有效"
-						}, "?", -1)])]),
-						_: 1
-					}, 8, ["src"])) : _unref$7(inheritedSrc) ? (_openBlock$8(), _createElementBlock$7("div", {
-						key: 1,
-						class: "favicon-inherited",
-						title: `继承上级图标：${_unref$7(inheritedSrc)}`
-					}, [_createVNode$8(_component_el_image, {
-						src: _unref$7(inheritedSrc),
-						fit: "contain",
-						class: "favicon-thumb is-inherited"
-					}, null, 8, ["src"]), _cache[5] || (_cache[5] = _createElementVNode$5("span", null, "继承", -1))], 8, _hoisted_3$5)) : _createCommentVNode$7("v-if", true),
-					_createVNode$8(_component_el_button, {
-						size: "small",
-						disabled: __props.readonly,
-						onClick: _cache[1] || (_cache[1] = ($event) => pickerOpen.value = true)
-					}, {
-						default: _withCtx$7(() => [..._cache[6] || (_cache[6] = [_createTextVNode$4("选择图标", -1)])]),
-						_: 1
-					}, 8, ["disabled"]),
-					_createVNode$8(_component_el_input, {
-						clearable: "",
-						size: "small",
-						"model-value": __props.modelValue,
-						placeholder: "图片 URL（可直填），留空则继承上级",
-						disabled: __props.readonly,
-						"onUpdate:modelValue": _cache[2] || (_cache[2] = (v) => emit("update:modelValue", v))
-					}, null, 8, ["model-value", "disabled"])
-				]),
-				__props.inheritHint ? (_openBlock$8(), _createBlock$6(_unref$7(FormHint), { key: 0 }, {
-					default: _withCtx$7(() => [_createTextVNode$4(_toDisplayString$7(__props.inheritHint), 1)]),
-					_: 1
-				})) : _createCommentVNode$7("v-if", true),
-				!__props.readonly ? (_openBlock$8(), _createBlock$6(_unref$7(FilePickerDialog), {
-					key: 1,
-					open: _unref$7(pickerOpen),
-					"onUpdate:open": _cache[3] || (_cache[3] = ($event) => _isRef$3(pickerOpen) ? pickerOpen.value = $event : null),
-					mode: "image",
-					title: "选择 favicon",
-					"confirm-text": "使用所选图标",
-					library: _unref$7(library),
-					"allowed-exts": [..._unref$7(FAVICON_EXTS)],
-					multiple: false,
-					"resolve-src": _unref$7(toDisplaySrc),
-					"state-key": "edm::favicon",
-					onConfirm
-				}, null, 8, [
-					"open",
-					"library",
-					"allowed-exts",
-					"resolve-src"
-				])) : _createCommentVNode$7("v-if", true)
-			]);
+		const __returned__ = {
+			computed,
+			ref,
+			FilePickerDialog,
+			FormHint,
+			openImageViewer,
+			useToolId,
+			toDisplaySrc,
+			props,
+			emit,
+			toolId,
+			library,
+			pickerOpen,
+			displaySrc,
+			inheritedSrc,
+			onConfirm,
+			get FAVICON_EXTS() {
+				return FAVICON_EXTS;
+			}
 		};
+		Object.defineProperty(__returned__, "__isScriptSetup", {
+			enumerable: false,
+			value: true
+		});
+		return __returned__;
 	}
-}), [["__scopeId", "data-v-9eec44c6"]]);
+});
+// tools/edm-studio/src/renderer/components/FaviconField.vue
+var _hoisted_1$7 = { class: "favicon-field" };
+var _hoisted_2$7 = { class: "favicon-row" };
+var _hoisted_3$5 = ["title"];
+function _sfc_render$8(_ctx, _cache, $props, $setup, $data, $options) {
+	const _component_el_image = resolveComponent("el-image");
+	const _component_el_button = resolveComponent("el-button");
+	const _component_el_input = resolveComponent("el-input");
+	return openBlock(), createElementBlock("div", _hoisted_1$7, [
+		createElementVNode("div", _hoisted_2$7, [
+			$props.modelValue ? (openBlock(), createBlock(_component_el_image, {
+				key: $setup.displaySrc,
+				src: $setup.displaySrc,
+				fit: "contain",
+				class: "favicon-thumb",
+				onClick: _cache[0] || (_cache[0] = ($event) => $setup.openImageViewer({ sources: [$setup.displaySrc] }))
+			}, {
+				error: withCtx(() => [..._cache[4] || (_cache[4] = [createElementVNode("div", {
+					class: "favicon-broken",
+					title: "预览失败，存储值仍有效"
+				}, "?", -1)])]),
+				_: 1
+			}, 8, ["src"])) : $setup.inheritedSrc ? (openBlock(), createElementBlock("div", {
+				key: 1,
+				class: "favicon-inherited",
+				title: `继承上级图标：${$setup.inheritedSrc}`
+			}, [createVNode(_component_el_image, {
+				src: $setup.inheritedSrc,
+				fit: "contain",
+				class: "favicon-thumb is-inherited"
+			}, null, 8, ["src"]), _cache[5] || (_cache[5] = createElementVNode("span", null, "继承", -1))], 8, _hoisted_3$5)) : createCommentVNode("v-if", true),
+			createVNode(_component_el_button, {
+				size: "small",
+				disabled: $props.readonly,
+				onClick: _cache[1] || (_cache[1] = ($event) => $setup.pickerOpen = true)
+			}, {
+				default: withCtx(() => [..._cache[6] || (_cache[6] = [createTextVNode("选择图标", -1)])]),
+				_: 1
+			}, 8, ["disabled"]),
+			createVNode(_component_el_input, {
+				clearable: "",
+				size: "small",
+				"model-value": $props.modelValue,
+				placeholder: "图片 URL（可直填），留空则继承上级",
+				disabled: $props.readonly,
+				"onUpdate:modelValue": _cache[2] || (_cache[2] = (v) => $setup.emit("update:modelValue", v))
+			}, null, 8, ["model-value", "disabled"])
+		]),
+		$props.inheritHint ? (openBlock(), createBlock($setup["FormHint"], { key: 0 }, {
+			default: withCtx(() => [createTextVNode(toDisplayString($props.inheritHint), 1)]),
+			_: 1
+		})) : createCommentVNode("v-if", true),
+		!$props.readonly ? (openBlock(), createBlock($setup["FilePickerDialog"], {
+			key: 1,
+			open: $setup.pickerOpen,
+			"onUpdate:open": _cache[3] || (_cache[3] = ($event) => $setup.pickerOpen = $event),
+			mode: "image",
+			title: "选择 favicon",
+			"confirm-text": "使用所选图标",
+			library: $setup.library,
+			"allowed-exts": [...$setup.FAVICON_EXTS],
+			multiple: false,
+			"resolve-src": $setup.toDisplaySrc,
+			"state-key": "edm::favicon",
+			onConfirm: $setup.onConfirm
+		}, null, 8, [
+			"open",
+			"library",
+			"allowed-exts",
+			"resolve-src"
+		])) : createCommentVNode("v-if", true)
+	]);
+}
+var FaviconField_default = /*#__PURE__*/ _plugin_vue_export_helper_default(FaviconField_vue_vue_type_script_setup_true_lang_default, [
+	["render", _sfc_render$8],
+	["__scopeId", "data-v-498602df"],
+	["__file", "D:/workspace/code/sshk-tools/tools/edm-studio/src/renderer/components/FaviconField.vue"]
+]);
 // tools/edm-studio/src/renderer/components/CodeNameDialog.vue?vue&type=script&setup=true&lang.ts
 var { defineComponent: _defineComponent$7 } = window.SSHK;
-var { resolveComponent: _resolveComponent$5, createVNode: _createVNode$7, createTextVNode: _createTextVNode$3, unref: _unref$6, withCtx: _withCtx$6, toDisplayString: _toDisplayString$6, openBlock: _openBlock$7, createElementBlock: _createElementBlock$6, createCommentVNode: _createCommentVNode$6, withModifiers: _withModifiers$2, createBlock: _createBlock$5 } = window.SSHK;
+var CodeNameDialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ _defineComponent$7({
+	__name: "CodeNameDialog",
+	props: { state: {
+		type: null,
+		required: true
+	} },
+	emits: ["confirm", "cancel"],
+	setup(__props, { expose: __expose, emit: __emit }) {
+		__expose();
+		/**
+		* 一步式新建弹框（品牌 / 族共用）：code + name 同屏，一次确认即完成。
+		* 替代原先两次 ElMessageBox.prompt 串联（用户误以为要点两次才成功）。
+		* state 由 useContentTree 域持有；校验错误文案由域内 confirmCodeName 填入（不发 IPC）。
+		*/
+		const { FormHint } = window.SSHK.uiKit;
+		const __returned__ = {
+			FormHint,
+			emit: __emit
+		};
+		Object.defineProperty(__returned__, "__isScriptSetup", {
+			enumerable: false,
+			value: true
+		});
+		return __returned__;
+	}
+});
+// tools/edm-studio/src/renderer/components/CodeNameDialog.vue
 var _hoisted_1$6 = {
 	key: 0,
 	class: "code-name-tip"
@@ -3121,82 +3636,72 @@ var _hoisted_2$6 = {
 	key: 0,
 	class: "code-name-tip"
 };
-// tools/edm-studio/src/renderer/components/CodeNameDialog.vue
-var CodeNameDialog_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @__PURE__ */ _defineComponent$7({
-	__name: "CodeNameDialog",
-	props: { state: {} },
-	emits: ["confirm", "cancel"],
-	setup(__props, { emit: __emit }) {
-		/**
-		* 一步式新建弹框（品牌 / 族共用）：code + name 同屏，一次确认即完成。
-		* 替代原先两次 ElMessageBox.prompt 串联（用户误以为要点两次才成功）。
-		* state 由 useContentTree 域持有；校验错误文案由域内 confirmCodeName 填入（不发 IPC）。
-		*/
-		const { FormHint } = window.SSHK.uiKit;
-		const emit = __emit;
-		return (_ctx, _cache) => {
-			const _component_el_input = _resolveComponent$5("el-input");
-			const _component_el_form_item = _resolveComponent$5("el-form-item");
-			const _component_el_form = _resolveComponent$5("el-form");
-			const _component_el_button = _resolveComponent$5("el-button");
-			const _component_el_dialog = _resolveComponent$5("el-dialog");
-			return _openBlock$7(), _createBlock$5(_component_el_dialog, {
-				"model-value": __props.state.visible,
-				title: __props.state.title,
-				width: "460px",
-				"close-on-click-modal": false,
-				"close-on-press-escape": false
+function _sfc_render$7(_ctx, _cache, $props, $setup, $data, $options) {
+	const _component_el_input = resolveComponent("el-input");
+	const _component_el_form_item = resolveComponent("el-form-item");
+	const _component_el_form = resolveComponent("el-form");
+	const _component_el_button = resolveComponent("el-button");
+	const _component_el_dialog = resolveComponent("el-dialog");
+	return openBlock(), createBlock(_component_el_dialog, {
+		"model-value": $props.state.visible,
+		title: $props.state.title,
+		width: "460px",
+		"close-on-click-modal": false,
+		"close-on-press-escape": false
+	}, {
+		footer: withCtx(() => [createVNode(_component_el_button, { onClick: _cache[3] || (_cache[3] = ($event) => $setup.emit("cancel")) }, {
+			default: withCtx(() => [..._cache[6] || (_cache[6] = [createTextVNode("取消", -1)])]),
+			_: 1
+		}), createVNode(_component_el_button, {
+			type: "primary",
+			onClick: _cache[4] || (_cache[4] = ($event) => $setup.emit("confirm"))
+		}, {
+			default: withCtx(() => [..._cache[7] || (_cache[7] = [createTextVNode("确定", -1)])]),
+			_: 1
+		})]),
+		default: withCtx(() => [createVNode(_component_el_form, {
+			"label-width": "auto",
+			onSubmit: _cache[2] || (_cache[2] = withModifiers(() => {}, ["prevent"]))
+		}, {
+			default: withCtx(() => [createVNode(_component_el_form_item, {
+				label: $props.state.codeHint || "code",
+				required: ""
 			}, {
-				footer: _withCtx$6(() => [_createVNode$7(_component_el_button, { onClick: _cache[3] || (_cache[3] = ($event) => emit("cancel")) }, {
-					default: _withCtx$6(() => [..._cache[6] || (_cache[6] = [_createTextVNode$3("取消", -1)])]),
-					_: 1
-				}), _createVNode$7(_component_el_button, {
-					type: "primary",
-					onClick: _cache[4] || (_cache[4] = ($event) => emit("confirm"))
-				}, {
-					default: _withCtx$6(() => [..._cache[7] || (_cache[7] = [_createTextVNode$3("确定", -1)])]),
-					_: 1
-				})]),
-				default: _withCtx$6(() => [_createVNode$7(_component_el_form, {
-					"label-width": "auto",
-					onSubmit: _cache[2] || (_cache[2] = _withModifiers$2(() => {}, ["prevent"]))
-				}, {
-					default: _withCtx$6(() => [_createVNode$7(_component_el_form_item, {
-						label: __props.state.codeHint || "code",
-						required: ""
-					}, {
-						default: _withCtx$6(() => [
-							_createVNode$7(_component_el_input, {
-								modelValue: __props.state.code,
-								"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => __props.state.code = $event),
-								"data-autofocus": "",
-								placeholder: "英文目录名，如 my-brand"
-							}, null, 8, ["modelValue"]),
-							_createVNode$7(_unref$6(FormHint), null, {
-								default: _withCtx$6(() => [..._cache[5] || (_cache[5] = [_createTextVNode$3("真实目录名；后续重命名会自动同步", -1)])]),
-								_: 1
-							}),
-							__props.state.codeError ? (_openBlock$7(), _createElementBlock$6("div", _hoisted_1$6, _toDisplayString$6(__props.state.codeError), 1)) : _createCommentVNode$6("v-if", true)
-						]),
+				default: withCtx(() => [
+					createVNode(_component_el_input, {
+						modelValue: $props.state.code,
+						"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => $props.state.code = $event),
+						"data-autofocus": "",
+						placeholder: "英文目录名，如 my-brand"
+					}, null, 8, ["modelValue"]),
+					createVNode($setup["FormHint"], null, {
+						default: withCtx(() => [..._cache[5] || (_cache[5] = [createTextVNode("真实目录名；后续重命名会自动同步", -1)])]),
 						_: 1
-					}, 8, ["label"]), _createVNode$7(_component_el_form_item, {
-						label: "名称",
-						required: ""
-					}, {
-						default: _withCtx$6(() => [_createVNode$7(_component_el_input, {
-							modelValue: __props.state.name,
-							"onUpdate:modelValue": _cache[1] || (_cache[1] = ($event) => __props.state.name = $event),
-							placeholder: "人可读显示名，如 双十一横幅"
-						}, null, 8, ["modelValue"]), __props.state.nameError ? (_openBlock$7(), _createElementBlock$6("div", _hoisted_2$6, _toDisplayString$6(__props.state.nameError), 1)) : _createCommentVNode$6("v-if", true)]),
-						_: 1
-					})]),
-					_: 1
-				})]),
+					}),
+					$props.state.codeError ? (openBlock(), createElementBlock("div", _hoisted_1$6, toDisplayString($props.state.codeError), 1)) : createCommentVNode("v-if", true)
+				]),
 				_: 1
-			}, 8, ["model-value", "title"]);
-		};
-	}
-}), [["__scopeId", "data-v-85ef0bfc"]]);
+			}, 8, ["label"]), createVNode(_component_el_form_item, {
+				label: "名称",
+				required: ""
+			}, {
+				default: withCtx(() => [createVNode(_component_el_input, {
+					modelValue: $props.state.name,
+					"onUpdate:modelValue": _cache[1] || (_cache[1] = ($event) => $props.state.name = $event),
+					placeholder: "人可读显示名，如 双十一横幅"
+				}, null, 8, ["modelValue"]), $props.state.nameError ? (openBlock(), createElementBlock("div", _hoisted_2$6, toDisplayString($props.state.nameError), 1)) : createCommentVNode("v-if", true)]),
+				_: 1
+			})]),
+			_: 1
+		})]),
+		_: 1
+	}, 8, ["model-value", "title"]);
+}
+var CodeNameDialog_default = /*#__PURE__*/ _plugin_vue_export_helper_default(CodeNameDialog_vue_vue_type_script_setup_true_lang_default, [
+	["render", _sfc_render$7],
+	["__scopeId", "data-v-36b83478"],
+	["__file", "D:/workspace/code/sshk-tools/tools/edm-studio/src/renderer/components/CodeNameDialog.vue"]
+]);
 // tools/edm-studio/src/renderer/composables/useContentTree.ts
 init_tool_api();
 var { computed: computed$6, nextTick: nextTick$1, ref: ref$7, watch: watch$4 } = window.SSHK;
@@ -5461,66 +5966,26 @@ styleRules:
 // tools/edm-studio/src/renderer/pages/ContentManagePage.vue?vue&type=script&setup=true&lang.ts
 init_tool_api();
 var { withAsyncContext: _withAsyncContext$1, defineComponent: _defineComponent$6 } = window.SSHK;
-var { unref: _unref$5, createElementVNode: _createElementVNode$4, openBlock: _openBlock$6, createElementBlock: _createElementBlock$5, createTextVNode: _createTextVNode$2, toDisplayString: _toDisplayString$5, resolveComponent: _resolveComponent$4, withCtx: _withCtx$5, createVNode: _createVNode$6, normalizeStyle: _normalizeStyle, normalizeClass: _normalizeClass$1, createBlock: _createBlock$4, createCommentVNode: _createCommentVNode$5, isRef: _isRef$2, Fragment: _Fragment$3, renderList: _renderList$3, withModifiers: _withModifiers$1, Teleport: _Teleport, resolveDirective: _resolveDirective$1, withDirectives: _withDirectives$1 } = window.SSHK;
-var _hoisted_1$5 = { class: "system-page" };
-var _hoisted_2$5 = { class: "head" };
-var _hoisted_3$4 = { class: "title" };
-var _hoisted_4$4 = {
-	class: "title-icon",
-	viewBox: "0 0 24 24",
-	"aria-hidden": "true"
-};
-var _hoisted_5$4 = ["d"];
-var _hoisted_6$4 = { class: "head-actions" };
-var _hoisted_7$4 = { class: "body" };
-var _hoisted_8$3 = { class: "tree-pane" };
-var _hoisted_9$2 = ["d"];
-var _hoisted_10$2 = { class: "node-label" };
-var _hoisted_11$2 = { class: "detail-pane" };
-var _hoisted_12$2 = { class: "overview" };
-var _hoisted_13$1 = { class: "editor-toolbar" };
-var _hoisted_14$1 = {
-	key: 0,
-	class: "meta-field-tip"
-};
-var _hoisted_15$1 = {
-	key: 0,
-	class: "meta-field-tip"
-};
-var _hoisted_16$1 = { class: "ai-hint-box" };
-var _hoisted_17 = {
-	key: 0,
-	class: "ai-hint-error"
-};
-var _hoisted_18 = { class: "editor-toolbar" };
-var _hoisted_19 = {
-	key: 1,
-	class: "sample-wrap"
-};
-var _hoisted_20 = { class: "editor-toolbar" };
-var _hoisted_21 = ["srcdoc"];
-var _hoisted_22 = { class: "editor-toolbar" };
-var _hoisted_23 = { class: "editor-toolbar" };
-var _hoisted_24 = ["onClick"];
-var _hoisted_25 = { key: 0 };
-var _hoisted_26 = {
-	key: 1,
-	style: { "opacity": ".5" }
-};
-var _hoisted_27 = {
-	key: 0,
-	class: "editor-toolbar",
-	style: { "padding-bottom": "10px" }
-};
-var _hoisted_28 = {
-	key: 1,
-	class: "editor-toolbar",
-	style: { "padding-bottom": "10px" }
-};
-// tools/edm-studio/src/renderer/pages/ContentManagePage.vue
-var ContentManagePage_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @__PURE__ */ _defineComponent$6({
+/**
+* 系统内容页（R12–R14 效果版）：
+* - 树：EDM → 品牌 → 片段/模板（类目）→ 族 → 版本，各级可挂 css 目录（v5 六处）
+* - 右键（v5 分层）：EDM 仅粘贴；品牌/族/版本=另存为+重命名+删除+粘贴；类目=重命名+删除+粘贴；
+*   css 目录=另存为+复制+粘贴+新建文件+重命名+删除；css 文件=另存为+复制+重命名+删除
+* - 编辑门控（R12，2026-11-24 收窄 #189）：main 裁决 canEdit=设计编辑权（dev 全权 / 打包版需 developerMode），
+*   设计（元数据/字段定义/源码/样式/结构）只读时锁；预览 / 选片段（纯内存）与示例数据 sample.yaml
+*   （写 userData 覆盖层）恒可用，「恢复默认」删覆盖还原
+* - 右侧：品牌/族=元数据（表单↔数据切换 R17）；版本=元数据/示例/njk/预览；css 文件=多 tab（外置 css）
+*
+* P6-4 拆分（B37-F4）：本文件收缩为「树+详情」布局编排壳，按真实职责抽 composables——
+* useContentTree（双顶层树构造+IO+冲突抉择）/ useNodeDetail（元数据/示例/源码/样式编辑+单渲预览）/
+* useComposePreview（R19 组合预览+R22 布局弹框+Q12 placement 数据）/ useCssTabs（外置 css 多 tab）/
+* useContextMenu（v5 分层右键菜单）/ useSaveAs（另存为）；组件 CssTabsEditor / SaveAsDialog。
+* 行为零变化（edm 系统内容播种/编辑流为回归锚，edm-seed.test.ts）。
+*/
+var ContentManagePage_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ _defineComponent$6({
 	__name: "ContentManagePage",
-	async setup(__props) {
+	async setup(__props, { expose: __expose }) {
+		__expose();
 		let __temp, __restore;
 		const { computed, onActivated, onMounted, onUnmounted, ref } = window.SSHK;
 		const { ElMessage, ElMessageBox } = window.SSHK.ep;
@@ -5887,850 +6352,1054 @@ var ContentManagePage_default = /*#__PURE__*/ _plugin_vue_export_helper_default(
 			document.removeEventListener("mousedown", onDocMouseDown);
 			disposeDevFeatures();
 		});
-		return (_ctx, _cache) => {
-			const _component_el_tag = _resolveComponent$4("el-tag");
-			const _component_el_button = _resolveComponent$4("el-button");
-			const _component_el_tree = _resolveComponent$4("el-tree");
-			const _component_el_empty = _resolveComponent$4("el-empty");
-			const _component_el_descriptions_item = _resolveComponent$4("el-descriptions-item");
-			const _component_el_descriptions = _resolveComponent$4("el-descriptions");
-			const _component_el_radio_button = _resolveComponent$4("el-radio-button");
-			const _component_el_radio_group = _resolveComponent$4("el-radio-group");
-			const _component_el_input = _resolveComponent$4("el-input");
-			const _component_el_form_item = _resolveComponent$4("el-form-item");
-			const _component_el_option = _resolveComponent$4("el-option");
-			const _component_el_select = _resolveComponent$4("el-select");
-			const _component_el_form = _resolveComponent$4("el-form");
-			const _component_el_tab_pane = _resolveComponent$4("el-tab-pane");
-			const _component_el_tabs = _resolveComponent$4("el-tabs");
-			const _component_el_table_column = _resolveComponent$4("el-table-column");
-			const _component_el_table = _resolveComponent$4("el-table");
-			const _component_el_dialog = _resolveComponent$4("el-dialog");
-			const _directive_loading = _resolveDirective$1("loading");
-			return _openBlock$6(), _createElementBlock$5("div", _hoisted_1$5, [
-				_createElementVNode$4("div", _hoisted_2$5, [_createElementVNode$4("span", _hoisted_3$4, [(_openBlock$6(), _createElementBlock$5("svg", _hoisted_4$4, [_createElementVNode$4("path", { d: _unref$5(NODE_ICON).root.path }, null, 8, _hoisted_5$4)])), _cache[30] || (_cache[30] = _createTextVNode$2(" 内容管理 ", -1))]), _createElementVNode$4("div", _hoisted_6$4, [
-					_createVNode$6(_component_el_tag, {
-						type: _unref$5(canEdit) ? "success" : "warning",
-						size: "small"
-					}, {
-						default: _withCtx$5(() => [_createTextVNode$2(_toDisplayString$5(_unref$5(canEdit) ? "可编辑" : "设计只读"), 1)]),
-						_: 1
-					}, 8, ["type"]),
-					_createVNode$6(_component_el_button, {
-						size: "small",
-						type: "success",
-						plain: "",
-						loading: _unref$5(genAllShots),
-						onClick: genAllSampleShots
-					}, {
-						default: _withCtx$5(() => [..._cache[31] || (_cache[31] = [_createTextVNode$2("生成全部示例图", -1)])]),
-						_: 1
-					}, 8, ["loading"]),
-					_createVNode$6(_component_el_button, {
-						size: "small",
-						loading: _unref$5(loading),
-						class: "!ml-0",
-						onClick: _cache[0] || (_cache[0] = ($event) => _unref$5(load)())
-					}, {
-						default: _withCtx$5(() => [..._cache[32] || (_cache[32] = [_createTextVNode$2("刷新", -1)])]),
-						_: 1
-					}, 8, ["loading"])
-				])]),
-				_createElementVNode$4("div", _hoisted_7$4, [_createElementVNode$4("div", _hoisted_8$3, [_unref$5(treeReady) && _unref$5(treeData).length ? (_openBlock$6(), _createBlock$4(_component_el_tree, {
-					key: 0,
-					ref: _unref$5(setTreeRef),
-					data: _unref$5(treeData),
-					"node-key": "id",
-					"default-expanded-keys": _unref$5(defaultExpandedKeys),
-					"highlight-current": "",
-					"expand-on-click-node": false,
-					onNodeClick: _cache[1] || (_cache[1] = (data) => onNode(data)),
-					onNodeContextmenu: _cache[2] || (_cache[2] = (e, data) => _unref$5(onContextMenu)(e, data))
-				}, {
-					default: _withCtx$5(({ data }) => [_createElementVNode$4("span", { class: _normalizeClass$1(["tree-node", `is-${String(data.kind)}`]) }, [(_openBlock$6(), _createElementBlock$5("svg", {
-						class: "node-icon",
-						viewBox: "0 0 24 24",
-						"aria-hidden": "true",
-						style: _normalizeStyle({ color: _unref$5(nodeIcon)(data.kind, data.data.cat).color })
-					}, [_createElementVNode$4("path", { d: _unref$5(nodeIcon)(data.kind, data.data.cat).path }, null, 8, _hoisted_9$2)], 4)), _createElementVNode$4("span", _hoisted_10$2, _toDisplayString$5(data.label), 1)], 2)]),
+		const __returned__ = {
+			computed,
+			onActivated,
+			onMounted,
+			onUnmounted,
+			ref,
+			ElMessage,
+			ElMessageBox,
+			MagicStick,
+			EmptyState,
+			FormHint,
+			TimeText,
+			useDevFeatures,
+			useToolId,
+			IPC_CHANNELS,
+			callHostApi,
+			expandFields,
+			normalizeFields,
+			CodeEditor,
+			FieldSchemaDesigner,
+			toolId,
+			get compose() {
+				return compose;
+			},
+			set compose(v) {
+				compose = v;
+			},
+			refreshPreviewAfterChange,
+			treeDomain,
+			detail,
+			cssTabsDomain,
+			saveAsDomain,
+			ctxDomain,
+			canEditSystem,
+			canEdit,
+			loading,
+			selected,
+			defaultExpandedKeys,
+			treeReady,
+			stats,
+			allCssDirs,
+			setTreeRef,
+			load,
+			codeNameState,
+			confirmCodeName,
+			cancelCodeName,
+			treeData,
+			metaMode,
+			metaText,
+			sourceText,
+			sampleText,
+			styleText,
+			previewHtml,
+			previewing,
+			sampleMode,
+			sampleSchema,
+			sampleObj,
+			form,
+			showForm,
+			faviconHint,
+			aiHintError,
+			switchSampleMode,
+			switchMetaMode,
+			saveMeta,
+			formatSource,
+			saveSource,
+			formatStyle,
+			saveStyle,
+			saveSample,
+			saveFields,
+			composeTemplate,
+			composePlacements,
+			composeOpen,
+			composeHostLabel,
+			hostTemplateOptions,
+			composeFragmentOptions,
+			composeSlotDefs,
+			onHostTemplateChange,
+			renderComposePreview,
+			closeComposeDialog,
+			placementData,
+			openPlacementData,
+			savePlacementData,
+			cssTabs,
+			activeCss,
+			openCssTab,
+			onCssEdit,
+			formatCssTab,
+			saveCss,
+			saveAllCss,
+			closeCssTab,
+			menu,
+			menuItems,
+			onContextMenu,
+			onDocMouseDown,
+			onMenu,
+			saveAsState,
+			saveAsTargetOptions,
+			confirmSaveAs,
+			detailTab,
+			controlsLoaded,
+			controlMap,
+			controlOptions,
+			designFields,
+			loadControls,
+			importOpen,
+			importForms,
+			importLoading,
+			importSel,
+			openImportFromLibrary,
+			onImportConfirm,
+			templatePolicyOptions,
+			versionDirLabel,
+			faviconInherited,
+			onNode,
+			sampleOverridden,
+			refreshSampleOverride,
+			resetSampleOverride,
+			onSaveSample,
+			copyAiHintPrompt,
+			onComposeCopy,
+			onComposeExport,
+			refreshEditGate,
+			disposeDevFeatures,
+			genAllShots,
+			genAllSampleShots,
+			SampleForm: SampleForm_default,
+			ComposeDialog: ComposeDialog_default,
+			PlacementDataDialog: PlacementDataDialog_default,
+			CssTabsEditor: CssTabsEditor_default,
+			SaveAsDialog: SaveAsDialog_default,
+			FaviconField: FaviconField_default,
+			CodeNameDialog: CodeNameDialog_default,
+			get NODE_ICON() {
+				return NODE_ICON;
+			},
+			get nodeIcon() {
+				return nodeIcon;
+			}
+		};
+		Object.defineProperty(__returned__, "__isScriptSetup", {
+			enumerable: false,
+			value: true
+		});
+		return __returned__;
+	}
+});
+// tools/edm-studio/src/renderer/pages/ContentManagePage.vue
+var _hoisted_1$5 = { class: "system-page" };
+var _hoisted_2$5 = { class: "head" };
+var _hoisted_3$4 = { class: "title" };
+var _hoisted_4$4 = {
+	class: "title-icon",
+	viewBox: "0 0 24 24",
+	"aria-hidden": "true"
+};
+var _hoisted_5$4 = ["d"];
+var _hoisted_6$4 = { class: "head-actions" };
+var _hoisted_7$4 = { class: "body" };
+var _hoisted_8$3 = { class: "tree-pane" };
+var _hoisted_9$2 = ["d"];
+var _hoisted_10$2 = { class: "node-label" };
+var _hoisted_11$2 = { class: "detail-pane" };
+var _hoisted_12$2 = { class: "overview" };
+var _hoisted_13$1 = { class: "editor-toolbar" };
+var _hoisted_14$1 = {
+	key: 0,
+	class: "meta-field-tip"
+};
+var _hoisted_15$1 = {
+	key: 0,
+	class: "meta-field-tip"
+};
+var _hoisted_16$1 = { class: "ai-hint-box" };
+var _hoisted_17 = {
+	key: 0,
+	class: "ai-hint-error"
+};
+var _hoisted_18 = { class: "editor-toolbar" };
+var _hoisted_19 = {
+	key: 1,
+	class: "sample-wrap"
+};
+var _hoisted_20 = { class: "editor-toolbar" };
+var _hoisted_21 = ["srcdoc"];
+var _hoisted_22 = { class: "editor-toolbar" };
+var _hoisted_23 = { class: "editor-toolbar" };
+var _hoisted_24 = ["onClick"];
+var _hoisted_25 = { key: 0 };
+var _hoisted_26 = {
+	key: 1,
+	style: { "opacity": ".5" }
+};
+var _hoisted_27 = {
+	key: 0,
+	class: "editor-toolbar",
+	style: { "padding-bottom": "10px" }
+};
+var _hoisted_28 = {
+	key: 1,
+	class: "editor-toolbar",
+	style: { "padding-bottom": "10px" }
+};
+function _sfc_render$6(_ctx, _cache, $props, $setup, $data, $options) {
+	const _component_el_tag = resolveComponent("el-tag");
+	const _component_el_button = resolveComponent("el-button");
+	const _component_el_tree = resolveComponent("el-tree");
+	const _component_el_empty = resolveComponent("el-empty");
+	const _component_el_descriptions_item = resolveComponent("el-descriptions-item");
+	const _component_el_descriptions = resolveComponent("el-descriptions");
+	const _component_el_radio_button = resolveComponent("el-radio-button");
+	const _component_el_radio_group = resolveComponent("el-radio-group");
+	const _component_el_input = resolveComponent("el-input");
+	const _component_el_form_item = resolveComponent("el-form-item");
+	const _component_el_option = resolveComponent("el-option");
+	const _component_el_select = resolveComponent("el-select");
+	const _component_el_form = resolveComponent("el-form");
+	const _component_el_tab_pane = resolveComponent("el-tab-pane");
+	const _component_el_tabs = resolveComponent("el-tabs");
+	const _component_el_table_column = resolveComponent("el-table-column");
+	const _component_el_table = resolveComponent("el-table");
+	const _component_el_dialog = resolveComponent("el-dialog");
+	const _directive_loading = resolveDirective("loading");
+	return openBlock(), createElementBlock("div", _hoisted_1$5, [
+		createElementVNode("div", _hoisted_2$5, [createElementVNode("span", _hoisted_3$4, [(openBlock(), createElementBlock("svg", _hoisted_4$4, [createElementVNode("path", { d: $setup.NODE_ICON.root.path }, null, 8, _hoisted_5$4)])), _cache[30] || (_cache[30] = createTextVNode(" 内容管理 ", -1))]), createElementVNode("div", _hoisted_6$4, [
+			createVNode(_component_el_tag, {
+				type: $setup.canEdit ? "success" : "warning",
+				size: "small"
+			}, {
+				default: withCtx(() => [createTextVNode(toDisplayString($setup.canEdit ? "可编辑" : "设计只读"), 1)]),
+				_: 1
+			}, 8, ["type"]),
+			createVNode(_component_el_button, {
+				size: "small",
+				type: "success",
+				plain: "",
+				loading: $setup.genAllShots,
+				onClick: $setup.genAllSampleShots
+			}, {
+				default: withCtx(() => [..._cache[31] || (_cache[31] = [createTextVNode("生成全部示例图", -1)])]),
+				_: 1
+			}, 8, ["loading"]),
+			createVNode(_component_el_button, {
+				size: "small",
+				loading: $setup.loading,
+				class: "!ml-0",
+				onClick: _cache[0] || (_cache[0] = ($event) => $setup.load())
+			}, {
+				default: withCtx(() => [..._cache[32] || (_cache[32] = [createTextVNode("刷新", -1)])]),
+				_: 1
+			}, 8, ["loading"])
+		])]),
+		createElementVNode("div", _hoisted_7$4, [createElementVNode("div", _hoisted_8$3, [$setup.treeReady && $setup.treeData.length ? (openBlock(), createBlock(_component_el_tree, {
+			key: 0,
+			ref: $setup.setTreeRef,
+			data: $setup.treeData,
+			"node-key": "id",
+			"default-expanded-keys": $setup.defaultExpandedKeys,
+			"highlight-current": "",
+			"expand-on-click-node": false,
+			onNodeClick: _cache[1] || (_cache[1] = (data) => $setup.onNode(data)),
+			onNodeContextmenu: _cache[2] || (_cache[2] = (e, data) => $setup.onContextMenu(e, data))
+		}, {
+			default: withCtx(({ data }) => [createElementVNode("span", { class: normalizeClass(["tree-node", `is-${String(data.kind)}`]) }, [(openBlock(), createElementBlock("svg", {
+				class: "node-icon",
+				viewBox: "0 0 24 24",
+				"aria-hidden": "true",
+				style: normalizeStyle({ color: $setup.nodeIcon(data.kind, data.data.cat).color })
+			}, [createElementVNode("path", { d: $setup.nodeIcon(data.kind, data.data.cat).path }, null, 8, _hoisted_9$2)], 4)), createElementVNode("span", _hoisted_10$2, toDisplayString(data.label), 1)], 2)]),
+			_: 1
+		}, 8, ["data", "default-expanded-keys"])) : (openBlock(), createBlock($setup["EmptyState"], {
+			key: 1,
+			description: $setup.loading ? "正在加载内容…" : "暂无系统内容"
+		}, null, 8, ["description"]))]), createElementVNode("div", _hoisted_11$2, [createCommentVNode(" css 文件多 tab 编辑（选中 css 文件时） "), $setup.selected?.kind === "cssFile" && $setup.cssTabs.length ? (openBlock(), createBlock($setup["CssTabsEditor"], {
+			key: 0,
+			active: $setup.activeCss,
+			"onUpdate:active": _cache[3] || (_cache[3] = ($event) => $setup.activeCss = $event),
+			tabs: $setup.cssTabs,
+			"can-edit": $setup.canEdit,
+			onEdit: $setup.onCssEdit,
+			onFormat: $setup.formatCssTab,
+			onSave: $setup.saveCss,
+			onSaveAll: $setup.saveAllCss,
+			onClose: $setup.closeCssTab
+		}, null, 8, [
+			"active",
+			"tabs",
+			"can-edit",
+			"onEdit",
+			"onFormat",
+			"onSave",
+			"onSaveAll",
+			"onClose"
+		])) : !$setup.selected ? (openBlock(), createBlock(_component_el_empty, {
+			key: 1,
+			description: "选择左侧节点查看 / 编辑",
+			"image-size": 80,
+			class: "detail-empty"
+		})) : $setup.selected.kind === "root" ? (openBlock(), createElementBlock(Fragment, { key: 2 }, [createCommentVNode(" EDM 根概览 "), createElementVNode("div", _hoisted_12$2, [createVNode(_component_el_descriptions, {
+			title: `${$setup.selected.data.label} 概览`,
+			column: 3,
+			border: ""
+		}, {
+			default: withCtx(() => [
+				createVNode(_component_el_descriptions_item, { label: "品牌" }, {
+					default: withCtx(() => [createTextVNode(toDisplayString($setup.stats.brands), 1)]),
 					_: 1
-				}, 8, ["data", "default-expanded-keys"])) : (_openBlock$6(), _createBlock$4(_unref$5(EmptyState), {
-					key: 1,
-					description: _unref$5(loading) ? "正在加载内容…" : "暂无系统内容"
-				}, null, 8, ["description"]))]), _createElementVNode$4("div", _hoisted_11$2, [_createCommentVNode$5(" css 文件多 tab 编辑（选中 css 文件时） "), _unref$5(selected)?.kind === "cssFile" && _unref$5(cssTabs).length ? (_openBlock$6(), _createBlock$4(CssTabsEditor_default, {
-					key: 0,
-					active: _unref$5(activeCss),
-					"onUpdate:active": _cache[3] || (_cache[3] = ($event) => _isRef$2(activeCss) ? activeCss.value = $event : null),
-					tabs: _unref$5(cssTabs),
-					"can-edit": _unref$5(canEdit),
-					onEdit: _unref$5(onCssEdit),
-					onFormat: _unref$5(formatCssTab),
-					onSave: _unref$5(saveCss),
-					onSaveAll: _unref$5(saveAllCss),
-					onClose: _unref$5(closeCssTab)
-				}, null, 8, [
-					"active",
-					"tabs",
-					"can-edit",
-					"onEdit",
-					"onFormat",
-					"onSave",
-					"onSaveAll",
-					"onClose"
-				])) : !_unref$5(selected) ? (_openBlock$6(), _createBlock$4(_component_el_empty, {
-					key: 1,
-					description: "选择左侧节点查看 / 编辑",
-					"image-size": 80,
-					class: "detail-empty"
-				})) : _unref$5(selected).kind === "root" ? (_openBlock$6(), _createElementBlock$5(_Fragment$3, { key: 2 }, [_createCommentVNode$5(" EDM 根概览 "), _createElementVNode$4("div", _hoisted_12$2, [_createVNode$6(_component_el_descriptions, {
-					title: `${_unref$5(selected).data.label} 概览`,
-					column: 3,
-					border: ""
-				}, {
-					default: _withCtx$5(() => [
-						_createVNode$6(_component_el_descriptions_item, { label: "品牌" }, {
-							default: _withCtx$5(() => [_createTextVNode$2(_toDisplayString$5(_unref$5(stats).brands), 1)]),
-							_: 1
-						}),
-						_createVNode$6(_component_el_descriptions_item, { label: "片段族" }, {
-							default: _withCtx$5(() => [_createTextVNode$2(_toDisplayString$5(_unref$5(stats).fragments), 1)]),
-							_: 1
-						}),
-						_createVNode$6(_component_el_descriptions_item, { label: "模板族" }, {
-							default: _withCtx$5(() => [_createTextVNode$2(_toDisplayString$5(_unref$5(stats).templates), 1)]),
-							_: 1
-						})
-					]),
+				}),
+				createVNode(_component_el_descriptions_item, { label: "片段族" }, {
+					default: withCtx(() => [createTextVNode(toDisplayString($setup.stats.fragments), 1)]),
 					_: 1
-				}, 8, ["title"]), _createVNode$6(_unref$5(EmptyState), { description: _unref$5(canEdit) ? "根节点右键可新建品牌 / 编辑内容" : "设计只读：预览 / 选片段 / 示例数据可编辑；右键「另存为」派生自定义副本" }, null, 8, ["description"])])], 2112)) : _unref$5(selected).kind === "cssDir" ? (_openBlock$6(), _createElementBlock$5(_Fragment$3, { key: 3 }, [_createCommentVNode$5(" css 目录：仅展开折叠入口 "), _createVNode$6(_component_el_empty, {
-					description: "点具体 css 文件进行编辑（多 tab 互相参照）；右键可复制 / 粘贴 / 新建文件 / 另存为",
-					"image-size": 80
-				})], 2112)) : (_openBlock$6(), _createElementBlock$5(_Fragment$3, { key: 4 }, [_createCommentVNode$5(" 品牌 / 类目 / 族 / 版本 "), _createVNode$6(_component_el_tabs, {
-					modelValue: _unref$5(detailTab),
-					"onUpdate:modelValue": _cache[22] || (_cache[22] = ($event) => _isRef$2(detailTab) ? detailTab.value = $event : null),
-					class: "detail-tabs"
+				}),
+				createVNode(_component_el_descriptions_item, { label: "模板族" }, {
+					default: withCtx(() => [createTextVNode(toDisplayString($setup.stats.templates), 1)]),
+					_: 1
+				})
+			]),
+			_: 1
+		}, 8, ["title"]), createVNode($setup["EmptyState"], { description: $setup.canEdit ? "根节点右键可新建品牌 / 编辑内容" : "设计只读：预览 / 选片段 / 示例数据可编辑；右键「另存为」派生自定义副本" }, null, 8, ["description"])])], 2112)) : $setup.selected.kind === "cssDir" ? (openBlock(), createElementBlock(Fragment, { key: 3 }, [createCommentVNode(" css 目录：仅展开折叠入口 "), createVNode(_component_el_empty, {
+			description: "点具体 css 文件进行编辑（多 tab 互相参照）；右键可复制 / 粘贴 / 新建文件 / 另存为",
+			"image-size": 80
+		})], 2112)) : (openBlock(), createElementBlock(Fragment, { key: 4 }, [createCommentVNode(" 品牌 / 类目 / 族 / 版本 "), createVNode(_component_el_tabs, {
+			modelValue: $setup.detailTab,
+			"onUpdate:modelValue": _cache[22] || (_cache[22] = ($event) => $setup.detailTab = $event),
+			class: "detail-tabs"
+		}, {
+			default: withCtx(() => [
+				createVNode(_component_el_tab_pane, {
+					label: "元数据",
+					name: "meta"
 				}, {
-					default: _withCtx$5(() => [
-						_createVNode$6(_component_el_tab_pane, {
-							label: "元数据",
-							name: "meta"
-						}, {
-							default: _withCtx$5(() => [_createElementVNode$4("div", _hoisted_13$1, [_createVNode$6(_component_el_radio_group, {
-								"model-value": _unref$5(metaMode),
-								size: "small",
-								onChange: _cache[4] || (_cache[4] = (m) => _unref$5(switchMetaMode)(m))
+					default: withCtx(() => [createElementVNode("div", _hoisted_13$1, [createVNode(_component_el_radio_group, {
+						"model-value": $setup.metaMode,
+						size: "small",
+						onChange: _cache[4] || (_cache[4] = (m) => $setup.switchMetaMode(m))
+					}, {
+						default: withCtx(() => [createVNode(_component_el_radio_button, { value: "form" }, {
+							default: withCtx(() => [..._cache[33] || (_cache[33] = [createTextVNode("表单", -1)])]),
+							_: 1
+						}), createVNode(_component_el_radio_button, { value: "data" }, {
+							default: withCtx(() => [..._cache[34] || (_cache[34] = [createTextVNode("数据", -1)])]),
+							_: 1
+						})]),
+						_: 1
+					}, 8, ["model-value"]), createVNode(_component_el_button, {
+						size: "small",
+						type: "primary",
+						disabled: !$setup.canEdit,
+						class: "push-right",
+						onClick: $setup.saveMeta
+					}, {
+						default: withCtx(() => [..._cache[35] || (_cache[35] = [createTextVNode("保存", -1)])]),
+						_: 1
+					}, 8, ["disabled", "onClick"])]), $setup.metaMode === "form" && $setup.showForm.base ? (openBlock(), createBlock(_component_el_form, {
+						key: 0,
+						"label-width": "auto",
+						class: "meta-form"
+					}, {
+						default: withCtx(() => [
+							createVNode(_component_el_form_item, {
+								label: "code",
+								required: ""
 							}, {
-								default: _withCtx$5(() => [_createVNode$6(_component_el_radio_button, { value: "form" }, {
-									default: _withCtx$5(() => [..._cache[33] || (_cache[33] = [_createTextVNode$2("表单", -1)])]),
+								default: withCtx(() => [
+									createVNode(_component_el_input, {
+										modelValue: $setup.form.code,
+										"onUpdate:modelValue": _cache[5] || (_cache[5] = ($event) => $setup.form.code = $event),
+										disabled: !$setup.canEdit || $setup.showForm.codeReadonly
+									}, null, 8, ["modelValue", "disabled"]),
+									!$setup.form.code.trim() ? (openBlock(), createElementBlock("div", _hoisted_14$1, "code 必填")) : createCommentVNode("v-if", true),
+									createVNode($setup["FormHint"], null, {
+										default: withCtx(() => [..._cache[36] || (_cache[36] = [createTextVNode("目录名的只读镜像；重命名自动同步，后续可切换为独立业务编码", -1)])]),
+										_: 1
+									})
+								]),
+								_: 1
+							}),
+							createVNode(_component_el_form_item, {
+								label: "名称",
+								required: ""
+							}, {
+								default: withCtx(() => [createVNode(_component_el_input, {
+									clearable: "",
+									modelValue: $setup.form.name,
+									"onUpdate:modelValue": _cache[6] || (_cache[6] = ($event) => $setup.form.name = $event),
+									disabled: !$setup.canEdit
+								}, null, 8, ["modelValue", "disabled"]), !$setup.form.name.trim() ? (openBlock(), createElementBlock("div", _hoisted_15$1, "名称必填")) : createCommentVNode("v-if", true)]),
+								_: 1
+							}),
+							$setup.showForm.favicon ? (openBlock(), createBlock(_component_el_form_item, {
+								key: 0,
+								label: "图标"
+							}, {
+								default: withCtx(() => [createVNode($setup["FaviconField"], {
+									modelValue: $setup.form.favicon,
+									"onUpdate:modelValue": _cache[7] || (_cache[7] = ($event) => $setup.form.favicon = $event),
+									readonly: !$setup.canEdit,
+									"inherit-hint": $setup.faviconHint,
+									"inherited-value": $setup.faviconInherited
+								}, null, 8, [
+									"modelValue",
+									"readonly",
+									"inherit-hint",
+									"inherited-value"
+								])]),
+								_: 1
+							})) : createCommentVNode("v-if", true),
+							createVNode(_component_el_form_item, { label: "描述" }, {
+								default: withCtx(() => [createVNode(_component_el_input, {
+									modelValue: $setup.form.description,
+									"onUpdate:modelValue": _cache[8] || (_cache[8] = ($event) => $setup.form.description = $event),
+									type: "textarea",
+									rows: 2,
+									disabled: !$setup.canEdit
+								}, null, 8, ["modelValue", "disabled"])]),
+								_: 1
+							}),
+							$setup.showForm.tags ? (openBlock(), createBlock(_component_el_form_item, {
+								key: 1,
+								label: "标签"
+							}, {
+								default: withCtx(() => [createVNode(_component_el_select, {
+									modelValue: $setup.form.tags,
+									"onUpdate:modelValue": _cache[9] || (_cache[9] = ($event) => $setup.form.tags = $event),
+									multiple: "",
+									filterable: "",
+									"allow-create": "",
+									"default-first-option": "",
+									clearable: "",
+									disabled: !$setup.canEdit,
+									placeholder: "输入后回车新增"
+								}, {
+									default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.form.tags, (t) => {
+										return openBlock(), createBlock(_component_el_option, {
+											key: t,
+											value: t,
+											label: t
+										}, null, 8, ["value", "label"]);
+									}), 128))]),
 									_: 1
-								}), _createVNode$6(_component_el_radio_button, { value: "data" }, {
-									default: _withCtx$5(() => [..._cache[34] || (_cache[34] = [_createTextVNode$2("数据", -1)])]),
+								}, 8, ["modelValue", "disabled"]), createVNode($setup["FormHint"], null, {
+									default: withCtx(() => [..._cache[37] || (_cache[37] = [createTextVNode("自由标签，回车新建；写入 meta.yaml 的 tags", -1)])]),
 									_: 1
 								})]),
 								_: 1
-							}, 8, ["model-value"]), _createVNode$6(_component_el_button, {
-								size: "small",
-								type: "primary",
-								disabled: !_unref$5(canEdit),
-								class: "push-right",
-								onClick: _unref$5(saveMeta)
+							})) : createCommentVNode("v-if", true),
+							$setup.showForm.aiHint ? (openBlock(), createBlock(_component_el_form_item, {
+								key: 2,
+								label: "AI 识别提示"
 							}, {
-								default: _withCtx$5(() => [..._cache[35] || (_cache[35] = [_createTextVNode$2("保存", -1)])]),
-								_: 1
-							}, 8, ["disabled", "onClick"])]), _unref$5(metaMode) === "form" && _unref$5(showForm).base ? (_openBlock$6(), _createBlock$4(_component_el_form, {
-								key: 0,
-								"label-width": "auto",
-								class: "meta-form"
-							}, {
-								default: _withCtx$5(() => [
-									_createVNode$6(_component_el_form_item, {
-										label: "code",
-										required: ""
-									}, {
-										default: _withCtx$5(() => [
-											_createVNode$6(_component_el_input, {
-												modelValue: _unref$5(form).code,
-												"onUpdate:modelValue": _cache[5] || (_cache[5] = ($event) => _unref$5(form).code = $event),
-												disabled: !_unref$5(canEdit) || _unref$5(showForm).codeReadonly
-											}, null, 8, ["modelValue", "disabled"]),
-											!_unref$5(form).code.trim() ? (_openBlock$6(), _createElementBlock$5("div", _hoisted_14$1, "code 必填")) : _createCommentVNode$5("v-if", true),
-											_createVNode$6(_unref$5(FormHint), null, {
-												default: _withCtx$5(() => [..._cache[36] || (_cache[36] = [_createTextVNode$2("目录名的只读镜像；重命名自动同步，后续可切换为独立业务编码", -1)])]),
-												_: 1
-											})
-										]),
-										_: 1
-									}),
-									_createVNode$6(_component_el_form_item, {
-										label: "名称",
-										required: ""
-									}, {
-										default: _withCtx$5(() => [_createVNode$6(_component_el_input, {
-											clearable: "",
-											modelValue: _unref$5(form).name,
-											"onUpdate:modelValue": _cache[6] || (_cache[6] = ($event) => _unref$5(form).name = $event),
-											disabled: !_unref$5(canEdit)
-										}, null, 8, ["modelValue", "disabled"]), !_unref$5(form).name.trim() ? (_openBlock$6(), _createElementBlock$5("div", _hoisted_15$1, "名称必填")) : _createCommentVNode$5("v-if", true)]),
-										_: 1
-									}),
-									_unref$5(showForm).favicon ? (_openBlock$6(), _createBlock$4(_component_el_form_item, {
-										key: 0,
-										label: "图标"
-									}, {
-										default: _withCtx$5(() => [_createVNode$6(FaviconField_default, {
-											modelValue: _unref$5(form).favicon,
-											"onUpdate:modelValue": _cache[7] || (_cache[7] = ($event) => _unref$5(form).favicon = $event),
-											readonly: !_unref$5(canEdit),
-											"inherit-hint": _unref$5(faviconHint),
-											"inherited-value": _unref$5(faviconInherited)
-										}, null, 8, [
-											"modelValue",
-											"readonly",
-											"inherit-hint",
-											"inherited-value"
-										])]),
-										_: 1
-									})) : _createCommentVNode$5("v-if", true),
-									_createVNode$6(_component_el_form_item, { label: "描述" }, {
-										default: _withCtx$5(() => [_createVNode$6(_component_el_input, {
-											modelValue: _unref$5(form).description,
-											"onUpdate:modelValue": _cache[8] || (_cache[8] = ($event) => _unref$5(form).description = $event),
-											type: "textarea",
-											rows: 2,
-											disabled: !_unref$5(canEdit)
-										}, null, 8, ["modelValue", "disabled"])]),
-										_: 1
-									}),
-									_unref$5(showForm).tags ? (_openBlock$6(), _createBlock$4(_component_el_form_item, {
-										key: 1,
-										label: "标签"
-									}, {
-										default: _withCtx$5(() => [_createVNode$6(_component_el_select, {
-											modelValue: _unref$5(form).tags,
-											"onUpdate:modelValue": _cache[9] || (_cache[9] = ($event) => _unref$5(form).tags = $event),
-											multiple: "",
-											filterable: "",
-											"allow-create": "",
-											"default-first-option": "",
-											clearable: "",
-											disabled: !_unref$5(canEdit),
-											placeholder: "输入后回车新增"
-										}, {
-											default: _withCtx$5(() => [(_openBlock$6(true), _createElementBlock$5(_Fragment$3, null, _renderList$3(_unref$5(form).tags, (t) => {
-												return _openBlock$6(), _createBlock$4(_component_el_option, {
-													key: t,
-													value: t,
-													label: t
-												}, null, 8, ["value", "label"]);
-											}), 128))]),
-											_: 1
-										}, 8, ["modelValue", "disabled"]), _createVNode$6(_unref$5(FormHint), null, {
-											default: _withCtx$5(() => [..._cache[37] || (_cache[37] = [_createTextVNode$2("自由标签，回车新建；写入 meta.yaml 的 tags", -1)])]),
-											_: 1
-										})]),
-										_: 1
-									})) : _createCommentVNode$5("v-if", true),
-									_unref$5(showForm).aiHint ? (_openBlock$6(), _createBlock$4(_component_el_form_item, {
-										key: 2,
-										label: "AI 识别提示"
-									}, {
-										default: _withCtx$5(() => [
-											_createElementVNode$4("div", _hoisted_16$1, [_createVNode$6(_component_el_button, {
-												size: "small",
-												icon: _unref$5(MagicStick),
-												disabled: !_unref$5(canEdit),
-												onClick: copyAiHintPrompt
-											}, {
-												default: _withCtx$5(() => [..._cache[38] || (_cache[38] = [_createTextVNode$2("复制生成提示词", -1)])]),
-												_: 1
-											}, 8, ["icon", "disabled"]), _cache[39] || (_cache[39] = _createElementVNode$4("span", { class: "ai-hint-tip" }, "贴给 AI + 效果图/字段清单/Excel → 把返回的 YAML 粘到下方；留空则沿用内置判据", -1))]),
-											_createVNode$6(_component_el_input, {
-												modelValue: _unref$5(form).aiHintText,
-												"onUpdate:modelValue": _cache[10] || (_cache[10] = ($event) => _unref$5(form).aiHintText = $event),
-												type: "textarea",
-												rows: 9,
-												disabled: !_unref$5(canEdit),
-												placeholder: "name: 一句话说清这个片段\nanchors:\n  - 效果图上能逐字核对的锚点\nexcelLabel: '制作标签正则|另一个'\navoid: 什么情况不要选本族\nsplitRules:\n  - 复合字段怎么拆"
-											}, null, 8, ["modelValue", "disabled"]),
-											_unref$5(aiHintError) ? (_openBlock$6(), _createElementBlock$5("div", _hoisted_17, _toDisplayString$5(_unref$5(aiHintError)), 1)) : _createCommentVNode$5("v-if", true),
-											_createVNode$6(_unref$5(FormHint), null, {
-												default: _withCtx$5(() => [..._cache[40] || (_cache[40] = [_createTextVNode$2("族级配置，族下所有版本共用，新建版本无需重填；字段名以版本 fields 为准（运行时自动读取最新版本）。版本差异由示例图承担，不写版本级规则；差异大到分不清时请拆成两个族", -1)])]),
-												_: 1
-											})
-										]),
-										_: 1
-									})) : _createCommentVNode$5("v-if", true),
-									_unref$5(showForm).policy ? (_openBlock$6(), _createElementBlock$5(_Fragment$3, { key: 3 }, [_createVNode$6(_component_el_form_item, { label: "黑名单" }, {
-										default: _withCtx$5(() => [_createVNode$6(_component_el_select, {
-											modelValue: _unref$5(form).policyB,
-											"onUpdate:modelValue": _cache[11] || (_cache[11] = ($event) => _unref$5(form).policyB = $event),
-											multiple: "",
-											filterable: "",
-											clearable: "",
-											"collapse-tags": "",
-											disabled: !_unref$5(canEdit),
-											placeholder: "选择要排除的模板"
-										}, {
-											default: _withCtx$5(() => [(_openBlock$6(true), _createElementBlock$5(_Fragment$3, null, _renderList$3(_unref$5(templatePolicyOptions), (o) => {
-												return _openBlock$6(), _createBlock$4(_component_el_option, {
-													key: o.value,
-													value: o.value,
-													label: o.label
-												}, null, 8, ["value", "label"]);
-											}), 128))]),
-											_: 1
-										}, 8, ["modelValue", "disabled"]), _createVNode$6(_unref$5(FormHint), null, {
-											default: _withCtx$5(() => [..._cache[41] || (_cache[41] = [_createTextVNode$2("命中的模板不可用；黑名单优先", -1)])]),
-											_: 1
-										})]),
-										_: 1
-									}), _createVNode$6(_component_el_form_item, { label: "白名单" }, {
-										default: _withCtx$5(() => [_createVNode$6(_component_el_select, {
-											modelValue: _unref$5(form).policyW,
-											"onUpdate:modelValue": _cache[12] || (_cache[12] = ($event) => _unref$5(form).policyW = $event),
-											multiple: "",
-											filterable: "",
-											clearable: "",
-											"collapse-tags": "",
-											disabled: !_unref$5(canEdit),
-											placeholder: "为空 = 全部模板可用"
-										}, {
-											default: _withCtx$5(() => [(_openBlock$6(true), _createElementBlock$5(_Fragment$3, null, _renderList$3(_unref$5(templatePolicyOptions), (o) => {
-												return _openBlock$6(), _createBlock$4(_component_el_option, {
-													key: o.value,
-													value: o.value,
-													label: o.label
-												}, null, 8, ["value", "label"]);
-											}), 128))]),
-											_: 1
-										}, 8, ["modelValue", "disabled"]), _createVNode$6(_unref$5(FormHint), null, {
-											default: _withCtx$5(() => [..._cache[42] || (_cache[42] = [_createTextVNode$2("非空只允许名单内；版本可追加允许族排除项", -1)])]),
-											_: 1
-										})]),
-										_: 1
-									})], 64)) : _createCommentVNode$5("v-if", true),
-									_unref$5(showForm).version ? (_openBlock$6(), _createBlock$4(_component_el_form_item, {
-										key: 4,
-										label: "版本目录名"
-									}, {
-										default: _withCtx$5(() => [_createVNode$6(_component_el_input, {
-											"model-value": _unref$5(versionDirLabel),
-											disabled: ""
-										}, null, 8, ["model-value"]), _createVNode$6(_unref$5(FormHint), null, {
-											default: _withCtx$5(() => [..._cache[43] || (_cache[43] = [_createTextVNode$2("直接回显真实目录名，default / v1 各自独立", -1)])]),
-											_: 1
-										})]),
-										_: 1
-									})) : _createCommentVNode$5("v-if", true),
-									_unref$5(showForm).version ? (_openBlock$6(), _createBlock$4(_component_el_form_item, {
-										key: 5,
-										label: "变更说明"
-									}, {
-										default: _withCtx$5(() => [_createVNode$6(_component_el_input, {
-											modelValue: _unref$5(form).changelog,
-											"onUpdate:modelValue": _cache[13] || (_cache[13] = ($event) => _unref$5(form).changelog = $event),
-											type: "textarea",
-											rows: 2,
-											disabled: !_unref$5(canEdit)
-										}, null, 8, ["modelValue", "disabled"])]),
-										_: 1
-									})) : _createCommentVNode$5("v-if", true)
-								]),
-								_: 1
-							})) : (_openBlock$6(), _createBlock$4(_unref$5(CodeEditor), {
-								key: 1,
-								"model-value": _unref$5(metaText),
-								path: `meta:${_unref$5(selected).data.path}`,
-								language: "yaml",
-								readonly: !_unref$5(canEdit),
-								height: "calc(100% - 40px)",
-								"onUpdate:modelValue": _cache[14] || (_cache[14] = (v) => metaText.value = v),
-								onSave: _unref$5(saveMeta)
-							}, null, 8, [
-								"model-value",
-								"path",
-								"readonly",
-								"onSave"
-							]))]),
-							_: 1
-						}),
-						_unref$5(selected).kind === "version" ? (_openBlock$6(), _createBlock$4(_component_el_tab_pane, {
-							key: 0,
-							label: "示例数据",
-							name: "sample"
-						}, {
-							default: _withCtx$5(() => [_createElementVNode$4("div", _hoisted_18, [
-								_createVNode$6(_component_el_radio_group, {
-									"model-value": _unref$5(sampleMode),
-									size: "small",
-									class: "flex-nowrap",
-									onChange: _cache[15] || (_cache[15] = (m) => _unref$5(switchSampleMode)(m))
-								}, {
-									default: _withCtx$5(() => [
-										_createVNode$6(_component_el_radio_button, { value: "design" }, {
-											default: _withCtx$5(() => [..._cache[44] || (_cache[44] = [_createTextVNode$2("设计", -1)])]),
-											_: 1
-										}),
-										_createVNode$6(_component_el_radio_button, {
-											value: "form",
-											disabled: !_unref$5(sampleSchema).length
-										}, {
-											default: _withCtx$5(() => [..._cache[45] || (_cache[45] = [_createTextVNode$2("表单", -1)])]),
-											_: 1
-										}, 8, ["disabled"]),
-										_createVNode$6(_component_el_radio_button, { value: "data" }, {
-											default: _withCtx$5(() => [..._cache[46] || (_cache[46] = [_createTextVNode$2("数据", -1)])]),
-											_: 1
-										})
-									]),
-									_: 1
-								}, 8, ["model-value"]),
-								_unref$5(sampleMode) !== "design" && !_unref$5(sampleSchema).length ? (_openBlock$6(), _createBlock$4(_component_el_tag, {
-									key: 0,
-									size: "small",
-									type: "info"
-								}, {
-									default: _withCtx$5(() => [..._cache[47] || (_cache[47] = [_createTextVNode$2("未声明 fields schema（meta.yaml fields:），仅数据模式", -1)])]),
-									_: 1
-								})) : _unref$5(sampleMode) === "design" && !_unref$5(sampleSchema).length ? (_openBlock$6(), _createBlock$4(_component_el_tag, {
-									key: 1,
-									size: "small",
-									type: "warning"
-								}, {
-									default: _withCtx$5(() => [..._cache[48] || (_cache[48] = [_createTextVNode$2("尚无字段，点「新增字段」开始设计", -1)])]),
-									_: 1
-								})) : _createCommentVNode$5("v-if", true),
-								_unref$5(sampleMode) === "design" ? (_openBlock$6(), _createElementBlock$5(_Fragment$3, { key: 2 }, [
-									_createVNode$6(_component_el_button, {
+								default: withCtx(() => [
+									createElementVNode("div", _hoisted_16$1, [createVNode(_component_el_button, {
 										size: "small",
-										type: "warning",
-										plain: "",
-										disabled: !_unref$5(canEdit),
-										onClick: openImportFromLibrary
+										icon: $setup.MagicStick,
+										disabled: !$setup.canEdit,
+										onClick: $setup.copyAiHintPrompt
 									}, {
-										default: _withCtx$5(() => [..._cache[49] || (_cache[49] = [_createTextVNode$2("从表单库导入", -1)])]),
+										default: withCtx(() => [..._cache[38] || (_cache[38] = [createTextVNode("复制生成提示词", -1)])]),
 										_: 1
-									}, 8, ["disabled"]),
-									_createVNode$6(_unref$5(FormHint), { detail: "拖拽 ≡ 调整顺序；保存写入 meta.yaml 的 fields:" }),
-									_createVNode$6(_component_el_button, {
-										size: "small",
-										type: "primary",
-										disabled: !_unref$5(canEdit),
-										class: "push-right",
-										onClick: _unref$5(saveFields)
-									}, {
-										default: _withCtx$5(() => [..._cache[50] || (_cache[50] = [_createTextVNode$2("保存字段定义", -1)])]),
-										_: 1
-									}, 8, ["disabled", "onClick"])
-								], 64)) : (_openBlock$6(), _createElementBlock$5(_Fragment$3, { key: 3 }, [
-									_createCommentVNode$5(" 表单/数据模式恒可保存（2026-11-24 #189）：设计只读的系统内容写 userData 覆盖层，「恢复默认」删覆盖即还原 "),
-									_unref$5(sampleOverridden) ? (_openBlock$6(), _createBlock$4(_component_el_tag, {
-										key: 0,
-										size: "small",
-										type: "warning"
-									}, {
-										default: _withCtx$5(() => [..._cache[51] || (_cache[51] = [_createTextVNode$2("已自定义", -1)])]),
-										_: 1
-									})) : _createCommentVNode$5("v-if", true),
-									_unref$5(sampleOverridden) ? (_openBlock$6(), _createBlock$4(_component_el_button, {
-										key: 1,
-										size: "small",
-										type: "warning",
-										plain: "",
-										onClick: resetSampleOverride
-									}, {
-										default: _withCtx$5(() => [..._cache[52] || (_cache[52] = [_createTextVNode$2("恢复默认", -1)])]),
-										_: 1
-									})) : _createCommentVNode$5("v-if", true),
-									_unref$5(sampleOverridden) ? (_openBlock$6(), _createBlock$4(_unref$5(FormHint), {
-										key: 2,
-										detail: "示例数据改动存于覆盖层（userData），不影响系统自带文件；恢复默认=删除覆盖"
-									}, {
-										default: _withCtx$5(() => [..._cache[53] || (_cache[53] = [_createTextVNode$2("示例数据已覆盖系统默认", -1)])]),
-										_: 1
-									})) : _createCommentVNode$5("v-if", true),
-									_createVNode$6(_component_el_button, {
-										size: "small",
-										type: "primary",
-										class: "push-right",
-										onClick: onSaveSample
-									}, {
-										default: _withCtx$5(() => [..._cache[54] || (_cache[54] = [_createTextVNode$2("保存", -1)])]),
+									}, 8, ["icon", "disabled"]), _cache[39] || (_cache[39] = createElementVNode("span", { class: "ai-hint-tip" }, "贴给 AI + 效果图/字段清单/Excel → 把返回的 YAML 粘到下方；留空则沿用内置判据", -1))]),
+									createVNode(_component_el_input, {
+										modelValue: $setup.form.aiHintText,
+										"onUpdate:modelValue": _cache[10] || (_cache[10] = ($event) => $setup.form.aiHintText = $event),
+										type: "textarea",
+										rows: 9,
+										disabled: !$setup.canEdit,
+										placeholder: "name: 一句话说清这个片段\nanchors:\n  - 效果图上能逐字核对的锚点\nexcelLabel: '制作标签正则|另一个'\navoid: 什么情况不要选本族\nsplitRules:\n  - 复合字段怎么拆"
+									}, null, 8, ["modelValue", "disabled"]),
+									$setup.aiHintError ? (openBlock(), createElementBlock("div", _hoisted_17, toDisplayString($setup.aiHintError), 1)) : createCommentVNode("v-if", true),
+									createVNode($setup["FormHint"], null, {
+										default: withCtx(() => [..._cache[40] || (_cache[40] = [createTextVNode("族级配置，族下所有版本共用，新建版本无需重填；字段名以版本 fields 为准（运行时自动读取最新版本）。版本差异由示例图承担，不写版本级规则；差异大到分不清时请拆成两个族", -1)])]),
 										_: 1
 									})
-								], 64))
-							]), _unref$5(sampleMode) === "design" ? (_openBlock$6(), _createBlock$4(_unref$5(FieldSchemaDesigner), {
-								key: 0,
-								modelValue: _unref$5(designFields),
-								"onUpdate:modelValue": _cache[16] || (_cache[16] = ($event) => _isRef$2(designFields) ? designFields.value = $event : null),
-								readonly: !_unref$5(canEdit),
-								controls: _unref$5(controlOptions)
-							}, null, 8, [
-								"modelValue",
-								"readonly",
-								"controls"
-							])) : _unref$5(sampleMode) === "form" && _unref$5(sampleSchema).length ? (_openBlock$6(), _createElementBlock$5("div", _hoisted_19, [_createVNode$6(SampleForm_default, {
-								modelValue: _unref$5(sampleObj),
-								"onUpdate:modelValue": _cache[17] || (_cache[17] = ($event) => _isRef$2(sampleObj) ? sampleObj.value = $event : null),
-								fields: _unref$5(sampleSchema)
-							}, null, 8, ["modelValue", "fields"])])) : (_openBlock$6(), _createBlock$4(_unref$5(CodeEditor), {
-								key: 2,
-								"model-value": _unref$5(sampleText),
-								path: `sample:${_unref$5(selected).data.path}`,
-								language: "yaml",
-								height: "calc(100% - 40px)",
-								"onUpdate:modelValue": _cache[18] || (_cache[18] = (v) => sampleText.value = v),
-								onSave: onSaveSample
-							}, null, 8, ["model-value", "path"]))]),
-							_: 1
-						})) : _createCommentVNode$5("v-if", true),
-						_unref$5(selected).kind === "version" ? (_openBlock$6(), _createBlock$4(_component_el_tab_pane, {
-							key: 1,
-							label: "预览",
-							name: "preview"
-						}, {
-							default: _withCtx$5(() => [_createElementVNode$4("div", _hoisted_20, [
-								_createCommentVNode$5(" 选片段/组合纯内存不落盘，设计只读也放开（2026-11-24 #189：不放开则打包版无法看组合效果） "),
-								_createVNode$6(_component_el_button, {
-									size: "small",
-									type: "primary",
-									plain: "",
-									onClick: _cache[19] || (_cache[19] = ($event) => composeOpen.value = true)
-								}, {
-									default: _withCtx$5(() => [..._cache[55] || (_cache[55] = [_createTextVNode$2("片段布局配置", -1)])]),
-									_: 1
-								}),
-								_createVNode$6(_unref$5(FormHint), { inline: "" }, {
-									default: _withCtx$5(() => [_createTextVNode$2("布局 " + _toDisplayString$5(_unref$5(composePlacements).length) + " 项 · 宿主模板：" + _toDisplayString$5(_unref$5(composeHostLabel)), 1)]),
-									_: 1
-								}),
-								_createVNode$6(_component_el_button, {
-									size: "small",
-									type: "success",
-									plain: "",
-									loading: _unref$5(previewing),
-									class: "push-right",
-									onClick: _unref$5(renderComposePreview)
-								}, {
-									default: _withCtx$5(() => [..._cache[56] || (_cache[56] = [_createTextVNode$2("刷新预览", -1)])]),
-									_: 1
-								}, 8, ["loading", "onClick"])
-							]), _unref$5(previewHtml) ? (_openBlock$6(), _createElementBlock$5("iframe", {
-								key: 0,
-								class: "preview",
-								srcdoc: _unref$5(previewHtml)
-							}, null, 8, _hoisted_21)) : (_openBlock$6(), _createBlock$4(_component_el_empty, {
-								key: 1,
-								description: "点「片段布局配置」选宿主模板与片段摆放；「刷新预览」为本版本单渲效果",
-								"image-size": 60
-							}))]),
-							_: 1
-						})) : _createCommentVNode$5("v-if", true),
-						_unref$5(selected).kind === "version" ? (_openBlock$6(), _createBlock$4(_component_el_tab_pane, {
-							key: 2,
-							label: "源码",
-							name: "source"
-						}, {
-							default: _withCtx$5(() => [_createElementVNode$4("div", _hoisted_22, [
-								_createVNode$6(_unref$5(FormHint), { detail: "在 njk 源码写 <link rel=\"stylesheet\" href=\"@root/css/xxx.css\"> 引入 css：@root/=当前来源根（系统自带或自定义，一般用这个）；@system/=系统根；@custom/=自定义根；./=当前版本目录。禁止 ..，外链会被跳过。内联 css 也可直接写在 <style> 内。" }, {
-									default: _withCtx$5(() => [..._cache[57] || (_cache[57] = [_createTextVNode$2("内联 css 也可写在 njk 的 <style> 内", -1)])]),
-									_: 1
-								}),
-								_createVNode$6(_component_el_button, {
-									size: "small",
-									type: "warning",
-									plain: "",
-									icon: _unref$5(MagicStick),
-									disabled: !_unref$5(canEdit),
-									class: "push-right",
-									onClick: _unref$5(formatSource)
-								}, {
-									default: _withCtx$5(() => [..._cache[58] || (_cache[58] = [_createTextVNode$2("格式化", -1)])]),
-									_: 1
-								}, 8, [
-									"icon",
-									"disabled",
-									"onClick"
 								]),
-								_createVNode$6(_component_el_button, {
-									size: "small",
-									type: "primary",
-									disabled: !_unref$5(canEdit),
-									class: "!ml-0",
-									onClick: _unref$5(saveSource)
+								_: 1
+							})) : createCommentVNode("v-if", true),
+							$setup.showForm.policy ? (openBlock(), createElementBlock(Fragment, { key: 3 }, [createVNode(_component_el_form_item, { label: "黑名单" }, {
+								default: withCtx(() => [createVNode(_component_el_select, {
+									modelValue: $setup.form.policyB,
+									"onUpdate:modelValue": _cache[11] || (_cache[11] = ($event) => $setup.form.policyB = $event),
+									multiple: "",
+									filterable: "",
+									clearable: "",
+									"collapse-tags": "",
+									disabled: !$setup.canEdit,
+									placeholder: "选择要排除的模板"
 								}, {
-									default: _withCtx$5(() => [..._cache[59] || (_cache[59] = [_createTextVNode$2("保存", -1)])]),
+									default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.templatePolicyOptions, (o) => {
+										return openBlock(), createBlock(_component_el_option, {
+											key: o.value,
+											value: o.value,
+											label: o.label
+										}, null, 8, ["value", "label"]);
+									}), 128))]),
 									_: 1
-								}, 8, ["disabled", "onClick"])
-							]), _createVNode$6(_unref$5(CodeEditor), {
-								"model-value": _unref$5(sourceText),
-								path: `source:${_unref$5(selected).data.path}`,
-								language: "njk",
-								readonly: !_unref$5(canEdit),
-								height: "calc(100% - 40px)",
-								"onUpdate:modelValue": _cache[20] || (_cache[20] = (v) => sourceText.value = v),
-								onSave: _unref$5(saveSource)
-							}, null, 8, [
-								"model-value",
-								"path",
-								"readonly",
-								"onSave"
-							])]),
-							_: 1
-						})) : _createCommentVNode$5("v-if", true),
-						_unref$5(selected).kind === "version" ? (_openBlock$6(), _createBlock$4(_component_el_tab_pane, {
-							key: 3,
-							label: "样式",
-							name: "style"
-						}, {
-							default: _withCtx$5(() => [_createElementVNode$4("div", _hoisted_23, [
-								_createVNode$6(_unref$5(FormHint), null, {
-									default: _withCtx$5(() => [..._cache[60] || (_cache[60] = [_createTextVNode$2("内联样式：保存至版本目录 style.css，渲染时最后注入（优先级最高）；外置 css 走左树 css 目录", -1)])]),
+								}, 8, ["modelValue", "disabled"]), createVNode($setup["FormHint"], null, {
+									default: withCtx(() => [..._cache[41] || (_cache[41] = [createTextVNode("命中的模板不可用；黑名单优先", -1)])]),
 									_: 1
-								}),
-								_createVNode$6(_component_el_button, {
-									size: "small",
-									type: "warning",
-									plain: "",
-									icon: _unref$5(MagicStick),
-									disabled: !_unref$5(canEdit),
-									class: "push-right",
-									onClick: _unref$5(formatStyle)
+								})]),
+								_: 1
+							}), createVNode(_component_el_form_item, { label: "白名单" }, {
+								default: withCtx(() => [createVNode(_component_el_select, {
+									modelValue: $setup.form.policyW,
+									"onUpdate:modelValue": _cache[12] || (_cache[12] = ($event) => $setup.form.policyW = $event),
+									multiple: "",
+									filterable: "",
+									clearable: "",
+									"collapse-tags": "",
+									disabled: !$setup.canEdit,
+									placeholder: "为空 = 全部模板可用"
 								}, {
-									default: _withCtx$5(() => [..._cache[61] || (_cache[61] = [_createTextVNode$2("格式化", -1)])]),
+									default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.templatePolicyOptions, (o) => {
+										return openBlock(), createBlock(_component_el_option, {
+											key: o.value,
+											value: o.value,
+											label: o.label
+										}, null, 8, ["value", "label"]);
+									}), 128))]),
 									_: 1
-								}, 8, [
-									"icon",
-									"disabled",
-									"onClick"
-								]),
-								_createVNode$6(_component_el_button, {
-									size: "small",
-									type: "primary",
-									disabled: !_unref$5(canEdit),
-									class: "!ml-0",
-									onClick: _unref$5(saveStyle)
-								}, {
-									default: _withCtx$5(() => [..._cache[62] || (_cache[62] = [_createTextVNode$2("保存", -1)])]),
+								}, 8, ["modelValue", "disabled"]), createVNode($setup["FormHint"], null, {
+									default: withCtx(() => [..._cache[42] || (_cache[42] = [createTextVNode("非空只允许名单内；版本可追加允许族排除项", -1)])]),
 									_: 1
-								}, 8, ["disabled", "onClick"])
-							]), _createVNode$6(_unref$5(CodeEditor), {
-								"model-value": _unref$5(styleText),
-								path: `style:${_unref$5(selected).data.path}`,
-								language: "css",
-								readonly: !_unref$5(canEdit),
-								height: "calc(100% - 40px)",
-								"onUpdate:modelValue": _cache[21] || (_cache[21] = (v) => styleText.value = v),
-								onSave: _unref$5(saveStyle)
-							}, null, 8, [
-								"model-value",
-								"path",
-								"readonly",
-								"onSave"
-							])]),
-							_: 1
-						})) : _createCommentVNode$5("v-if", true)
-					]),
-					_: 1
-				}, 8, ["modelValue"])], 2112))])]),
-				_createCommentVNode$5(" 右键菜单 "),
-				(_openBlock$6(), _createBlock$4(_Teleport, { to: "body" }, [_unref$5(menu) ? (_openBlock$6(), _createElementBlock$5("div", {
-					key: 0,
-					class: "ctx-menu",
-					style: _normalizeStyle({
-						left: `${_unref$5(menu).x}px`,
-						top: `${_unref$5(menu).y}px`
-					})
-				}, [(_openBlock$6(true), _createElementBlock$5(_Fragment$3, null, _renderList$3(_unref$5(menuItems), (item) => {
-					return _openBlock$6(), _createElementBlock$5("div", {
-						key: item.key,
-						class: _normalizeClass$1(["ctx-item", { danger: item.danger }]),
-						onClick: _withModifiers$1(($event) => _unref$5(onMenu)(item.key), ["stop"])
-					}, _toDisplayString$5(item.label), 11, _hoisted_24);
-				}), 128))], 4)) : _createCommentVNode$5("v-if", true)])),
-				_createCommentVNode$5(" 另存为弹框（R24；状态与确认逻辑在 useSaveAs 域） "),
-				_createVNode$6(SaveAsDialog_default, {
-					state: _unref$5(saveAsState),
-					"target-options": _unref$5(saveAsTargetOptions),
-					"css-dirs": _unref$5(allCssDirs),
-					onConfirm: _unref$5(confirmSaveAs)
-				}, null, 8, [
-					"state",
-					"target-options",
-					"css-dirs",
-					"onConfirm"
-				]),
-				_createVNode$6(CodeNameDialog_default, {
-					state: _unref$5(codeNameState),
-					onConfirm: _unref$5(confirmCodeName),
-					onCancel: _unref$5(cancelCodeName)
-				}, null, 8, [
-					"state",
-					"onConfirm",
-					"onCancel"
-				]),
-				_createCommentVNode$5(" 从表单库导入弹框（plans/13 阶段 D）：列出表单库定义，选中后物化展开写入设计器 "),
-				_createVNode$6(_component_el_dialog, {
-					modelValue: _unref$5(importOpen),
-					"onUpdate:modelValue": _cache[25] || (_cache[25] = ($event) => _isRef$2(importOpen) ? importOpen.value = $event : null),
-					title: "从表单库导入",
-					width: "640px",
-					"close-on-click-modal": false,
-					"close-on-press-escape": false
-				}, {
-					footer: _withCtx$5(() => [_createVNode$6(_component_el_button, { onClick: _cache[24] || (_cache[24] = ($event) => importOpen.value = false) }, {
-						default: _withCtx$5(() => [..._cache[64] || (_cache[64] = [_createTextVNode$2("取消", -1)])]),
-						_: 1
-					}), _createVNode$6(_component_el_button, {
-						type: "primary",
-						onClick: onImportConfirm
-					}, {
-						default: _withCtx$5(() => [..._cache[65] || (_cache[65] = [_createTextVNode$2("导入", -1)])]),
-						_: 1
-					})]),
-					default: _withCtx$5(() => [_withDirectives$1((_openBlock$6(), _createBlock$4(_component_el_table, {
-						data: _unref$5(importForms),
-						size: "small",
-						height: "320px",
-						"highlight-current-row": "",
-						onCurrentChange: _cache[23] || (_cache[23] = (row) => importSel.value = row)
-					}, {
-						default: _withCtx$5(() => [
-							_createVNode$6(_component_el_table_column, {
-								prop: "name",
-								label: "表单名称",
-								"min-width": "160",
-								"show-overflow-tooltip": ""
-							}),
-							_createVNode$6(_component_el_table_column, {
-								prop: "description",
-								label: "描述",
-								"min-width": "160",
-								"show-overflow-tooltip": ""
-							}, {
-								default: _withCtx$5(({ row }) => [row.description ? (_openBlock$6(), _createElementBlock$5("span", _hoisted_25, _toDisplayString$5(row.description), 1)) : (_openBlock$6(), _createElementBlock$5("span", _hoisted_26, "—"))]),
+								})]),
 								_: 1
-							}),
-							_createVNode$6(_component_el_table_column, {
-								label: "字段数",
-								width: "80",
-								align: "center"
+							})], 64)) : createCommentVNode("v-if", true),
+							$setup.showForm.version ? (openBlock(), createBlock(_component_el_form_item, {
+								key: 4,
+								label: "版本目录名"
 							}, {
-								default: _withCtx$5(({ row }) => [_createTextVNode$2(_toDisplayString$5((row.fields ?? []).length), 1)]),
+								default: withCtx(() => [createVNode(_component_el_input, {
+									"model-value": $setup.versionDirLabel,
+									disabled: ""
+								}, null, 8, ["model-value"]), createVNode($setup["FormHint"], null, {
+									default: withCtx(() => [..._cache[43] || (_cache[43] = [createTextVNode("直接回显真实目录名，default / v1 各自独立", -1)])]),
+									_: 1
+								})]),
 								_: 1
-							}),
-							_createVNode$6(_component_el_table_column, {
-								label: "引用控件",
-								width: "90",
-								align: "center"
+							})) : createCommentVNode("v-if", true),
+							$setup.showForm.version ? (openBlock(), createBlock(_component_el_form_item, {
+								key: 5,
+								label: "变更说明"
 							}, {
-								default: _withCtx$5(({ row }) => [_createTextVNode$2(_toDisplayString$5((row.controlsUsed ?? []).length), 1)]),
+								default: withCtx(() => [createVNode(_component_el_input, {
+									modelValue: $setup.form.changelog,
+									"onUpdate:modelValue": _cache[13] || (_cache[13] = ($event) => $setup.form.changelog = $event),
+									type: "textarea",
+									rows: 2,
+									disabled: !$setup.canEdit
+								}, null, 8, ["modelValue", "disabled"])]),
 								_: 1
-							}),
-							_createVNode$6(_component_el_table_column, {
-								label: "更新时间",
-								width: "150"
-							}, {
-								default: _withCtx$5(({ row }) => [_createVNode$6(_unref$5(TimeText), { value: row.updatedAt }, null, 8, ["value"])]),
-								_: 1
-							})
+							})) : createCommentVNode("v-if", true)
 						]),
 						_: 1
-					}, 8, ["data"])), [[_directive_loading, _unref$5(importLoading)]]), _createVNode$6(_unref$5(FormHint), { inline: "" }, {
-						default: _withCtx$5(() => [..._cache[63] || (_cache[63] = [_createTextVNode$2("导入会把复合控件引用物化展开为普通字段（meta.yaml 不携带引用）；已有字段将被覆盖前会二次确认", -1)])]),
-						_: 1
-					})]),
+					})) : (openBlock(), createBlock($setup["CodeEditor"], {
+						key: 1,
+						"model-value": $setup.metaText,
+						path: `meta:${$setup.selected.data.path}`,
+						language: "yaml",
+						readonly: !$setup.canEdit,
+						height: "calc(100% - 40px)",
+						"onUpdate:modelValue": _cache[14] || (_cache[14] = (v) => $setup.metaText = v),
+						onSave: $setup.saveMeta
+					}, null, 8, [
+						"model-value",
+						"path",
+						"readonly",
+						"onSave"
+					]))]),
 					_: 1
-				}, 8, ["modelValue"]),
-				_createCommentVNode$5(" placement 独立数据编辑（Q12；#200 双 tab：表单/JSON 统一组件） "),
-				_createVNode$6(PlacementDataDialog_default, {
-					open: _unref$5(placementData).open,
-					fields: _unref$5(placementData).fields,
-					data: _unref$5(placementData).data,
-					"onUpdate:open": _cache[26] || (_cache[26] = (v) => _unref$5(placementData).open = v),
-					onSave: _unref$5(savePlacementData)
-				}, null, 8, [
-					"open",
-					"fields",
-					"data",
-					"onSave"
-				]),
-				_createCommentVNode$5(" 统一组装弹框（2026-11-25 三场景整合：template/fragment 外部受控，复用 ComposeDialog） "),
-				_createVNode$6(ComposeDialog_default, {
-					visible: _unref$5(composeOpen),
-					scene: _unref$5(selected)?.data.cat === "fragment" ? "fragment" : "template",
-					title: "片段布局配置",
-					slots: _unref$5(composeSlotDefs),
-					"fragment-options": _unref$5(composeFragmentOptions),
-					placements: _unref$5(composePlacements),
-					"preview-html": _unref$5(previewHtml),
-					"onUpdate:visible": _cache[28] || (_cache[28] = (v) => {
-						composeOpen.value = v;
-						if (!v) _unref$5(closeComposeDialog)();
-					}),
-					"onUpdate:placements": _cache[29] || (_cache[29] = (v) => composePlacements.value = v),
-					onEditData: _unref$5(openPlacementData),
-					onConfirm: _unref$5(closeComposeDialog),
-					onExport: onComposeExport,
-					onCopy: onComposeCopy
+				}),
+				$setup.selected.kind === "version" ? (openBlock(), createBlock(_component_el_tab_pane, {
+					key: 0,
+					label: "示例数据",
+					name: "sample"
 				}, {
-					"selector-extra": _withCtx$5(() => [_unref$5(selected)?.data.cat === "fragment" ? (_openBlock$6(), _createElementBlock$5("div", _hoisted_27, [_createVNode$6(_unref$5(FormHint), { inline: "" }, {
-						default: _withCtx$5(() => [..._cache[66] || (_cache[66] = [_createTextVNode$2("宿主模板", -1)])]),
-						_: 1
-					}), _createVNode$6(_component_el_select, {
-						size: "small",
-						filterable: "",
-						style: { "width": "300px" },
-						"model-value": _unref$5(composeTemplate),
-						placeholder: "选择宿主模板（组合预览）",
-						"onUpdate:modelValue": _cache[27] || (_cache[27] = (v) => {
-							composeTemplate.value = v;
-							_unref$5(onHostTemplateChange)(v);
-						})
-					}, {
-						default: _withCtx$5(() => [(_openBlock$6(true), _createElementBlock$5(_Fragment$3, null, _renderList$3(_unref$5(hostTemplateOptions), (t) => {
-							return _openBlock$6(), _createBlock$4(_component_el_option, {
-								key: t.id,
-								value: t.id,
-								label: t.label
-							}, null, 8, ["value", "label"]);
-						}), 128))]),
-						_: 1
-					}, 8, ["model-value"])])) : (_openBlock$6(), _createElementBlock$5("div", _hoisted_28, [_createVNode$6(_unref$5(FormHint), { inline: "" }, {
-						default: _withCtx$5(() => [..._cache[67] || (_cache[67] = [_createTextVNode$2("拖入片段布局（拖拽 ≡ 区块内排序），模板 css + 片段 css 就近合并看真实效果；片段始终使用示例数据", -1)])]),
-						_: 1
-					})]))]),
+					default: withCtx(() => [createElementVNode("div", _hoisted_18, [
+						createVNode(_component_el_radio_group, {
+							"model-value": $setup.sampleMode,
+							size: "small",
+							class: "flex-nowrap",
+							onChange: _cache[15] || (_cache[15] = (m) => $setup.switchSampleMode(m))
+						}, {
+							default: withCtx(() => [
+								createVNode(_component_el_radio_button, { value: "design" }, {
+									default: withCtx(() => [..._cache[44] || (_cache[44] = [createTextVNode("设计", -1)])]),
+									_: 1
+								}),
+								createVNode(_component_el_radio_button, {
+									value: "form",
+									disabled: !$setup.sampleSchema.length
+								}, {
+									default: withCtx(() => [..._cache[45] || (_cache[45] = [createTextVNode("表单", -1)])]),
+									_: 1
+								}, 8, ["disabled"]),
+								createVNode(_component_el_radio_button, { value: "data" }, {
+									default: withCtx(() => [..._cache[46] || (_cache[46] = [createTextVNode("数据", -1)])]),
+									_: 1
+								})
+							]),
+							_: 1
+						}, 8, ["model-value"]),
+						$setup.sampleMode !== "design" && !$setup.sampleSchema.length ? (openBlock(), createBlock(_component_el_tag, {
+							key: 0,
+							size: "small",
+							type: "info"
+						}, {
+							default: withCtx(() => [..._cache[47] || (_cache[47] = [createTextVNode("未声明 fields schema（meta.yaml fields:），仅数据模式", -1)])]),
+							_: 1
+						})) : $setup.sampleMode === "design" && !$setup.sampleSchema.length ? (openBlock(), createBlock(_component_el_tag, {
+							key: 1,
+							size: "small",
+							type: "warning"
+						}, {
+							default: withCtx(() => [..._cache[48] || (_cache[48] = [createTextVNode("尚无字段，点「新增字段」开始设计", -1)])]),
+							_: 1
+						})) : createCommentVNode("v-if", true),
+						$setup.sampleMode === "design" ? (openBlock(), createElementBlock(Fragment, { key: 2 }, [
+							createVNode(_component_el_button, {
+								size: "small",
+								type: "warning",
+								plain: "",
+								disabled: !$setup.canEdit,
+								onClick: $setup.openImportFromLibrary
+							}, {
+								default: withCtx(() => [..._cache[49] || (_cache[49] = [createTextVNode("从表单库导入", -1)])]),
+								_: 1
+							}, 8, ["disabled"]),
+							createVNode($setup["FormHint"], { detail: "拖拽 ≡ 调整顺序；保存写入 meta.yaml 的 fields:" }),
+							createVNode(_component_el_button, {
+								size: "small",
+								type: "primary",
+								disabled: !$setup.canEdit,
+								class: "push-right",
+								onClick: $setup.saveFields
+							}, {
+								default: withCtx(() => [..._cache[50] || (_cache[50] = [createTextVNode("保存字段定义", -1)])]),
+								_: 1
+							}, 8, ["disabled", "onClick"])
+						], 64)) : (openBlock(), createElementBlock(Fragment, { key: 3 }, [
+							createCommentVNode(" 表单/数据模式恒可保存（2026-11-24 #189）：设计只读的系统内容写 userData 覆盖层，「恢复默认」删覆盖即还原 "),
+							$setup.sampleOverridden ? (openBlock(), createBlock(_component_el_tag, {
+								key: 0,
+								size: "small",
+								type: "warning"
+							}, {
+								default: withCtx(() => [..._cache[51] || (_cache[51] = [createTextVNode("已自定义", -1)])]),
+								_: 1
+							})) : createCommentVNode("v-if", true),
+							$setup.sampleOverridden ? (openBlock(), createBlock(_component_el_button, {
+								key: 1,
+								size: "small",
+								type: "warning",
+								plain: "",
+								onClick: $setup.resetSampleOverride
+							}, {
+								default: withCtx(() => [..._cache[52] || (_cache[52] = [createTextVNode("恢复默认", -1)])]),
+								_: 1
+							})) : createCommentVNode("v-if", true),
+							$setup.sampleOverridden ? (openBlock(), createBlock($setup["FormHint"], {
+								key: 2,
+								detail: "示例数据改动存于覆盖层（userData），不影响系统自带文件；恢复默认=删除覆盖"
+							}, {
+								default: withCtx(() => [..._cache[53] || (_cache[53] = [createTextVNode("示例数据已覆盖系统默认", -1)])]),
+								_: 1
+							})) : createCommentVNode("v-if", true),
+							createVNode(_component_el_button, {
+								size: "small",
+								type: "primary",
+								class: "push-right",
+								onClick: $setup.onSaveSample
+							}, {
+								default: withCtx(() => [..._cache[54] || (_cache[54] = [createTextVNode("保存", -1)])]),
+								_: 1
+							})
+						], 64))
+					]), $setup.sampleMode === "design" ? (openBlock(), createBlock($setup["FieldSchemaDesigner"], {
+						key: 0,
+						modelValue: $setup.designFields,
+						"onUpdate:modelValue": _cache[16] || (_cache[16] = ($event) => $setup.designFields = $event),
+						readonly: !$setup.canEdit,
+						controls: $setup.controlOptions
+					}, null, 8, [
+						"modelValue",
+						"readonly",
+						"controls"
+					])) : $setup.sampleMode === "form" && $setup.sampleSchema.length ? (openBlock(), createElementBlock("div", _hoisted_19, [createVNode($setup["SampleForm"], {
+						modelValue: $setup.sampleObj,
+						"onUpdate:modelValue": _cache[17] || (_cache[17] = ($event) => $setup.sampleObj = $event),
+						fields: $setup.sampleSchema
+					}, null, 8, ["modelValue", "fields"])])) : (openBlock(), createBlock($setup["CodeEditor"], {
+						key: 2,
+						"model-value": $setup.sampleText,
+						path: `sample:${$setup.selected.data.path}`,
+						language: "yaml",
+						height: "calc(100% - 40px)",
+						"onUpdate:modelValue": _cache[18] || (_cache[18] = (v) => $setup.sampleText = v),
+						onSave: $setup.onSaveSample
+					}, null, 8, ["model-value", "path"]))]),
 					_: 1
-				}, 8, [
-					"visible",
-					"scene",
-					"slots",
-					"fragment-options",
-					"placements",
-					"preview-html",
-					"onEditData",
-					"onConfirm"
-				])
-			]);
-		};
-	}
-}), [["__scopeId", "data-v-3b8ae152"]]);
+				})) : createCommentVNode("v-if", true),
+				$setup.selected.kind === "version" ? (openBlock(), createBlock(_component_el_tab_pane, {
+					key: 1,
+					label: "预览",
+					name: "preview"
+				}, {
+					default: withCtx(() => [createElementVNode("div", _hoisted_20, [
+						createCommentVNode(" 选片段/组合纯内存不落盘，设计只读也放开（2026-11-24 #189：不放开则打包版无法看组合效果） "),
+						createVNode(_component_el_button, {
+							size: "small",
+							type: "primary",
+							plain: "",
+							onClick: _cache[19] || (_cache[19] = ($event) => $setup.composeOpen = true)
+						}, {
+							default: withCtx(() => [..._cache[55] || (_cache[55] = [createTextVNode("片段布局配置", -1)])]),
+							_: 1
+						}),
+						createVNode($setup["FormHint"], { inline: "" }, {
+							default: withCtx(() => [createTextVNode("布局 " + toDisplayString($setup.composePlacements.length) + " 项 · 宿主模板：" + toDisplayString($setup.composeHostLabel), 1)]),
+							_: 1
+						}),
+						createVNode(_component_el_button, {
+							size: "small",
+							type: "success",
+							plain: "",
+							loading: $setup.previewing,
+							class: "push-right",
+							onClick: $setup.renderComposePreview
+						}, {
+							default: withCtx(() => [..._cache[56] || (_cache[56] = [createTextVNode("刷新预览", -1)])]),
+							_: 1
+						}, 8, ["loading", "onClick"])
+					]), $setup.previewHtml ? (openBlock(), createElementBlock("iframe", {
+						key: 0,
+						class: "preview",
+						srcdoc: $setup.previewHtml
+					}, null, 8, _hoisted_21)) : (openBlock(), createBlock(_component_el_empty, {
+						key: 1,
+						description: "点「片段布局配置」选宿主模板与片段摆放；「刷新预览」为本版本单渲效果",
+						"image-size": 60
+					}))]),
+					_: 1
+				})) : createCommentVNode("v-if", true),
+				$setup.selected.kind === "version" ? (openBlock(), createBlock(_component_el_tab_pane, {
+					key: 2,
+					label: "源码",
+					name: "source"
+				}, {
+					default: withCtx(() => [createElementVNode("div", _hoisted_22, [
+						createVNode($setup["FormHint"], { detail: "在 njk 源码写 <link rel=\"stylesheet\" href=\"@root/css/xxx.css\"> 引入 css：@root/=当前来源根（系统自带或自定义，一般用这个）；@system/=系统根；@custom/=自定义根；./=当前版本目录。禁止 ..，外链会被跳过。内联 css 也可直接写在 <style> 内。" }, {
+							default: withCtx(() => [..._cache[57] || (_cache[57] = [createTextVNode("内联 css 也可写在 njk 的 <style> 内", -1)])]),
+							_: 1
+						}),
+						createVNode(_component_el_button, {
+							size: "small",
+							type: "warning",
+							plain: "",
+							icon: $setup.MagicStick,
+							disabled: !$setup.canEdit,
+							class: "push-right",
+							onClick: $setup.formatSource
+						}, {
+							default: withCtx(() => [..._cache[58] || (_cache[58] = [createTextVNode("格式化", -1)])]),
+							_: 1
+						}, 8, [
+							"icon",
+							"disabled",
+							"onClick"
+						]),
+						createVNode(_component_el_button, {
+							size: "small",
+							type: "primary",
+							disabled: !$setup.canEdit,
+							class: "!ml-0",
+							onClick: $setup.saveSource
+						}, {
+							default: withCtx(() => [..._cache[59] || (_cache[59] = [createTextVNode("保存", -1)])]),
+							_: 1
+						}, 8, ["disabled", "onClick"])
+					]), createVNode($setup["CodeEditor"], {
+						"model-value": $setup.sourceText,
+						path: `source:${$setup.selected.data.path}`,
+						language: "njk",
+						readonly: !$setup.canEdit,
+						height: "calc(100% - 40px)",
+						"onUpdate:modelValue": _cache[20] || (_cache[20] = (v) => $setup.sourceText = v),
+						onSave: $setup.saveSource
+					}, null, 8, [
+						"model-value",
+						"path",
+						"readonly",
+						"onSave"
+					])]),
+					_: 1
+				})) : createCommentVNode("v-if", true),
+				$setup.selected.kind === "version" ? (openBlock(), createBlock(_component_el_tab_pane, {
+					key: 3,
+					label: "样式",
+					name: "style"
+				}, {
+					default: withCtx(() => [createElementVNode("div", _hoisted_23, [
+						createVNode($setup["FormHint"], null, {
+							default: withCtx(() => [..._cache[60] || (_cache[60] = [createTextVNode("内联样式：保存至版本目录 style.css，渲染时最后注入（优先级最高）；外置 css 走左树 css 目录", -1)])]),
+							_: 1
+						}),
+						createVNode(_component_el_button, {
+							size: "small",
+							type: "warning",
+							plain: "",
+							icon: $setup.MagicStick,
+							disabled: !$setup.canEdit,
+							class: "push-right",
+							onClick: $setup.formatStyle
+						}, {
+							default: withCtx(() => [..._cache[61] || (_cache[61] = [createTextVNode("格式化", -1)])]),
+							_: 1
+						}, 8, [
+							"icon",
+							"disabled",
+							"onClick"
+						]),
+						createVNode(_component_el_button, {
+							size: "small",
+							type: "primary",
+							disabled: !$setup.canEdit,
+							class: "!ml-0",
+							onClick: $setup.saveStyle
+						}, {
+							default: withCtx(() => [..._cache[62] || (_cache[62] = [createTextVNode("保存", -1)])]),
+							_: 1
+						}, 8, ["disabled", "onClick"])
+					]), createVNode($setup["CodeEditor"], {
+						"model-value": $setup.styleText,
+						path: `style:${$setup.selected.data.path}`,
+						language: "css",
+						readonly: !$setup.canEdit,
+						height: "calc(100% - 40px)",
+						"onUpdate:modelValue": _cache[21] || (_cache[21] = (v) => $setup.styleText = v),
+						onSave: $setup.saveStyle
+					}, null, 8, [
+						"model-value",
+						"path",
+						"readonly",
+						"onSave"
+					])]),
+					_: 1
+				})) : createCommentVNode("v-if", true)
+			]),
+			_: 1
+		}, 8, ["modelValue"])], 2112))])]),
+		createCommentVNode(" 右键菜单 "),
+		(openBlock(), createBlock(Teleport, { to: "body" }, [$setup.menu ? (openBlock(), createElementBlock("div", {
+			key: 0,
+			class: "ctx-menu",
+			style: normalizeStyle({
+				left: `${$setup.menu.x}px`,
+				top: `${$setup.menu.y}px`
+			})
+		}, [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.menuItems, (item) => {
+			return openBlock(), createElementBlock("div", {
+				key: item.key,
+				class: normalizeClass(["ctx-item", { danger: item.danger }]),
+				onClick: withModifiers(($event) => $setup.onMenu(item.key), ["stop"])
+			}, toDisplayString(item.label), 11, _hoisted_24);
+		}), 128))], 4)) : createCommentVNode("v-if", true)])),
+		createCommentVNode(" 另存为弹框（R24；状态与确认逻辑在 useSaveAs 域） "),
+		createVNode($setup["SaveAsDialog"], {
+			state: $setup.saveAsState,
+			"target-options": $setup.saveAsTargetOptions,
+			"css-dirs": $setup.allCssDirs,
+			onConfirm: $setup.confirmSaveAs
+		}, null, 8, [
+			"state",
+			"target-options",
+			"css-dirs",
+			"onConfirm"
+		]),
+		createVNode($setup["CodeNameDialog"], {
+			state: $setup.codeNameState,
+			onConfirm: $setup.confirmCodeName,
+			onCancel: $setup.cancelCodeName
+		}, null, 8, [
+			"state",
+			"onConfirm",
+			"onCancel"
+		]),
+		createCommentVNode(" 从表单库导入弹框（plans/13 阶段 D）：列出表单库定义，选中后物化展开写入设计器 "),
+		createVNode(_component_el_dialog, {
+			modelValue: $setup.importOpen,
+			"onUpdate:modelValue": _cache[25] || (_cache[25] = ($event) => $setup.importOpen = $event),
+			title: "从表单库导入",
+			width: "640px",
+			"close-on-click-modal": false,
+			"close-on-press-escape": false
+		}, {
+			footer: withCtx(() => [createVNode(_component_el_button, { onClick: _cache[24] || (_cache[24] = ($event) => $setup.importOpen = false) }, {
+				default: withCtx(() => [..._cache[64] || (_cache[64] = [createTextVNode("取消", -1)])]),
+				_: 1
+			}), createVNode(_component_el_button, {
+				type: "primary",
+				onClick: $setup.onImportConfirm
+			}, {
+				default: withCtx(() => [..._cache[65] || (_cache[65] = [createTextVNode("导入", -1)])]),
+				_: 1
+			})]),
+			default: withCtx(() => [withDirectives((openBlock(), createBlock(_component_el_table, {
+				data: $setup.importForms,
+				size: "small",
+				height: "320px",
+				"highlight-current-row": "",
+				onCurrentChange: _cache[23] || (_cache[23] = (row) => $setup.importSel = row)
+			}, {
+				default: withCtx(() => [
+					createVNode(_component_el_table_column, {
+						prop: "name",
+						label: "表单名称",
+						"min-width": "160",
+						"show-overflow-tooltip": ""
+					}),
+					createVNode(_component_el_table_column, {
+						prop: "description",
+						label: "描述",
+						"min-width": "160",
+						"show-overflow-tooltip": ""
+					}, {
+						default: withCtx(({ row }) => [row.description ? (openBlock(), createElementBlock("span", _hoisted_25, toDisplayString(row.description), 1)) : (openBlock(), createElementBlock("span", _hoisted_26, "—"))]),
+						_: 1
+					}),
+					createVNode(_component_el_table_column, {
+						label: "字段数",
+						width: "80",
+						align: "center"
+					}, {
+						default: withCtx(({ row }) => [createTextVNode(toDisplayString((row.fields ?? []).length), 1)]),
+						_: 1
+					}),
+					createVNode(_component_el_table_column, {
+						label: "引用控件",
+						width: "90",
+						align: "center"
+					}, {
+						default: withCtx(({ row }) => [createTextVNode(toDisplayString((row.controlsUsed ?? []).length), 1)]),
+						_: 1
+					}),
+					createVNode(_component_el_table_column, {
+						label: "更新时间",
+						width: "150"
+					}, {
+						default: withCtx(({ row }) => [createVNode($setup["TimeText"], { value: row.updatedAt }, null, 8, ["value"])]),
+						_: 1
+					})
+				]),
+				_: 1
+			}, 8, ["data"])), [[_directive_loading, $setup.importLoading]]), createVNode($setup["FormHint"], { inline: "" }, {
+				default: withCtx(() => [..._cache[63] || (_cache[63] = [createTextVNode("导入会把复合控件引用物化展开为普通字段（meta.yaml 不携带引用）；已有字段将被覆盖前会二次确认", -1)])]),
+				_: 1
+			})]),
+			_: 1
+		}, 8, ["modelValue"]),
+		createCommentVNode(" placement 独立数据编辑（Q12；#200 双 tab：表单/JSON 统一组件） "),
+		createVNode($setup["PlacementDataDialog"], {
+			open: $setup.placementData.open,
+			fields: $setup.placementData.fields,
+			data: $setup.placementData.data,
+			"onUpdate:open": _cache[26] || (_cache[26] = (v) => $setup.placementData.open = v),
+			onSave: $setup.savePlacementData
+		}, null, 8, [
+			"open",
+			"fields",
+			"data",
+			"onSave"
+		]),
+		createCommentVNode(" 统一组装弹框（2026-11-25 三场景整合：template/fragment 外部受控，复用 ComposeDialog） "),
+		createVNode($setup["ComposeDialog"], {
+			visible: $setup.composeOpen,
+			scene: $setup.selected?.data.cat === "fragment" ? "fragment" : "template",
+			title: "片段布局配置",
+			slots: $setup.composeSlotDefs,
+			"fragment-options": $setup.composeFragmentOptions,
+			placements: $setup.composePlacements,
+			"preview-html": $setup.previewHtml,
+			"onUpdate:visible": _cache[28] || (_cache[28] = (v) => {
+				$setup.composeOpen = v;
+				if (!v) $setup.closeComposeDialog();
+			}),
+			"onUpdate:placements": _cache[29] || (_cache[29] = (v) => $setup.composePlacements = v),
+			onEditData: $setup.openPlacementData,
+			onConfirm: $setup.closeComposeDialog,
+			onExport: $setup.onComposeExport,
+			onCopy: $setup.onComposeCopy
+		}, {
+			"selector-extra": withCtx(() => [$setup.selected?.data.cat === "fragment" ? (openBlock(), createElementBlock("div", _hoisted_27, [createVNode($setup["FormHint"], { inline: "" }, {
+				default: withCtx(() => [..._cache[66] || (_cache[66] = [createTextVNode("宿主模板", -1)])]),
+				_: 1
+			}), createVNode(_component_el_select, {
+				size: "small",
+				filterable: "",
+				style: { "width": "300px" },
+				"model-value": $setup.composeTemplate,
+				placeholder: "选择宿主模板（组合预览）",
+				"onUpdate:modelValue": _cache[27] || (_cache[27] = (v) => {
+					$setup.composeTemplate = v;
+					$setup.onHostTemplateChange(v);
+				})
+			}, {
+				default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.hostTemplateOptions, (t) => {
+					return openBlock(), createBlock(_component_el_option, {
+						key: t.id,
+						value: t.id,
+						label: t.label
+					}, null, 8, ["value", "label"]);
+				}), 128))]),
+				_: 1
+			}, 8, ["model-value"])])) : (openBlock(), createElementBlock("div", _hoisted_28, [createVNode($setup["FormHint"], { inline: "" }, {
+				default: withCtx(() => [..._cache[67] || (_cache[67] = [createTextVNode("拖入片段布局（拖拽 ≡ 区块内排序），模板 css + 片段 css 就近合并看真实效果；片段始终使用示例数据", -1)])]),
+				_: 1
+			})]))]),
+			_: 1
+		}, 8, [
+			"visible",
+			"scene",
+			"slots",
+			"fragment-options",
+			"placements",
+			"preview-html",
+			"onEditData",
+			"onConfirm"
+		])
+	]);
+}
+var ContentManagePage_default = /*#__PURE__*/ _plugin_vue_export_helper_default(ContentManagePage_vue_vue_type_script_setup_true_lang_default, [
+	["render", _sfc_render$6],
+	["__scopeId", "data-v-7dd27a17"],
+	["__file", "D:/workspace/code/sshk-tools/tools/edm-studio/src/renderer/pages/ContentManagePage.vue"]
+]);
 // tools/edm-studio/src/renderer/pages/MailsPage.vue?vue&type=script&setup=true&lang.ts
 init_tool_api();
 var { withAsyncContext: _withAsyncContext, defineComponent: _defineComponent$5 } = window.SSHK;
-var { unref: _unref$4, createElementVNode: _createElementVNode$3, resolveComponent: _resolveComponent$3, withKeys: _withKeys, createVNode: _createVNode$5, withCtx: _withCtx$4, renderList: _renderList$2, Fragment: _Fragment$2, openBlock: _openBlock$5, createElementBlock: _createElementBlock$4, createBlock: _createBlock$3, createTextVNode: _createTextVNode$1, toDisplayString: _toDisplayString$4, createCommentVNode: _createCommentVNode$4, isRef: _isRef$1 } = window.SSHK;
-var _hoisted_1$4 = { class: "f-item" };
-var _hoisted_2$4 = { class: "f-item" };
-var _hoisted_3$3 = { class: "f-item" };
-var _hoisted_4$3 = { class: "f-item" };
-var _hoisted_5$3 = { class: "muted" };
-var _hoisted_6$3 = { class: "muted" };
-var _hoisted_7$3 = { class: "muted" };
-var _hoisted_8$2 = { class: "muted" };
-// tools/edm-studio/src/renderer/pages/MailsPage.vue
-var MailsPage_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @__PURE__ */ _defineComponent$5({
+/**
+* 邮件管理页（2026-11-25 重构）：
+* 表格 9 列（邮件名/操作固定列），行操作 6 项（内联 分享/编辑/组装，更多 导出/另存为/删除）。
+* 新增/编辑只填邮件名（去分步），确认后新邮件自动进组装弹框（Q3）；组装/预览/导出/复制统一走 ComposeDialog。
+* 分享：顶层=所有列表项（root=outputs），行级=每封独立 root（Q5）；分享状态区分顶层/行级并可复制链接。
+* 导出四形态+截图：template（模板源码）/assembled/inlined/final/screenshot.webp，单封与批量均以邮件名为目录打 zip（修订 14）。
+*/
+var MailsPage_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ _defineComponent$5({
 	__name: "MailsPage",
-	async setup(__props) {
+	async setup(__props, { expose: __expose }) {
+		__expose();
 		let __temp, __restore;
 		const { computed, onMounted, reactive, ref, watch } = window.SSHK;
 		const { ElMessage, ElMessageBox } = window.SSHK.ep;
@@ -7145,405 +7814,498 @@ var MailsPage_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @__PU
 				await loadMails();
 			});
 		}
-		return (_ctx, _cache) => {
-			const _component_el_input = _resolveComponent$3("el-input");
-			const _component_el_option = _resolveComponent$3("el-option");
-			const _component_el_select = _resolveComponent$3("el-select");
-			const _component_el_date_picker = _resolveComponent$3("el-date-picker");
-			const _component_el_button = _resolveComponent$3("el-button");
-			const _component_el_divider = _resolveComponent$3("el-divider");
-			const _component_el_tooltip = _resolveComponent$3("el-tooltip");
-			const _component_el_table_column = _resolveComponent$3("el-table-column");
-			const _component_el_tag = _resolveComponent$3("el-tag");
-			const _component_el_table = _resolveComponent$3("el-table");
-			const _component_el_form_item = _resolveComponent$3("el-form-item");
-			const _component_el_form = _resolveComponent$3("el-form");
-			const _component_el_dialog = _resolveComponent$3("el-dialog");
-			return _openBlock$5(), _createBlock$3(_unref$4(ListPageShell), {
-				flush: "",
-				loading: _unref$4(table).loading.value
+		const __returned__ = {
+			computed,
+			onMounted,
+			reactive,
+			ref,
+			watch,
+			ElMessage,
+			ElMessageBox,
+			EmptyState,
+			ListPageShell,
+			ListPagination,
+			TableOpsColumn,
+			TimeText,
+			useTablePage,
+			useToolId,
+			ShareDialog,
+			readShareTicket,
+			EDM_OUTPUT_FILES,
+			IPC_CHANNELS,
+			inMsRange,
+			isExpiresAlive,
+			toFileName,
+			callHostApi,
+			toolId,
+			editorOpen,
+			editorMail,
+			table,
+			rowKey,
+			selection,
+			syncSelection,
+			brandLabel,
+			tplVersionLabel,
+			tplName,
+			brandOptions,
+			nameDialog,
+			openEditor,
+			onNameConfirm,
+			onEditorSaved,
+			reseeding,
+			onReseed,
+			saveAsDialog,
+			openSaveAs,
+			onSaveAsConfirm,
+			exportMail,
+			selectedRows,
+			batchExport,
+			batchRemove,
+			SHARE_LIST_SPEC,
+			shareRoutes,
+			refreshShareRoutes,
+			onShareChanged,
+			routeAlive,
+			shareDialog,
+			get topRoot() {
+				return topRoot;
+			},
+			set topRoot(v) {
+				topRoot = v;
+			},
+			resolveTopRoot,
+			openShare,
+			rowEntry,
+			findAliveRoute,
+			buildShareUrl,
+			shareState,
+			copyShareLink,
+			ops,
+			moreOps,
+			onAction,
+			get mails() {
+				return mails;
+			},
+			ComposeDialog: ComposeDialog_default
+		};
+		Object.defineProperty(__returned__, "__isScriptSetup", {
+			enumerable: false,
+			value: true
+		});
+		return __returned__;
+	}
+});
+// tools/edm-studio/src/renderer/pages/MailsPage.vue
+var _hoisted_1$4 = { class: "f-item" };
+var _hoisted_2$4 = { class: "f-item" };
+var _hoisted_3$3 = { class: "f-item" };
+var _hoisted_4$3 = { class: "f-item" };
+var _hoisted_5$3 = { class: "muted" };
+var _hoisted_6$3 = { class: "muted" };
+var _hoisted_7$3 = { class: "muted" };
+var _hoisted_8$2 = { class: "muted" };
+function _sfc_render$5(_ctx, _cache, $props, $setup, $data, $options) {
+	const _component_el_input = resolveComponent("el-input");
+	const _component_el_option = resolveComponent("el-option");
+	const _component_el_select = resolveComponent("el-select");
+	const _component_el_date_picker = resolveComponent("el-date-picker");
+	const _component_el_button = resolveComponent("el-button");
+	const _component_el_divider = resolveComponent("el-divider");
+	const _component_el_tooltip = resolveComponent("el-tooltip");
+	const _component_el_table_column = resolveComponent("el-table-column");
+	const _component_el_tag = resolveComponent("el-tag");
+	const _component_el_table = resolveComponent("el-table");
+	const _component_el_form_item = resolveComponent("el-form-item");
+	const _component_el_form = resolveComponent("el-form");
+	const _component_el_dialog = resolveComponent("el-dialog");
+	return openBlock(), createBlock($setup["ListPageShell"], {
+		flush: "",
+		loading: $setup.table.loading.value
+	}, {
+		filter: withCtx(() => [
+			createElementVNode("div", _hoisted_1$4, [_cache[17] || (_cache[17] = createElementVNode("span", { class: "f-label" }, "搜索", -1)), createVNode(_component_el_input, {
+				modelValue: $setup.table.draft.value.kw,
+				"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => $setup.table.draft.value.kw = $event),
+				size: "small",
+				clearable: "",
+				placeholder: "名称",
+				style: { "width": "180px" },
+				onKeyup: withKeys($setup.table.search, ["enter"])
+			}, null, 8, ["modelValue", "onKeyup"])]),
+			createElementVNode("div", _hoisted_2$4, [_cache[18] || (_cache[18] = createElementVNode("span", { class: "f-label" }, "来源", -1)), createVNode(_component_el_select, {
+				modelValue: $setup.table.draft.value.origin,
+				"onUpdate:modelValue": _cache[1] || (_cache[1] = ($event) => $setup.table.draft.value.origin = $event),
+				size: "small",
+				style: { "width": "180px" }
 			}, {
-				filter: _withCtx$4(() => [
-					_createElementVNode$3("div", _hoisted_1$4, [_cache[17] || (_cache[17] = _createElementVNode$3("span", { class: "f-label" }, "搜索", -1)), _createVNode$5(_component_el_input, {
-						modelValue: _unref$4(table).draft.value.kw,
-						"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => _unref$4(table).draft.value.kw = $event),
-						size: "small",
-						clearable: "",
-						placeholder: "名称",
-						style: { "width": "180px" },
-						onKeyup: _withKeys(_unref$4(table).search, ["enter"])
-					}, null, 8, ["modelValue", "onKeyup"])]),
-					_createElementVNode$3("div", _hoisted_2$4, [_cache[18] || (_cache[18] = _createElementVNode$3("span", { class: "f-label" }, "来源", -1)), _createVNode$5(_component_el_select, {
-						modelValue: _unref$4(table).draft.value.origin,
-						"onUpdate:modelValue": _cache[1] || (_cache[1] = ($event) => _unref$4(table).draft.value.origin = $event),
-						size: "small",
-						style: { "width": "180px" }
-					}, {
-						default: _withCtx$4(() => [
-							_createVNode$5(_component_el_option, {
-								label: "全部",
-								value: "all"
-							}),
-							_createVNode$5(_component_el_option, {
-								label: "系统",
-								value: "system"
-							}),
-							_createVNode$5(_component_el_option, {
-								label: "自定义",
-								value: "custom"
-							})
-						]),
-						_: 1
-					}, 8, ["modelValue"])]),
-					_createElementVNode$3("div", _hoisted_3$3, [_cache[19] || (_cache[19] = _createElementVNode$3("span", { class: "f-label" }, "品牌", -1)), _createVNode$5(_component_el_select, {
-						modelValue: _unref$4(table).draft.value.brand,
-						"onUpdate:modelValue": _cache[2] || (_cache[2] = ($event) => _unref$4(table).draft.value.brand = $event),
-						size: "small",
-						filterable: "",
-						style: { "width": "180px" }
-					}, {
-						default: _withCtx$4(() => [_createVNode$5(_component_el_option, {
-							label: "全部",
-							value: "all"
-						}), (_openBlock$5(true), _createElementBlock$4(_Fragment$2, null, _renderList$2(_unref$4(brandOptions), (b) => {
-							return _openBlock$5(), _createBlock$3(_component_el_option, {
-								key: b.value,
-								label: b.label,
-								value: b.value
-							}, null, 8, ["label", "value"]);
-						}), 128))]),
-						_: 1
-					}, 8, ["modelValue"])]),
-					_createElementVNode$3("div", _hoisted_4$3, [_cache[20] || (_cache[20] = _createElementVNode$3("span", { class: "f-label" }, "生成时间", -1)), _createVNode$5(_component_el_date_picker, {
-						modelValue: _unref$4(table).draft.value.dateRange,
-						"onUpdate:modelValue": _cache[3] || (_cache[3] = ($event) => _unref$4(table).draft.value.dateRange = $event),
-						size: "small",
-						type: "datetimerange",
-						"range-separator": "至",
-						"start-placeholder": "开始时间",
-						"end-placeholder": "结束时间",
-						"value-format": "YYYY-MM-DD HH:mm:ss",
-						"default-time": [new Date(2e3, 0, 1, 0, 0, 0), new Date(2e3, 0, 1, 23, 59, 59)],
-						style: { "width": "360px" }
-					}, null, 8, ["modelValue", "default-time"])]),
-					_createVNode$5(_component_el_button, {
-						size: "small",
-						type: "primary",
-						onClick: _unref$4(table).search
-					}, {
-						default: _withCtx$4(() => [..._cache[21] || (_cache[21] = [_createTextVNode$1("查询", -1)])]),
-						_: 1
-					}, 8, ["onClick"]),
-					_createVNode$5(_component_el_button, {
-						size: "small",
-						onClick: _unref$4(table).reset
-					}, {
-						default: _withCtx$4(() => [..._cache[22] || (_cache[22] = [_createTextVNode$1("重置", -1)])]),
-						_: 1
-					}, 8, ["onClick"])
-				]),
-				ops: _withCtx$4(() => [
-					_createVNode$5(_component_el_button, {
-						size: "small",
-						type: "warning",
-						plain: "",
-						disabled: _unref$4(selection).count.value === 0,
-						onClick: batchExport
-					}, {
-						default: _withCtx$4(() => [_createTextVNode$1("批量导出（" + _toDisplayString$4(_unref$4(selection).count.value) + "）", 1)]),
-						_: 1
-					}, 8, ["disabled"]),
-					_createVNode$5(_component_el_button, {
-						size: "small",
-						type: "danger",
-						plain: "",
-						disabled: _unref$4(selection).count.value === 0,
-						onClick: batchRemove
-					}, {
-						default: _withCtx$4(() => [_createTextVNode$1("批量删除（" + _toDisplayString$4(_unref$4(selection).count.value) + "）", 1)]),
-						_: 1
-					}, 8, ["disabled"]),
-					_createVNode$5(_component_el_divider, { direction: "vertical" }),
-					_createVNode$5(_component_el_button, {
-						size: "small",
-						type: "primary",
-						plain: "",
-						onClick: _cache[4] || (_cache[4] = ($event) => openEditor())
-					}, {
-						default: _withCtx$4(() => [..._cache[23] || (_cache[23] = [_createTextVNode$1("新增邮件", -1)])]),
-						_: 1
+				default: withCtx(() => [
+					createVNode(_component_el_option, {
+						label: "全部",
+						value: "all"
 					}),
-					_createVNode$5(_component_el_button, {
-						size: "small",
-						type: "success",
-						plain: "",
-						loading: _unref$4(shareDialog).loading,
-						onClick: _cache[5] || (_cache[5] = ($event) => openShare())
-					}, {
-						default: _withCtx$4(() => [..._cache[24] || (_cache[24] = [_createTextVNode$1("分享产物", -1)])]),
-						_: 1
-					}, 8, ["loading"]),
-					_createVNode$5(_component_el_tooltip, {
-						content: "assets/edm 新增或改动版本后，重新播种数据库，让组装下拉看到最新版本（免重启）",
-						placement: "top"
-					}, {
-						default: _withCtx$4(() => [_createVNode$5(_component_el_button, {
-							size: "small",
-							type: "warning",
-							plain: "",
-							loading: _unref$4(reseeding),
-							onClick: onReseed
-						}, {
-							default: _withCtx$4(() => [..._cache[25] || (_cache[25] = [_createTextVNode$1("刷新索引", -1)])]),
-							_: 1
-						}, 8, ["loading"])]),
-						_: 1
+					createVNode(_component_el_option, {
+						label: "系统",
+						value: "system"
+					}),
+					createVNode(_component_el_option, {
+						label: "自定义",
+						value: "custom"
 					})
 				]),
-				footer: _withCtx$4(() => [_cache[28] || (_cache[28] = _createElementVNode$3("span", { class: "muted foot-hint" }, "产物覆盖式 · ShareHub 安全分享（TTL/可撤销）· 导出 zip 含四形态+截图", -1)), _createVNode$5(_unref$4(ListPagination), {
-					page: _unref$4(table).page.value,
-					"onUpdate:page": _cache[7] || (_cache[7] = ($event) => _unref$4(table).page.value = $event),
-					pageSize: _unref$4(table).pageSize.value,
-					"onUpdate:pageSize": _cache[8] || (_cache[8] = ($event) => _unref$4(table).pageSize.value = $event),
-					total: _unref$4(table).total.value
-				}, null, 8, [
-					"page",
-					"pageSize",
-					"total"
-				])]),
-				default: _withCtx$4(() => [
-					_unref$4(table).data.value.length > 0 ? (_openBlock$5(), _createBlock$3(_component_el_table, {
-						key: 0,
-						data: _unref$4(table).data.value,
-						size: "small",
-						height: "100%",
-						"row-key": _unref$4(rowKey),
-						onSelectionChange: syncSelection
+				_: 1
+			}, 8, ["modelValue"])]),
+			createElementVNode("div", _hoisted_3$3, [_cache[19] || (_cache[19] = createElementVNode("span", { class: "f-label" }, "品牌", -1)), createVNode(_component_el_select, {
+				modelValue: $setup.table.draft.value.brand,
+				"onUpdate:modelValue": _cache[2] || (_cache[2] = ($event) => $setup.table.draft.value.brand = $event),
+				size: "small",
+				filterable: "",
+				style: { "width": "180px" }
+			}, {
+				default: withCtx(() => [createVNode(_component_el_option, {
+					label: "全部",
+					value: "all"
+				}), (openBlock(true), createElementBlock(Fragment, null, renderList($setup.brandOptions, (b) => {
+					return openBlock(), createBlock(_component_el_option, {
+						key: b.value,
+						label: b.label,
+						value: b.value
+					}, null, 8, ["label", "value"]);
+				}), 128))]),
+				_: 1
+			}, 8, ["modelValue"])]),
+			createElementVNode("div", _hoisted_4$3, [_cache[20] || (_cache[20] = createElementVNode("span", { class: "f-label" }, "生成时间", -1)), createVNode(_component_el_date_picker, {
+				modelValue: $setup.table.draft.value.dateRange,
+				"onUpdate:modelValue": _cache[3] || (_cache[3] = ($event) => $setup.table.draft.value.dateRange = $event),
+				size: "small",
+				type: "datetimerange",
+				"range-separator": "至",
+				"start-placeholder": "开始时间",
+				"end-placeholder": "结束时间",
+				"value-format": "YYYY-MM-DD HH:mm:ss",
+				"default-time": [new Date(2e3, 0, 1, 0, 0, 0), new Date(2e3, 0, 1, 23, 59, 59)],
+				style: { "width": "360px" }
+			}, null, 8, ["modelValue", "default-time"])]),
+			createVNode(_component_el_button, {
+				size: "small",
+				type: "primary",
+				onClick: $setup.table.search
+			}, {
+				default: withCtx(() => [..._cache[21] || (_cache[21] = [createTextVNode("查询", -1)])]),
+				_: 1
+			}, 8, ["onClick"]),
+			createVNode(_component_el_button, {
+				size: "small",
+				onClick: $setup.table.reset
+			}, {
+				default: withCtx(() => [..._cache[22] || (_cache[22] = [createTextVNode("重置", -1)])]),
+				_: 1
+			}, 8, ["onClick"])
+		]),
+		ops: withCtx(() => [
+			createVNode(_component_el_button, {
+				size: "small",
+				type: "warning",
+				plain: "",
+				disabled: $setup.selection.count.value === 0,
+				onClick: $setup.batchExport
+			}, {
+				default: withCtx(() => [createTextVNode("批量导出（" + toDisplayString($setup.selection.count.value) + "）", 1)]),
+				_: 1
+			}, 8, ["disabled"]),
+			createVNode(_component_el_button, {
+				size: "small",
+				type: "danger",
+				plain: "",
+				disabled: $setup.selection.count.value === 0,
+				onClick: $setup.batchRemove
+			}, {
+				default: withCtx(() => [createTextVNode("批量删除（" + toDisplayString($setup.selection.count.value) + "）", 1)]),
+				_: 1
+			}, 8, ["disabled"]),
+			createVNode(_component_el_divider, { direction: "vertical" }),
+			createVNode(_component_el_button, {
+				size: "small",
+				type: "primary",
+				plain: "",
+				onClick: _cache[4] || (_cache[4] = ($event) => $setup.openEditor())
+			}, {
+				default: withCtx(() => [..._cache[23] || (_cache[23] = [createTextVNode("新增邮件", -1)])]),
+				_: 1
+			}),
+			createVNode(_component_el_button, {
+				size: "small",
+				type: "success",
+				plain: "",
+				loading: $setup.shareDialog.loading,
+				onClick: _cache[5] || (_cache[5] = ($event) => $setup.openShare())
+			}, {
+				default: withCtx(() => [..._cache[24] || (_cache[24] = [createTextVNode("分享产物", -1)])]),
+				_: 1
+			}, 8, ["loading"]),
+			createVNode(_component_el_tooltip, {
+				content: "assets/edm 新增或改动版本后，重新播种数据库，让组装下拉看到最新版本（免重启）",
+				placement: "top"
+			}, {
+				default: withCtx(() => [createVNode(_component_el_button, {
+					size: "small",
+					type: "warning",
+					plain: "",
+					loading: $setup.reseeding,
+					onClick: $setup.onReseed
+				}, {
+					default: withCtx(() => [..._cache[25] || (_cache[25] = [createTextVNode("刷新索引", -1)])]),
+					_: 1
+				}, 8, ["loading"])]),
+				_: 1
+			})
+		]),
+		footer: withCtx(() => [_cache[28] || (_cache[28] = createElementVNode("span", { class: "muted foot-hint" }, "产物覆盖式 · ShareHub 安全分享（TTL/可撤销）· 导出 zip 含四形态+截图", -1)), createVNode($setup["ListPagination"], {
+			page: $setup.table.page.value,
+			"onUpdate:page": _cache[7] || (_cache[7] = ($event) => $setup.table.page.value = $event),
+			pageSize: $setup.table.pageSize.value,
+			"onUpdate:pageSize": _cache[8] || (_cache[8] = ($event) => $setup.table.pageSize.value = $event),
+			total: $setup.table.total.value
+		}, null, 8, [
+			"page",
+			"pageSize",
+			"total"
+		])]),
+		default: withCtx(() => [
+			$setup.table.data.value.length > 0 ? (openBlock(), createBlock(_component_el_table, {
+				key: 0,
+				data: $setup.table.data.value,
+				size: "small",
+				height: "100%",
+				"row-key": $setup.rowKey,
+				onSelectionChange: $setup.syncSelection
+			}, {
+				default: withCtx(() => [
+					createVNode(_component_el_table_column, {
+						type: "index",
+						label: "#",
+						width: "46",
+						align: "center",
+						fixed: "left",
+						index: (i) => ($setup.table.page.value - 1) * $setup.table.pageSize.value + i + 1
+					}, null, 8, ["index"]),
+					createVNode(_component_el_table_column, {
+						type: "selection",
+						width: "40",
+						"reserve-selection": "",
+						fixed: "left"
+					}),
+					createVNode(_component_el_table_column, {
+						prop: "name",
+						label: "邮件名",
+						"min-width": "128",
+						fixed: "left",
+						"show-overflow-tooltip": ""
+					}),
+					createVNode(_component_el_table_column, {
+						label: "来源",
+						width: "80",
+						align: "center"
 					}, {
-						default: _withCtx$4(() => [
-							_createVNode$5(_component_el_table_column, {
-								type: "index",
-								label: "#",
-								width: "46",
-								align: "center",
-								fixed: "left",
-								index: (i) => (_unref$4(table).page.value - 1) * _unref$4(table).pageSize.value + i + 1
-							}, null, 8, ["index"]),
-							_createVNode$5(_component_el_table_column, {
-								type: "selection",
-								width: "40",
-								"reserve-selection": "",
-								fixed: "left"
-							}),
-							_createVNode$5(_component_el_table_column, {
-								prop: "name",
-								label: "邮件名",
-								"min-width": "128",
-								fixed: "left",
-								"show-overflow-tooltip": ""
-							}),
-							_createVNode$5(_component_el_table_column, {
-								label: "来源",
-								width: "80",
-								align: "center"
-							}, {
-								default: _withCtx$4(({ row }) => [_createVNode$5(_component_el_tag, {
-									size: "small",
-									type: row.origin === "system" ? "warning" : "info"
-								}, {
-									default: _withCtx$4(() => [_createTextVNode$1(_toDisplayString$4(row.origin === "system" ? "系统" : "自定义"), 1)]),
-									_: 2
-								}, 1032, ["type"])]),
-								_: 1
-							}),
-							_createVNode$5(_component_el_table_column, {
-								label: "品牌",
-								width: "120",
-								"show-overflow-tooltip": ""
-							}, {
-								default: _withCtx$4(({ row }) => [_createElementVNode$3("span", _hoisted_5$3, _toDisplayString$4(brandLabel(row.brandId)), 1)]),
-								_: 1
-							}),
-							_createVNode$5(_component_el_table_column, {
-								label: "模板",
-								width: "120",
-								"show-overflow-tooltip": ""
-							}, {
-								default: _withCtx$4(({ row }) => [_createElementVNode$3("span", _hoisted_6$3, _toDisplayString$4(tplName(row.templateVersionId)), 1)]),
-								_: 1
-							}),
-							_createVNode$5(_component_el_table_column, {
-								label: "版本",
-								width: "80"
-							}, {
-								default: _withCtx$4(({ row }) => [_createElementVNode$3("span", _hoisted_7$3, _toDisplayString$4(tplVersionLabel(row.templateVersionId)), 1)]),
-								_: 1
-							}),
-							_createVNode$5(_component_el_table_column, {
-								label: "生成时间",
-								width: "128"
-							}, {
-								default: _withCtx$4(({ row }) => [_createVNode$5(_unref$4(TimeText), {
-									value: row.lastGeneratedAt,
-									placeholder: "未生成"
-								}, null, 8, ["value"])]),
-								_: 1
-							}),
-							_createVNode$5(_component_el_table_column, {
-								label: "更新时间",
-								width: "128"
-							}, {
-								default: _withCtx$4(({ row }) => [_createVNode$5(_unref$4(TimeText), {
-									value: row.updatedAt,
-									placeholder: "—"
-								}, null, 8, ["value"])]),
-								_: 1
-							}),
-							_createVNode$5(_component_el_table_column, {
-								label: "分享状态",
-								width: "100",
-								align: "center"
-							}, {
-								default: _withCtx$4(({ row }) => [_createCommentVNode$4(" 未分享=tag；已分享=直接给「复制链接」，颜色+tip 区分公用(顶层·蓝)/私有(行级·橙) "), shareState(row) === "none" ? (_openBlock$5(), _createBlock$3(_component_el_tag, {
-									key: 0,
-									size: "small",
-									type: "info",
-									effect: "plain"
-								}, {
-									default: _withCtx$4(() => [..._cache[26] || (_cache[26] = [_createTextVNode$1("未分享", -1)])]),
-									_: 1
-								})) : (_openBlock$5(), _createBlock$3(_component_el_tooltip, {
-									key: 1,
-									content: shareState(row) === "top" ? "公用分享：全部邮件共用一个链接" : "私有分享：仅本封邮件的独立链接",
-									placement: "top"
-								}, {
-									default: _withCtx$4(() => [_createVNode$5(_component_el_button, {
-										size: "small",
-										text: "",
-										type: shareState(row) === "top" ? "primary" : "warning",
-										onClick: ($event) => copyShareLink(row)
-									}, {
-										default: _withCtx$4(() => [..._cache[27] || (_cache[27] = [_createTextVNode$1("复制链接", -1)])]),
-										_: 1
-									}, 8, ["type", "onClick"])]),
-									_: 2
-								}, 1032, ["content"]))]),
-								_: 1
-							}),
-							_createVNode$5(_unref$4(TableOpsColumn), {
-								actions: _unref$4(ops),
-								more: moreOps,
-								width: "180",
-								fixed: "right",
-								onAction: _cache[6] || (_cache[6] = (key, row) => onAction(key, row))
-							}, null, 8, ["actions"])
-						]),
-						_: 1
-					}, 8, ["data", "row-key"])) : (_openBlock$5(), _createBlock$3(_unref$4(EmptyState), {
-						key: 1,
-						description: _unref$4(mails).length === 0 ? "还没有邮件；点「新增邮件」填名称后进入组装" : "没有符合条件的邮件，试试调整筛选条件"
-					}, null, 8, ["description"])),
-					_createVNode$5(ComposeDialog_default, {
-						visible: _unref$4(editorOpen),
-						"onUpdate:visible": _cache[9] || (_cache[9] = ($event) => _isRef$1(editorOpen) ? editorOpen.value = $event : null),
-						scene: "mail",
-						mail: _unref$4(editorMail),
-						onSaved: onEditorSaved
-					}, null, 8, ["visible", "mail"]),
-					_createVNode$5(_component_el_dialog, {
-						modelValue: _unref$4(nameDialog).open,
-						"onUpdate:modelValue": _cache[12] || (_cache[12] = ($event) => _unref$4(nameDialog).open = $event),
-						title: _unref$4(nameDialog).editing ? "编辑邮件名" : "新增邮件",
-						width: "420px",
-						"close-on-click-modal": false,
-						"close-on-press-escape": false
-					}, {
-						footer: _withCtx$4(() => [_createVNode$5(_component_el_button, { onClick: _cache[11] || (_cache[11] = ($event) => _unref$4(nameDialog).open = false) }, {
-							default: _withCtx$4(() => [..._cache[29] || (_cache[29] = [_createTextVNode$1("取消", -1)])]),
-							_: 1
-						}), _createVNode$5(_component_el_button, {
-							type: "primary",
-							loading: _unref$4(nameDialog).saving,
-							onClick: onNameConfirm
+						default: withCtx(({ row }) => [createVNode(_component_el_tag, {
+							size: "small",
+							type: row.origin === "system" ? "warning" : "info"
 						}, {
-							default: _withCtx$4(() => [..._cache[30] || (_cache[30] = [_createTextVNode$1("确认", -1)])]),
-							_: 1
-						}, 8, ["loading"])]),
-						default: _withCtx$4(() => [_createVNode$5(_component_el_form, { "label-width": "auto" }, {
-							default: _withCtx$4(() => [_createVNode$5(_component_el_form_item, {
-								label: "邮件名",
-								required: ""
-							}, {
-								default: _withCtx$4(() => [_createVNode$5(_component_el_input, {
-									modelValue: _unref$4(nameDialog).name,
-									"onUpdate:modelValue": _cache[10] || (_cache[10] = ($event) => _unref$4(nameDialog).name = $event),
-									clearable: "",
-									placeholder: "邮件名称",
-									onKeyup: _withKeys(onNameConfirm, ["enter"])
-								}, null, 8, ["modelValue"])]),
-								_: 1
-							})]),
-							_: 1
-						})]),
+							default: withCtx(() => [createTextVNode(toDisplayString(row.origin === "system" ? "系统" : "自定义"), 1)]),
+							_: 2
+						}, 1032, ["type"])]),
 						_: 1
-					}, 8, ["modelValue", "title"]),
-					_createVNode$5(_component_el_dialog, {
-						modelValue: _unref$4(saveAsDialog).open,
-						"onUpdate:modelValue": _cache[15] || (_cache[15] = ($event) => _unref$4(saveAsDialog).open = $event),
-						title: "另存为新邮件",
-						width: "420px",
-						"close-on-click-modal": false,
-						"close-on-press-escape": false
+					}),
+					createVNode(_component_el_table_column, {
+						label: "品牌",
+						width: "120",
+						"show-overflow-tooltip": ""
 					}, {
-						footer: _withCtx$4(() => [_createVNode$5(_component_el_button, { onClick: _cache[14] || (_cache[14] = ($event) => _unref$4(saveAsDialog).open = false) }, {
-							default: _withCtx$4(() => [..._cache[31] || (_cache[31] = [_createTextVNode$1("取消", -1)])]),
-							_: 1
-						}), _createVNode$5(_component_el_button, {
-							type: "primary",
-							loading: _unref$4(saveAsDialog).saving,
-							onClick: onSaveAsConfirm
-						}, {
-							default: _withCtx$4(() => [..._cache[32] || (_cache[32] = [_createTextVNode$1("确认", -1)])]),
-							_: 1
-						}, 8, ["loading"])]),
-						default: _withCtx$4(() => [_createVNode$5(_component_el_form, { "label-width": "auto" }, {
-							default: _withCtx$4(() => [_createVNode$5(_component_el_form_item, {
-								label: "新邮件名",
-								required: ""
-							}, {
-								default: _withCtx$4(() => [_createVNode$5(_component_el_input, {
-									modelValue: _unref$4(saveAsDialog).name,
-									"onUpdate:modelValue": _cache[13] || (_cache[13] = ($event) => _unref$4(saveAsDialog).name = $event),
-									clearable: "",
-									placeholder: "新邮件名称"
-								}, null, 8, ["modelValue"])]),
-								_: 1
-							})]),
-							_: 1
-						}), _createElementVNode$3("p", _hoisted_8$2, "将以「" + _toDisplayString$4(_unref$4(saveAsDialog).source?.name ?? "") + "」的模板/片段/数据为基础复制，确认后进入组装快速修改。", 1)]),
+						default: withCtx(({ row }) => [createElementVNode("span", _hoisted_5$3, toDisplayString($setup.brandLabel(row.brandId)), 1)]),
 						_: 1
-					}, 8, ["modelValue"]),
-					_createVNode$5(_unref$4(ShareDialog), {
-						open: _unref$4(shareDialog).open,
-						"onUpdate:open": _cache[16] || (_cache[16] = ($event) => _unref$4(shareDialog).open = $event),
-						"tool-id": _unref$4(toolId),
-						label: _unref$4(shareDialog).label,
-						"default-root": _unref$4(shareDialog).root,
-						"default-entry": _unref$4(shareDialog).entry,
-						onChanged: onShareChanged
-					}, null, 8, [
-						"open",
-						"tool-id",
-						"label",
-						"default-root",
-						"default-entry"
-					])
+					}),
+					createVNode(_component_el_table_column, {
+						label: "模板",
+						width: "120",
+						"show-overflow-tooltip": ""
+					}, {
+						default: withCtx(({ row }) => [createElementVNode("span", _hoisted_6$3, toDisplayString($setup.tplName(row.templateVersionId)), 1)]),
+						_: 1
+					}),
+					createVNode(_component_el_table_column, {
+						label: "版本",
+						width: "80"
+					}, {
+						default: withCtx(({ row }) => [createElementVNode("span", _hoisted_7$3, toDisplayString($setup.tplVersionLabel(row.templateVersionId)), 1)]),
+						_: 1
+					}),
+					createVNode(_component_el_table_column, {
+						label: "生成时间",
+						width: "128"
+					}, {
+						default: withCtx(({ row }) => [createVNode($setup["TimeText"], {
+							value: row.lastGeneratedAt,
+							placeholder: "未生成"
+						}, null, 8, ["value"])]),
+						_: 1
+					}),
+					createVNode(_component_el_table_column, {
+						label: "更新时间",
+						width: "128"
+					}, {
+						default: withCtx(({ row }) => [createVNode($setup["TimeText"], {
+							value: row.updatedAt,
+							placeholder: "—"
+						}, null, 8, ["value"])]),
+						_: 1
+					}),
+					createVNode(_component_el_table_column, {
+						label: "分享状态",
+						width: "100",
+						align: "center"
+					}, {
+						default: withCtx(({ row }) => [createCommentVNode(" 未分享=tag；已分享=直接给「复制链接」，颜色+tip 区分公用(顶层·蓝)/私有(行级·橙) "), $setup.shareState(row) === "none" ? (openBlock(), createBlock(_component_el_tag, {
+							key: 0,
+							size: "small",
+							type: "info",
+							effect: "plain"
+						}, {
+							default: withCtx(() => [..._cache[26] || (_cache[26] = [createTextVNode("未分享", -1)])]),
+							_: 1
+						})) : (openBlock(), createBlock(_component_el_tooltip, {
+							key: 1,
+							content: $setup.shareState(row) === "top" ? "公用分享：全部邮件共用一个链接" : "私有分享：仅本封邮件的独立链接",
+							placement: "top"
+						}, {
+							default: withCtx(() => [createVNode(_component_el_button, {
+								size: "small",
+								text: "",
+								type: $setup.shareState(row) === "top" ? "primary" : "warning",
+								onClick: ($event) => $setup.copyShareLink(row)
+							}, {
+								default: withCtx(() => [..._cache[27] || (_cache[27] = [createTextVNode("复制链接", -1)])]),
+								_: 1
+							}, 8, ["type", "onClick"])]),
+							_: 2
+						}, 1032, ["content"]))]),
+						_: 1
+					}),
+					createVNode($setup["TableOpsColumn"], {
+						actions: $setup.ops,
+						more: $setup.moreOps,
+						width: "180",
+						fixed: "right",
+						onAction: _cache[6] || (_cache[6] = (key, row) => $setup.onAction(key, row))
+					}, null, 8, ["actions"])
 				]),
 				_: 1
-			}, 8, ["loading"]);
-		};
-	}
-}), [["__scopeId", "data-v-27f32bd1"]]);
+			}, 8, ["data", "row-key"])) : (openBlock(), createBlock($setup["EmptyState"], {
+				key: 1,
+				description: $setup.mails.length === 0 ? "还没有邮件；点「新增邮件」填名称后进入组装" : "没有符合条件的邮件，试试调整筛选条件"
+			}, null, 8, ["description"])),
+			createVNode($setup["ComposeDialog"], {
+				visible: $setup.editorOpen,
+				"onUpdate:visible": _cache[9] || (_cache[9] = ($event) => $setup.editorOpen = $event),
+				scene: "mail",
+				mail: $setup.editorMail,
+				onSaved: $setup.onEditorSaved
+			}, null, 8, ["visible", "mail"]),
+			createVNode(_component_el_dialog, {
+				modelValue: $setup.nameDialog.open,
+				"onUpdate:modelValue": _cache[12] || (_cache[12] = ($event) => $setup.nameDialog.open = $event),
+				title: $setup.nameDialog.editing ? "编辑邮件名" : "新增邮件",
+				width: "420px",
+				"close-on-click-modal": false,
+				"close-on-press-escape": false
+			}, {
+				footer: withCtx(() => [createVNode(_component_el_button, { onClick: _cache[11] || (_cache[11] = ($event) => $setup.nameDialog.open = false) }, {
+					default: withCtx(() => [..._cache[29] || (_cache[29] = [createTextVNode("取消", -1)])]),
+					_: 1
+				}), createVNode(_component_el_button, {
+					type: "primary",
+					loading: $setup.nameDialog.saving,
+					onClick: $setup.onNameConfirm
+				}, {
+					default: withCtx(() => [..._cache[30] || (_cache[30] = [createTextVNode("确认", -1)])]),
+					_: 1
+				}, 8, ["loading"])]),
+				default: withCtx(() => [createVNode(_component_el_form, { "label-width": "auto" }, {
+					default: withCtx(() => [createVNode(_component_el_form_item, {
+						label: "邮件名",
+						required: ""
+					}, {
+						default: withCtx(() => [createVNode(_component_el_input, {
+							modelValue: $setup.nameDialog.name,
+							"onUpdate:modelValue": _cache[10] || (_cache[10] = ($event) => $setup.nameDialog.name = $event),
+							clearable: "",
+							placeholder: "邮件名称",
+							onKeyup: withKeys($setup.onNameConfirm, ["enter"])
+						}, null, 8, ["modelValue"])]),
+						_: 1
+					})]),
+					_: 1
+				})]),
+				_: 1
+			}, 8, ["modelValue", "title"]),
+			createVNode(_component_el_dialog, {
+				modelValue: $setup.saveAsDialog.open,
+				"onUpdate:modelValue": _cache[15] || (_cache[15] = ($event) => $setup.saveAsDialog.open = $event),
+				title: "另存为新邮件",
+				width: "420px",
+				"close-on-click-modal": false,
+				"close-on-press-escape": false
+			}, {
+				footer: withCtx(() => [createVNode(_component_el_button, { onClick: _cache[14] || (_cache[14] = ($event) => $setup.saveAsDialog.open = false) }, {
+					default: withCtx(() => [..._cache[31] || (_cache[31] = [createTextVNode("取消", -1)])]),
+					_: 1
+				}), createVNode(_component_el_button, {
+					type: "primary",
+					loading: $setup.saveAsDialog.saving,
+					onClick: $setup.onSaveAsConfirm
+				}, {
+					default: withCtx(() => [..._cache[32] || (_cache[32] = [createTextVNode("确认", -1)])]),
+					_: 1
+				}, 8, ["loading"])]),
+				default: withCtx(() => [createVNode(_component_el_form, { "label-width": "auto" }, {
+					default: withCtx(() => [createVNode(_component_el_form_item, {
+						label: "新邮件名",
+						required: ""
+					}, {
+						default: withCtx(() => [createVNode(_component_el_input, {
+							modelValue: $setup.saveAsDialog.name,
+							"onUpdate:modelValue": _cache[13] || (_cache[13] = ($event) => $setup.saveAsDialog.name = $event),
+							clearable: "",
+							placeholder: "新邮件名称"
+						}, null, 8, ["modelValue"])]),
+						_: 1
+					})]),
+					_: 1
+				}), createElementVNode("p", _hoisted_8$2, "将以「" + toDisplayString($setup.saveAsDialog.source?.name ?? "") + "」的模板/片段/数据为基础复制，确认后进入组装快速修改。", 1)]),
+				_: 1
+			}, 8, ["modelValue"]),
+			createVNode($setup["ShareDialog"], {
+				open: $setup.shareDialog.open,
+				"onUpdate:open": _cache[16] || (_cache[16] = ($event) => $setup.shareDialog.open = $event),
+				"tool-id": $setup.toolId,
+				label: $setup.shareDialog.label,
+				"default-root": $setup.shareDialog.root,
+				"default-entry": $setup.shareDialog.entry,
+				onChanged: $setup.onShareChanged
+			}, null, 8, [
+				"open",
+				"tool-id",
+				"label",
+				"default-root",
+				"default-entry"
+			])
+		]),
+		_: 1
+	}, 8, ["loading"]);
+}
+var MailsPage_default = /*#__PURE__*/ _plugin_vue_export_helper_default(MailsPage_vue_vue_type_script_setup_true_lang_default, [
+	["render", _sfc_render$5],
+	["__scopeId", "data-v-7829020b"],
+	["__file", "D:/workspace/code/sshk-tools/tools/edm-studio/src/renderer/pages/MailsPage.vue"]
+]);
 // tools/edm-studio/src/core/import-cut.ts
 /**
 * 切图相对路径 → 一级子目录名（仅一级）：`a.png`→''，`sub/a.png`→'sub'，`sub/x/a.png`→'sub'。
@@ -9226,17 +9988,14 @@ function useImportWizard() {
 }
 // tools/edm-studio/src/renderer/components/ImportGroupForm.vue?vue&type=script&setup=true&lang.ts
 var { defineComponent: _defineComponent$4 } = window.SSHK;
-var { createVNode: _createVNode$4, toDisplayString: _toDisplayString$3, openBlock: _openBlock$4, createElementBlock: _createElementBlock$3, createCommentVNode: _createCommentVNode$3 } = window.SSHK;
-var _hoisted_1$3 = { class: "igf" };
-var _hoisted_2$3 = {
-	key: 0,
-	class: "igf-src"
-};
-// tools/edm-studio/src/renderer/components/ImportGroupForm.vue
-var ImportGroupForm_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @__PURE__ */ _defineComponent$4({
+var ImportGroupForm_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ _defineComponent$4({
 	__name: "ImportGroupForm",
-	props: { group: {} },
-	setup(__props) {
+	props: { group: {
+		type: null,
+		required: true
+	} },
+	setup(__props, { expose: __expose }) {
+		__expose();
 		/**
 		* plans/15 第三步字段确认表单（2026-12-04 用户定版）：按模板/片段 meta fields 原样渲染
 		* 表单设计同款控件（SampleForm → FormFieldRenderer 全家桶），数据原生类型直存 group.data，
@@ -9252,19 +10011,99 @@ var ImportGroupForm_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/*
 		function setData(g, v) {
 			g.data = v;
 		}
-		return (_ctx, _cache) => {
-			return _openBlock$4(), _createElementBlock$3("div", _hoisted_1$3, [_createVNode$4(SampleForm_default, {
-				fields: props.group.fields,
-				"model-value": props.group.data,
-				"show-ai-fill": false,
-				"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => setData(props.group, $event))
-			}, null, 8, ["fields", "model-value"]), sourceText(props.group) ? (_openBlock$4(), _createElementBlock$3("div", _hoisted_2$3, "值来源：" + _toDisplayString$3(sourceText(props.group)), 1)) : _createCommentVNode$3("v-if", true)]);
+		const __returned__ = {
+			props,
+			sourceText,
+			setData,
+			SampleForm: SampleForm_default
 		};
+		Object.defineProperty(__returned__, "__isScriptSetup", {
+			enumerable: false,
+			value: true
+		});
+		return __returned__;
 	}
-}), [["__scopeId", "data-v-026223fb"]]);
+});
+// tools/edm-studio/src/renderer/components/ImportGroupForm.vue
+var _hoisted_1$3 = { class: "igf" };
+var _hoisted_2$3 = {
+	key: 0,
+	class: "igf-src"
+};
+function _sfc_render$4(_ctx, _cache, $props, $setup, $data, $options) {
+	return openBlock(), createElementBlock("div", _hoisted_1$3, [createVNode($setup["SampleForm"], {
+		fields: $setup.props.group.fields,
+		"model-value": $setup.props.group.data,
+		"show-ai-fill": false,
+		"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => $setup.setData($setup.props.group, $event))
+	}, null, 8, ["fields", "model-value"]), $setup.sourceText($setup.props.group) ? (openBlock(), createElementBlock("div", _hoisted_2$3, "值来源：" + toDisplayString($setup.sourceText($setup.props.group)), 1)) : createCommentVNode("v-if", true)]);
+}
+var ImportGroupForm_default = /*#__PURE__*/ _plugin_vue_export_helper_default(ImportGroupForm_vue_vue_type_script_setup_true_lang_default, [
+	["render", _sfc_render$4],
+	["__scopeId", "data-v-38cae719"],
+	["__file", "D:/workspace/code/sshk-tools/tools/edm-studio/src/renderer/components/ImportGroupForm.vue"]
+]);
 // tools/edm-studio/src/renderer/components/ImportPickCard.vue?vue&type=script&setup=true&lang.ts
 var { defineComponent: _defineComponent$3 } = window.SSHK;
-var { unref: _unref$3, toDisplayString: _toDisplayString$2, createElementVNode: _createElementVNode$2, normalizeClass: _normalizeClass, createVNode: _createVNode$3, resolveComponent: _resolveComponent$2, withCtx: _withCtx$3, openBlock: _openBlock$3, createElementBlock: _createElementBlock$2, createCommentVNode: _createCommentVNode$2, withModifiers: _withModifiers } = window.SSHK;
+var ImportPickCard_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ _defineComponent$3({
+	__name: "ImportPickCard",
+	props: {
+		item: {
+			type: Object,
+			required: true
+		},
+		reason: {
+			type: String,
+			required: false
+		},
+		selected: {
+			type: Boolean,
+			required: false
+		},
+		shotUrl: {
+			type: String,
+			required: false
+		}
+	},
+	emits: ["select", "preview"],
+	setup(__props, { expose: __expose, emit: __emit }) {
+		__expose();
+		/**
+		* 文件导入第二步「推荐模板 / 片段候选」统一卡片（2026-12-06 布局优化）。
+		* 两类候选共用一套紧凑版式：来源徽标 + 族/版本 + 版本 name/description + 示例图（点击查看大图）。
+		*/
+		const { computed } = window.SSHK;
+		const { Check, Picture } = window.SSHK.epIcons;
+		const props = __props;
+		const emit = __emit;
+		function str(v) {
+			return typeof v === "string" ? v.trim() : "";
+		}
+		const versionMeta = computed(() => props.item.version.meta);
+		const familyMeta = computed(() => props.item.family.meta);
+		const __returned__ = {
+			computed,
+			Check,
+			Picture,
+			props,
+			emit,
+			str,
+			versionMeta,
+			familyMeta,
+			versionName: computed(() => str(versionMeta.value["name"]) || str(familyMeta.value["name"]) || props.item.family.code),
+			familyName: computed(() => str(familyMeta.value["name"]) || props.item.family.code),
+			description: computed(() => str(versionMeta.value["description"]) || str(familyMeta.value["description"]) || "暂无描述"),
+			originText: computed(() => props.item.version.origin === "custom" ? "自定义" : "系统"),
+			pathText: computed(() => `${props.item.brand.name} · ${props.item.family.code} / ${props.item.version.dir || "default"}`)
+		};
+		Object.defineProperty(__returned__, "__isScriptSetup", {
+			enumerable: false,
+			value: true
+		});
+		return __returned__;
+	}
+});
+// tools/edm-studio/src/renderer/components/ImportPickCard.vue
 var _hoisted_1$2 = { class: "pick-top" };
 var _hoisted_2$2 = ["title"];
 var _hoisted_3$2 = {
@@ -9283,91 +10122,62 @@ var _hoisted_9$1 = ["title"];
 var _hoisted_10$1 = ["title"];
 var _hoisted_11$1 = ["title"];
 var _hoisted_12$1 = ["title"];
-// tools/edm-studio/src/renderer/components/ImportPickCard.vue
-var ImportPickCard_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @__PURE__ */ _defineComponent$3({
-	__name: "ImportPickCard",
-	props: {
-		item: {},
-		reason: {},
-		selected: { type: Boolean },
-		shotUrl: {}
-	},
-	emits: ["select", "preview"],
-	setup(__props, { emit: __emit }) {
-		/**
-		* 文件导入第二步「推荐模板 / 片段候选」统一卡片（2026-12-06 布局优化）。
-		* 两类候选共用一套紧凑版式：来源徽标 + 族/版本 + 版本 name/description + 示例图（点击查看大图）。
-		*/
-		const { computed } = window.SSHK;
-		const { Check, Picture } = window.SSHK.epIcons;
-		const props = __props;
-		const emit = __emit;
-		function str(v) {
-			return typeof v === "string" ? v.trim() : "";
-		}
-		const versionMeta = computed(() => props.item.version.meta);
-		const familyMeta = computed(() => props.item.family.meta);
-		/** 版本名：版本 meta 优先，族名/族 code 兜底（保证任何资产都有可读标题） */
-		const versionName = computed(() => str(versionMeta.value["name"]) || str(familyMeta.value["name"]) || props.item.family.code);
-		/** 族名（用户要求族名与版本名都能看到） */
-		const familyName = computed(() => str(familyMeta.value["name"]) || props.item.family.code);
-		/** 描述：版本级优先，族级兜底 */
-		const description = computed(() => str(versionMeta.value["description"]) || str(familyMeta.value["description"]) || "暂无描述");
-		const originText = computed(() => props.item.version.origin === "custom" ? "自定义" : "系统");
-		const pathText = computed(() => `${props.item.brand.name} · ${props.item.family.code} / ${props.item.version.dir || "default"}`);
-		return (_ctx, _cache) => {
-			const _component_el_icon = _resolveComponent$2("el-icon");
-			return _openBlock$3(), _createElementBlock$2("div", {
-				class: _normalizeClass(["pick-card", { picked: __props.selected }]),
-				onClick: _cache[1] || (_cache[1] = ($event) => emit("select"))
-			}, [
-				_createElementVNode$2("div", _hoisted_1$2, [
-					_createElementVNode$2("span", {
-						class: "pick-path",
-						title: _unref$3(pathText)
-					}, _toDisplayString$2(_unref$3(pathText)), 9, _hoisted_2$2),
-					_createElementVNode$2("span", { class: _normalizeClass(["pick-origin", __props.item.version.origin]) }, _toDisplayString$2(_unref$3(originText)), 3),
-					__props.selected ? (_openBlock$3(), _createElementBlock$2("span", _hoisted_3$2, [_createVNode$3(_component_el_icon, { size: 13 }, {
-						default: _withCtx$3(() => [_createVNode$3(_unref$3(Check))]),
-						_: 1
-					})])) : _createCommentVNode$2("v-if", true)
-				]),
-				_createElementVNode$2("div", _hoisted_4$2, [_createElementVNode$2("button", {
-					class: "pick-shot",
-					type: "button",
-					title: __props.shotUrl ? "点击查看示例大图" : "暂无示例图",
-					onClick: _cache[0] || (_cache[0] = _withModifiers(($event) => __props.shotUrl && emit("preview", __props.shotUrl), ["stop"]))
-				}, [__props.shotUrl ? (_openBlock$3(), _createElementBlock$2("img", {
-					key: 0,
-					src: __props.shotUrl,
-					alt: "示例图",
-					loading: "lazy"
-				}, null, 8, _hoisted_6$2)) : (_openBlock$3(), _createElementBlock$2("span", _hoisted_7$2, [_createVNode$3(_component_el_icon, { size: 18 }, {
-					default: _withCtx$3(() => [_createVNode$3(_unref$3(Picture))]),
-					_: 1
-				}), _cache[2] || (_cache[2] = _createElementVNode$2("small", null, "无示例图", -1))]))], 8, _hoisted_5$2), _createElementVNode$2("div", _hoisted_8$1, [
-					_createElementVNode$2("div", {
-						class: "pick-name",
-						title: _unref$3(versionName)
-					}, _toDisplayString$2(_unref$3(versionName)), 9, _hoisted_9$1),
-					_createElementVNode$2("div", {
-						class: "pick-family",
-						title: _unref$3(familyName)
-					}, "族：" + _toDisplayString$2(_unref$3(familyName)), 9, _hoisted_10$1),
-					_createElementVNode$2("div", {
-						class: "pick-desc",
-						title: _unref$3(description)
-					}, _toDisplayString$2(_unref$3(description)), 9, _hoisted_11$1)
-				])]),
-				__props.reason ? (_openBlock$3(), _createElementBlock$2("div", {
-					key: 0,
-					class: "pick-reason",
-					title: __props.reason
-				}, _toDisplayString$2(__props.reason), 9, _hoisted_12$1)) : _createCommentVNode$2("v-if", true)
-			], 2);
-		};
-	}
-}), [["__scopeId", "data-v-90883b56"]]);
+function _sfc_render$3(_ctx, _cache, $props, $setup, $data, $options) {
+	const _component_el_icon = resolveComponent("el-icon");
+	return openBlock(), createElementBlock("div", {
+		class: normalizeClass(["pick-card", { picked: $props.selected }]),
+		onClick: _cache[1] || (_cache[1] = ($event) => $setup.emit("select"))
+	}, [
+		createElementVNode("div", _hoisted_1$2, [
+			createElementVNode("span", {
+				class: "pick-path",
+				title: $setup.pathText
+			}, toDisplayString($setup.pathText), 9, _hoisted_2$2),
+			createElementVNode("span", { class: normalizeClass(["pick-origin", $props.item.version.origin]) }, toDisplayString($setup.originText), 3),
+			$props.selected ? (openBlock(), createElementBlock("span", _hoisted_3$2, [createVNode(_component_el_icon, { size: 13 }, {
+				default: withCtx(() => [createVNode($setup["Check"])]),
+				_: 1
+			})])) : createCommentVNode("v-if", true)
+		]),
+		createElementVNode("div", _hoisted_4$2, [createElementVNode("button", {
+			class: "pick-shot",
+			type: "button",
+			title: $props.shotUrl ? "点击查看示例大图" : "暂无示例图",
+			onClick: _cache[0] || (_cache[0] = withModifiers(($event) => $props.shotUrl && $setup.emit("preview", $props.shotUrl), ["stop"]))
+		}, [$props.shotUrl ? (openBlock(), createElementBlock("img", {
+			key: 0,
+			src: $props.shotUrl,
+			alt: "示例图",
+			loading: "lazy"
+		}, null, 8, _hoisted_6$2)) : (openBlock(), createElementBlock("span", _hoisted_7$2, [createVNode(_component_el_icon, { size: 18 }, {
+			default: withCtx(() => [createVNode($setup["Picture"])]),
+			_: 1
+		}), _cache[2] || (_cache[2] = createElementVNode("small", null, "无示例图", -1))]))], 8, _hoisted_5$2), createElementVNode("div", _hoisted_8$1, [
+			createElementVNode("div", {
+				class: "pick-name",
+				title: $setup.versionName
+			}, toDisplayString($setup.versionName), 9, _hoisted_9$1),
+			createElementVNode("div", {
+				class: "pick-family",
+				title: $setup.familyName
+			}, "族：" + toDisplayString($setup.familyName), 9, _hoisted_10$1),
+			createElementVNode("div", {
+				class: "pick-desc",
+				title: $setup.description
+			}, toDisplayString($setup.description), 9, _hoisted_11$1)
+		])]),
+		$props.reason ? (openBlock(), createElementBlock("div", {
+			key: 0,
+			class: "pick-reason",
+			title: $props.reason
+		}, toDisplayString($props.reason), 9, _hoisted_12$1)) : createCommentVNode("v-if", true)
+	], 2);
+}
+var ImportPickCard_default = /*#__PURE__*/ _plugin_vue_export_helper_default(ImportPickCard_vue_vue_type_script_setup_true_lang_default, [
+	["render", _sfc_render$3],
+	["__scopeId", "data-v-1b63f000"],
+	["__file", "D:/workspace/code/sshk-tools/tools/edm-studio/src/renderer/components/ImportPickCard.vue"]
+]);
 // tools/edm-studio/src/core/import-skeleton.ts
 /**
 * plans/15 §四：缺失品牌 / 模板 / 片段的创建建议（含完整骨架）。
@@ -9492,39 +10302,10 @@ function fragmentFamilySkeleton(brand, family, name) {
 // tools/edm-studio/src/renderer/pages/ImportPage.vue?vue&type=script&setup=true&lang.ts
 init_tool_api();
 var { defineComponent: _defineComponent$2 } = window.SSHK;
-var { createCommentVNode: _createCommentVNode$1, unref: _unref$2, resolveComponent: _resolveComponent$1, createVNode: _createVNode$2, withCtx: _withCtx$2, createElementVNode: _createElementVNode$1, createTextVNode: _createTextVNode, renderList: _renderList$1, Fragment: _Fragment$1, openBlock: _openBlock$2, createElementBlock: _createElementBlock$1, createBlock: _createBlock$2, vShow: _vShow, withDirectives: _withDirectives, toDisplayString: _toDisplayString$1, isRef: _isRef, resolveDirective: _resolveDirective } = window.SSHK;
-var _hoisted_1$1 = { class: "import-page" };
-var _hoisted_2$1 = { class: "page-head" };
-var _hoisted_3$1 = { class: "page-body" };
-var _hoisted_4$1 = { class: "wizard-section" };
-var _hoisted_5$1 = {
-	key: 0,
-	class: "sheet-preview"
-};
-var _hoisted_6$1 = {
-	class: "wizard-section",
-	"element-loading-text": "AI 推导中，请稍候…"
-};
-var _hoisted_7$1 = { class: "brand-row" };
-var _hoisted_8 = {
-	key: 0,
-	class: "muted brand-reason"
-};
-var _hoisted_9 = { class: "card-grid" };
-var _hoisted_10 = { class: "card-grid" };
-var _hoisted_11 = { class: "muted" };
-var _hoisted_12 = ["element-loading-text"];
-var _hoisted_13 = { class: "step3-preview-bar" };
-var _hoisted_14 = ["srcdoc"];
-var _hoisted_15 = {
-	class: "wizard-section",
-	"element-loading-text": "生成邮件中，请稍候…"
-};
-var _hoisted_16 = { class: "page-foot" };
-// tools/edm-studio/src/renderer/pages/ImportPage.vue
-var ImportPage_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @__PURE__ */ _defineComponent$2({
+var ImportPage_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ _defineComponent$2({
 	__name: "ImportPage",
-	setup(__props) {
+	setup(__props, { expose: __expose }) {
+		__expose();
 		/**
 		* plans/15：EDM 文件导入向导——Excel / 效果图 / 切图目录 / 上传目标 / 模型厂商+模型
 		* → 品牌/模板/片段推荐 → 字段确认 → 生成邮件。渲染引擎零改动。
@@ -9867,481 +10648,607 @@ var ImportPage_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @__P
 				generating.value = false;
 			}
 		}
-		return (_ctx, _cache) => {
-			const _component_el_step = _resolveComponent$1("el-step");
-			const _component_el_steps = _resolveComponent$1("el-steps");
-			const _component_el_form_item = _resolveComponent$1("el-form-item");
-			const _component_el_button = _resolveComponent$1("el-button");
-			const _component_el_form = _resolveComponent$1("el-form");
-			const _component_el_table_column = _resolveComponent$1("el-table-column");
-			const _component_el_table = _resolveComponent$1("el-table");
-			const _component_el_tab_pane = _resolveComponent$1("el-tab-pane");
-			const _component_el_tabs = _resolveComponent$1("el-tabs");
-			const _component_el_option = _resolveComponent$1("el-option");
-			const _component_el_select = _resolveComponent$1("el-select");
-			const _component_el_checkbox = _resolveComponent$1("el-checkbox");
-			const _component_el_alert = _resolveComponent$1("el-alert");
-			const _component_el_empty = _resolveComponent$1("el-empty");
-			const _component_el_descriptions_item = _resolveComponent$1("el-descriptions-item");
-			const _component_el_descriptions = _resolveComponent$1("el-descriptions");
-			const _directive_loading = _resolveDirective("loading");
-			return _openBlock$2(), _createElementBlock$1(_Fragment$1, null, [_createCommentVNode$1(" 三段式布局（项目约定）：顶部步骤条固定 / 中部内容滚动 / 底部按钮固定 "), _createElementVNode$1("div", _hoisted_1$1, [
-				_createElementVNode$1("div", _hoisted_2$1, [_createVNode$2(_component_el_steps, {
-					active: _unref$2(step),
-					"finish-status": "success",
-					simple: "",
-					class: "wizard-steps"
-				}, {
-					default: _withCtx$2(() => [
-						_createVNode$2(_component_el_step, { title: "输入素材" }),
-						_createVNode$2(_component_el_step, { title: "品牌模板" }),
-						_createVNode$2(_component_el_step, { title: "字段确认" }),
-						_createVNode$2(_component_el_step, { title: "生成" })
-					]),
-					_: 1
-				}, 8, ["active"])]),
-				_createElementVNode$1("div", _hoisted_3$1, [
-					_createCommentVNode$1(" 第一步：五项独立输入 "),
-					_withDirectives(_createElementVNode$1("section", _hoisted_4$1, [_createVNode$2(_component_el_form, { "label-width": "auto" }, {
-						default: _withCtx$2(() => [
-							_createVNode$2(_component_el_form_item, null, {
-								label: _withCtx$2(() => [_cache[12] || (_cache[12] = _createTextVNode("Excel 文件", -1)), _createVNode$2(_unref$2(LabelHint), { detail: "本地读取不上传；支持 .xlsx/.xls，自动排除 ~$ 临时文件" })]),
-								default: _withCtx$2(() => [_createVNode$2(_unref$2(PickField), {
-									"model-value": _unref$2(w).excelPath.value,
-									readonly: "",
-									placeholder: "未选择",
-									"button-text": "选择 Excel",
-									loading: _unref$2(w).excelLoading.value,
-									onPick: _unref$2(w).pickExcel
-								}, null, 8, [
-									"model-value",
-									"loading",
-									"onPick"
-								])]),
-								_: 1
-							}),
-							_createVNode$2(_component_el_form_item, null, {
-								label: _withCtx$2(() => [_cache[13] || (_cache[13] = _createTextVNode("效果图", -1)), _createVNode$2(_unref$2(LabelHint), { detail: "仅本地预览留档（点击缩略图放大），不参与上传与生成" })]),
-								default: _withCtx$2(() => [_createVNode$2(_unref$2(ImagePickField), {
-									items: _unref$2(effectItems),
-									placeholder: "未选择",
-									"button-text": "选择效果图",
-									loading: _unref$2(w).effectsLoading.value,
-									onPick: _unref$2(w).pickEffects
-								}, null, 8, [
-									"items",
-									"loading",
-									"onPick"
-								])]),
-								_: 1
-							}),
-							_createVNode$2(_component_el_form_item, null, {
-								label: _withCtx$2(() => [_cache[14] || (_cache[14] = _createTextVNode("切图目录", -1)), _createVNode$2(_unref$2(LabelHint), { detail: "扫描本目录及第一级子目录内的图片（≤2000 张，更深层级不扫）；上传时一级子目录图片在目标下建同名子目录；有切图时进下一步前必须选定目标并上传完成" })]),
-								default: _withCtx$2(() => [_createVNode$2(_unref$2(PickField), {
-									"model-value": _unref$2(w).cutDir.value,
-									readonly: "",
-									placeholder: "未选择",
-									"button-text": "选择目录",
-									loading: _unref$2(w).cutScanLoading.value,
-									onPick: _unref$2(w).pickCutDir
-								}, null, 8, [
-									"model-value",
-									"loading",
-									"onPick"
-								])]),
-								_: 1
-							}),
-							_createVNode$2(_component_el_form_item, null, {
-								label: _withCtx$2(() => [_cache[15] || (_cache[15] = _createTextVNode("切图上传目标", -1)), _createVNode$2(_unref$2(LabelHint), { detail: "有切图时进下一步前必选；重复文件跳过、失败提示均不中断；本地源仅可预览，不能生成邮件" })]),
-								default: _withCtx$2(() => [_createVNode$2(_unref$2(PickField), {
-									"model-value": _unref$2(targetText),
-									readonly: "",
-									placeholder: "未选择（仅预览，不能生成邮件）",
-									"button-text": "选择目标",
-									"button-type": "success",
-									onPick: _cache[0] || (_cache[0] = ($event) => targetOpen.value = true)
-								}, {
-									extra: _withCtx$2(() => [_createVNode$2(_component_el_button, {
-										type: "warning",
-										plain: "",
-										loading: _unref$2(w).uploadingCuts.value,
-										disabled: !_unref$2(w).uploadTarget.value || !_unref$2(w).cutFiles.value.length,
-										size: "small",
-										class: "!ml-0",
-										onClick: doUploadCuts
-									}, {
-										default: _withCtx$2(() => [..._cache[16] || (_cache[16] = [_createTextVNode("上传切图", -1)])]),
-										_: 1
-									}, 8, ["loading", "disabled"])]),
-									_: 1
-								}, 8, ["model-value"])]),
-								_: 1
-							}),
-							_createCommentVNode$1(" 厂商+模型两列并排（layout=inline；两行口径用默认 stacked，2026-12-03 用户定版） "),
-							_createVNode$2(_unref$2(ProviderModelSelect), {
-								"provider-id": _unref$2(w).providerId.value,
-								"onUpdate:providerId": _cache[1] || (_cache[1] = ($event) => _unref$2(w).providerId.value = $event),
-								model: _unref$2(w).model.value,
-								"onUpdate:model": _cache[2] || (_cache[2] = ($event) => _unref$2(w).model.value = $event),
-								layout: "inline",
-								"load-providers": _unref$2(w).loadProviders,
-								"load-models": _unref$2(w).loadModelsFor,
-								"extra-models": _unref$2(w).extraModels.value
-							}, {
-								hint: _withCtx$2(() => [..._cache[17] || (_cache[17] = [_createTextVNode("端点与密钥来自「模型管理」同一份 Provider；AI 用于视觉选片与字段映射，可手输模型名兜底", -1)])]),
-								_: 1
-							}, 8, [
-								"provider-id",
-								"model",
-								"load-providers",
-								"load-models",
-								"extra-models"
-							])
-						]),
+		const __returned__ = {
+			computed,
+			onMounted,
+			ref,
+			watch,
+			ElMessage,
+			ElMessageBox,
+			ImagePickField,
+			LabelHint,
+			openImageViewer,
+			PickField,
+			ProviderModelSelect,
+			useToolNav,
+			UploadTargetDialog,
+			createHostImageLibrary,
+			useToolId,
+			w,
+			toolId,
+			nav,
+			targetLibrary,
+			step,
+			generating,
+			targetOpen,
+			effectItems,
+			targetText,
+			uploadCut,
+			cutScanSignature,
+			cutUploadedSignature,
+			doUploadCuts,
+			canNext,
+			onTargetConfirm,
+			nextStep,
+			pickCandidates,
+			pickShots,
+			get shotReqSeq() {
+				return shotReqSeq;
+			},
+			set shotReqSeq(v) {
+				shotReqSeq = v;
+			},
+			loadPickShots,
+			previewShot,
+			toggleFragment,
+			fragFamilies,
+			fragmentOptionLabel,
+			fragOptions,
+			fragPathModel,
+			templateGroup,
+			groupOf,
+			brandOptionLabel,
+			brandReason,
+			onBrandChange,
+			applySkeleton,
+			suggestMissing,
+			buildDraft,
+			step3Tab,
+			previewHtml,
+			previewing,
+			refreshPreview,
+			onStep3TabChange,
+			generate,
+			ComposeEditor: ComposeEditor_default,
+			ImportGroupForm: ImportGroupForm_default,
+			ImportPickCard: ImportPickCard_default
+		};
+		Object.defineProperty(__returned__, "__isScriptSetup", {
+			enumerable: false,
+			value: true
+		});
+		return __returned__;
+	}
+});
+// tools/edm-studio/src/renderer/pages/ImportPage.vue
+var _hoisted_1$1 = { class: "import-page" };
+var _hoisted_2$1 = { class: "page-head" };
+var _hoisted_3$1 = { class: "page-body" };
+var _hoisted_4$1 = { class: "wizard-section" };
+var _hoisted_5$1 = {
+	key: 0,
+	class: "sheet-preview"
+};
+var _hoisted_6$1 = {
+	class: "wizard-section",
+	"element-loading-text": "AI 推导中，请稍候…"
+};
+var _hoisted_7$1 = { class: "brand-row" };
+var _hoisted_8 = {
+	key: 0,
+	class: "muted brand-reason"
+};
+var _hoisted_9 = { class: "card-grid" };
+var _hoisted_10 = { class: "card-grid" };
+var _hoisted_11 = { class: "muted" };
+var _hoisted_12 = ["element-loading-text"];
+var _hoisted_13 = { class: "step3-preview-bar" };
+var _hoisted_14 = ["srcdoc"];
+var _hoisted_15 = {
+	class: "wizard-section",
+	"element-loading-text": "生成邮件中，请稍候…"
+};
+var _hoisted_16 = { class: "page-foot" };
+function _sfc_render$2(_ctx, _cache, $props, $setup, $data, $options) {
+	const _component_el_step = resolveComponent("el-step");
+	const _component_el_steps = resolveComponent("el-steps");
+	const _component_el_form_item = resolveComponent("el-form-item");
+	const _component_el_button = resolveComponent("el-button");
+	const _component_el_form = resolveComponent("el-form");
+	const _component_el_table_column = resolveComponent("el-table-column");
+	const _component_el_table = resolveComponent("el-table");
+	const _component_el_tab_pane = resolveComponent("el-tab-pane");
+	const _component_el_tabs = resolveComponent("el-tabs");
+	const _component_el_option = resolveComponent("el-option");
+	const _component_el_select = resolveComponent("el-select");
+	const _component_el_checkbox = resolveComponent("el-checkbox");
+	const _component_el_alert = resolveComponent("el-alert");
+	const _component_el_empty = resolveComponent("el-empty");
+	const _component_el_descriptions_item = resolveComponent("el-descriptions-item");
+	const _component_el_descriptions = resolveComponent("el-descriptions");
+	const _directive_loading = resolveDirective("loading");
+	return openBlock(), createElementBlock(Fragment, null, [createCommentVNode(" 三段式布局（项目约定）：顶部步骤条固定 / 中部内容滚动 / 底部按钮固定 "), createElementVNode("div", _hoisted_1$1, [
+		createElementVNode("div", _hoisted_2$1, [createVNode(_component_el_steps, {
+			active: $setup.step,
+			"finish-status": "success",
+			simple: "",
+			class: "wizard-steps"
+		}, {
+			default: withCtx(() => [
+				createVNode(_component_el_step, { title: "输入素材" }),
+				createVNode(_component_el_step, { title: "品牌模板" }),
+				createVNode(_component_el_step, { title: "字段确认" }),
+				createVNode(_component_el_step, { title: "生成" })
+			]),
+			_: 1
+		}, 8, ["active"])]),
+		createElementVNode("div", _hoisted_3$1, [
+			createCommentVNode(" 第一步：五项独立输入 "),
+			withDirectives(createElementVNode("section", _hoisted_4$1, [createVNode(_component_el_form, { "label-width": "auto" }, {
+				default: withCtx(() => [
+					createVNode(_component_el_form_item, null, {
+						label: withCtx(() => [_cache[12] || (_cache[12] = createTextVNode("Excel 文件", -1)), createVNode($setup["LabelHint"], { detail: "本地读取不上传；支持 .xlsx/.xls，自动排除 ~$ 临时文件" })]),
+						default: withCtx(() => [createVNode($setup["PickField"], {
+							"model-value": $setup.w.excelPath.value,
+							readonly: "",
+							placeholder: "未选择",
+							"button-text": "选择 Excel",
+							loading: $setup.w.excelLoading.value,
+							onPick: $setup.w.pickExcel
+						}, null, 8, [
+							"model-value",
+							"loading",
+							"onPick"
+						])]),
 						_: 1
-					}), _unref$2(w).excelBook.value ? (_openBlock$2(), _createElementBlock$1("div", _hoisted_5$1, [_cache[18] || (_cache[18] = _createElementVNode$1("div", { class: "section-title" }, "Excel 解析预览", -1)), _createVNode$2(_component_el_tabs, {
-						modelValue: _unref$2(w).activeSheet.value,
-						"onUpdate:modelValue": _cache[3] || (_cache[3] = ($event) => _unref$2(w).activeSheet.value = $event)
+					}),
+					createVNode(_component_el_form_item, null, {
+						label: withCtx(() => [_cache[13] || (_cache[13] = createTextVNode("效果图", -1)), createVNode($setup["LabelHint"], { detail: "仅本地预览留档（点击缩略图放大），不参与上传与生成" })]),
+						default: withCtx(() => [createVNode($setup["ImagePickField"], {
+							items: $setup.effectItems,
+							placeholder: "未选择",
+							"button-text": "选择效果图",
+							loading: $setup.w.effectsLoading.value,
+							onPick: $setup.w.pickEffects
+						}, null, 8, [
+							"items",
+							"loading",
+							"onPick"
+						])]),
+						_: 1
+					}),
+					createVNode(_component_el_form_item, null, {
+						label: withCtx(() => [_cache[14] || (_cache[14] = createTextVNode("切图目录", -1)), createVNode($setup["LabelHint"], { detail: "扫描本目录及第一级子目录内的图片（≤2000 张，更深层级不扫）；上传时一级子目录图片在目标下建同名子目录；有切图时进下一步前必须选定目标并上传完成" })]),
+						default: withCtx(() => [createVNode($setup["PickField"], {
+							"model-value": $setup.w.cutDir.value,
+							readonly: "",
+							placeholder: "未选择",
+							"button-text": "选择目录",
+							loading: $setup.w.cutScanLoading.value,
+							onPick: $setup.w.pickCutDir
+						}, null, 8, [
+							"model-value",
+							"loading",
+							"onPick"
+						])]),
+						_: 1
+					}),
+					createVNode(_component_el_form_item, null, {
+						label: withCtx(() => [_cache[15] || (_cache[15] = createTextVNode("切图上传目标", -1)), createVNode($setup["LabelHint"], { detail: "有切图时进下一步前必选；重复文件跳过、失败提示均不中断；本地源仅可预览，不能生成邮件" })]),
+						default: withCtx(() => [createVNode($setup["PickField"], {
+							"model-value": $setup.targetText,
+							readonly: "",
+							placeholder: "未选择（仅预览，不能生成邮件）",
+							"button-text": "选择目标",
+							"button-type": "success",
+							onPick: _cache[0] || (_cache[0] = ($event) => $setup.targetOpen = true)
+						}, {
+							extra: withCtx(() => [createVNode(_component_el_button, {
+								type: "warning",
+								plain: "",
+								loading: $setup.w.uploadingCuts.value,
+								disabled: !$setup.w.uploadTarget.value || !$setup.w.cutFiles.value.length,
+								size: "small",
+								class: "!ml-0",
+								onClick: $setup.doUploadCuts
+							}, {
+								default: withCtx(() => [..._cache[16] || (_cache[16] = [createTextVNode("上传切图", -1)])]),
+								_: 1
+							}, 8, ["loading", "disabled"])]),
+							_: 1
+						}, 8, ["model-value"])]),
+						_: 1
+					}),
+					createCommentVNode(" 厂商+模型两列并排（layout=inline；两行口径用默认 stacked，2026-12-03 用户定版） "),
+					createVNode($setup["ProviderModelSelect"], {
+						"provider-id": $setup.w.providerId.value,
+						"onUpdate:providerId": _cache[1] || (_cache[1] = ($event) => $setup.w.providerId.value = $event),
+						model: $setup.w.model.value,
+						"onUpdate:model": _cache[2] || (_cache[2] = ($event) => $setup.w.model.value = $event),
+						layout: "inline",
+						"load-providers": $setup.w.loadProviders,
+						"load-models": $setup.w.loadModelsFor,
+						"extra-models": $setup.w.extraModels.value
 					}, {
-						default: _withCtx$2(() => [(_openBlock$2(true), _createElementBlock$1(_Fragment$1, null, _renderList$1(_unref$2(w).sheetNames.value, (s) => {
-							return _openBlock$2(), _createBlock$2(_component_el_tab_pane, {
-								key: s,
-								label: s,
-								name: s
-							}, {
-								default: _withCtx$2(() => [_createVNode$2(_component_el_table, {
-									data: _unref$2(w).cells.value.slice(0, 50),
-									size: "small",
-									"max-height": "260"
-								}, {
-									default: _withCtx$2(() => [_createVNode$2(_component_el_table_column, {
-										prop: "ref",
-										label: "坐标",
-										width: "80"
-									}), _createVNode$2(_component_el_table_column, {
-										prop: "value",
-										label: "内容",
-										"min-width": "200",
-										"show-overflow-tooltip": ""
-									})]),
-									_: 1
-								}, 8, ["data"])]),
-								_: 1
-							}, 8, ["label", "name"]);
-						}), 128))]),
+						hint: withCtx(() => [..._cache[17] || (_cache[17] = [createTextVNode("端点与密钥来自「模型管理」同一份 Provider；AI 用于视觉选片与字段映射，可手输模型名兜底", -1)])]),
 						_: 1
-					}, 8, ["modelValue"])])) : _createCommentVNode$1("v-if", true)], 512), [[_vShow, _unref$2(step) === 1]]),
-					_createCommentVNode$1(" 第二步：推荐 "),
-					_createCommentVNode$1(" 第二步：AI 推导等待期间遮罩盖住整个区域（回填属于第三步，此处不盖；loading 分场合规范） "),
-					_withDirectives((_openBlock$2(), _createElementBlock$1("section", _hoisted_6$1, [
-						_createVNode$2(_component_el_form, { "label-width": "auto" }, {
-							default: _withCtx$2(() => [_createVNode$2(_component_el_form_item, null, {
-								label: _withCtx$2(() => [_cache[19] || (_cache[19] = _createTextVNode("品牌", -1)), _createVNode$2(_unref$2(LabelHint), { detail: "模板/片段推荐只在所选品牌（含跨品牌回退）的资产内进行" })]),
-								default: _withCtx$2(() => [_createElementVNode$1("div", _hoisted_7$1, [
-									_createVNode$2(_component_el_select, {
-										modelValue: _unref$2(w).selectedBrand.value,
-										"onUpdate:modelValue": _cache[4] || (_cache[4] = ($event) => _unref$2(w).selectedBrand.value = $event),
-										onChange: onBrandChange
-									}, {
-										default: _withCtx$2(() => [(_openBlock$2(true), _createElementBlock$1(_Fragment$1, null, _renderList$1(_unref$2(w).catalog.value?.brands ?? [], (b) => {
-											return _openBlock$2(), _createBlock$2(_component_el_option, {
-												key: b.code,
-												label: brandOptionLabel(b),
-												value: b.code
-											}, null, 8, ["label", "value"]);
-										}), 128))]),
-										_: 1
-									}, 8, ["modelValue"]),
-									_createVNode$2(_component_el_button, {
-										plain: "",
-										type: "primary",
-										onClick: _cache[5] || (_cache[5] = ($event) => _unref$2(w).rederive())
-									}, {
-										default: _withCtx$2(() => [..._cache[20] || (_cache[20] = [_createTextVNode("重新推导", -1)])]),
-										_: 1
-									}),
-									_createVNode$2(_component_el_checkbox, {
-										modelValue: _unref$2(w).rederiveFragmentsOnly.value,
-										"onUpdate:modelValue": _cache[6] || (_cache[6] = ($event) => _unref$2(w).rederiveFragmentsOnly.value = $event)
-									}, {
-										default: _withCtx$2(() => [..._cache[21] || (_cache[21] = [_createTextVNode("仅重推片段", -1)])]),
-										_: 1
-									}, 8, ["modelValue"]),
-									_createVNode$2(_unref$2(LabelHint), { detail: "勾选：保持当前品牌/模板，只用效果图重新推导片段；不勾选：品牌/模板/片段全部重新推导（首次进入第二步固定全量）" })
-								]), _unref$2(brandReason) ? (_openBlock$2(), _createElementBlock$1("div", _hoisted_8, _toDisplayString$1(_unref$2(brandReason)), 1)) : _createCommentVNode$1("v-if", true)]),
-								_: 1
+					}, 8, [
+						"provider-id",
+						"model",
+						"load-providers",
+						"load-models",
+						"extra-models"
+					])
+				]),
+				_: 1
+			}), $setup.w.excelBook.value ? (openBlock(), createElementBlock("div", _hoisted_5$1, [_cache[18] || (_cache[18] = createElementVNode("div", { class: "section-title" }, "Excel 解析预览", -1)), createVNode(_component_el_tabs, {
+				modelValue: $setup.w.activeSheet.value,
+				"onUpdate:modelValue": _cache[3] || (_cache[3] = ($event) => $setup.w.activeSheet.value = $event)
+			}, {
+				default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.w.sheetNames.value, (s) => {
+					return openBlock(), createBlock(_component_el_tab_pane, {
+						key: s,
+						label: s,
+						name: s
+					}, {
+						default: withCtx(() => [createVNode(_component_el_table, {
+							data: $setup.w.cells.value.slice(0, 50),
+							size: "small",
+							"max-height": "260"
+						}, {
+							default: withCtx(() => [createVNode(_component_el_table_column, {
+								prop: "ref",
+								label: "坐标",
+								width: "80"
+							}), createVNode(_component_el_table_column, {
+								prop: "value",
+								label: "内容",
+								"min-width": "200",
+								"show-overflow-tooltip": ""
 							})]),
 							_: 1
-						}),
-						_unref$2(w).recommend.value?.fellBackToAllBrands ? (_openBlock$2(), _createBlock$2(_component_el_alert, {
-							key: 0,
-							type: "warning",
-							"show-icon": "",
-							closable: false,
-							class: "scope-alert",
-							title: `品牌「${_unref$2(w).recommend.value.fellBackToAllBrands}」下没有模板/片段资产（只有品牌壳）——以下推荐来自全部品牌，卡片头已标品牌；或直接切品牌`
-						}, null, 8, ["title"])) : _createCommentVNode$1("v-if", true),
-						_cache[25] || (_cache[25] = _createElementVNode$1("div", { class: "section-title" }, "推荐模板", -1)),
-						_createElementVNode$1("div", _hoisted_9, [(_openBlock$2(true), _createElementBlock$1(_Fragment$1, null, _renderList$1(_unref$2(w).recommend.value?.templates ?? [], (hit) => {
-							return _openBlock$2(), _createBlock$2(ImportPickCard_default, {
-								key: hit.item.version.path,
-								item: hit.item,
-								reason: hit.reason,
-								selected: _unref$2(w).selectedTemplate.value?.version.path === hit.item.version.path,
-								"shot-url": _unref$2(pickShots)[hit.item.version.path],
-								onSelect: ($event) => _unref$2(w).selectedTemplate.value = hit.item,
-								onPreview: ($event) => previewShot($event, hit.item)
-							}, null, 8, [
-								"item",
-								"reason",
-								"selected",
-								"shot-url",
-								"onSelect",
-								"onPreview"
-							]);
-						}), 128)), !_unref$2(w).recommend.value?.templates.length ? (_openBlock$2(), _createBlock$2(_component_el_empty, {
-							key: 0,
-							description: "无匹配模板（可点下方创建建议）"
-						})) : _createCommentVNode$1("v-if", true)]),
-						_cache[26] || (_cache[26] = _createElementVNode$1("div", { class: "section-title" }, "片段候选（已按推荐排序 · 推荐漏了的用下方「全部片段」手动勾选）", -1)),
-						_createElementVNode$1("div", _hoisted_10, [(_openBlock$2(true), _createElementBlock$1(_Fragment$1, null, _renderList$1(_unref$2(w).recommend.value?.fragments ?? [], (hit) => {
-							return _openBlock$2(), _createBlock$2(ImportPickCard_default, {
-								key: hit.item.version.path,
-								item: hit.item,
-								reason: hit.reason,
-								selected: _unref$2(w).selectedFragments.value.some((f) => f.version.path === hit.item.version.path),
-								"shot-url": _unref$2(pickShots)[hit.item.version.path],
-								onSelect: ($event) => toggleFragment(hit.item),
-								onPreview: ($event) => previewShot($event, hit.item)
-							}, null, 8, [
-								"item",
-								"reason",
-								"selected",
-								"shot-url",
-								"onSelect",
-								"onPreview"
-							]);
-						}), 128)), !_unref$2(w).recommend.value?.fragments.length ? (_openBlock$2(), _createBlock$2(_component_el_empty, {
-							key: 0,
-							description: "无匹配片段（可点下方创建建议）"
-						})) : _createCommentVNode$1("v-if", true)]),
-						_createVNode$2(_component_el_form_item, { class: "frag-manage" }, {
-							label: _withCtx$2(() => [_cache[22] || (_cache[22] = _createTextVNode("全部片段", -1)), _createVNode$2(_unref$2(LabelHint), { detail: "所选品牌下全部片段（含推荐漏掉的页头/页尾）；勾选加入映射、取消移除，顺序自动按页头→正文→页尾整理" })]),
-							default: _withCtx$2(() => [_createVNode$2(_component_el_select, {
-								modelValue: _unref$2(fragPathModel),
-								"onUpdate:modelValue": _cache[7] || (_cache[7] = ($event) => _isRef(fragPathModel) ? fragPathModel.value = $event : null),
-								multiple: "",
-								filterable: "",
-								placeholder: "勾选要进入第三步映射的片段"
+						}, 8, ["data"])]),
+						_: 1
+					}, 8, ["label", "name"]);
+				}), 128))]),
+				_: 1
+			}, 8, ["modelValue"])])) : createCommentVNode("v-if", true)], 512), [[vShow, $setup.step === 1]]),
+			createCommentVNode(" 第二步：推荐 "),
+			createCommentVNode(" 第二步：AI 推导等待期间遮罩盖住整个区域（回填属于第三步，此处不盖；loading 分场合规范） "),
+			withDirectives((openBlock(), createElementBlock("section", _hoisted_6$1, [
+				createVNode(_component_el_form, { "label-width": "auto" }, {
+					default: withCtx(() => [createVNode(_component_el_form_item, null, {
+						label: withCtx(() => [_cache[19] || (_cache[19] = createTextVNode("品牌", -1)), createVNode($setup["LabelHint"], { detail: "模板/片段推荐只在所选品牌（含跨品牌回退）的资产内进行" })]),
+						default: withCtx(() => [createElementVNode("div", _hoisted_7$1, [
+							createVNode(_component_el_select, {
+								modelValue: $setup.w.selectedBrand.value,
+								"onUpdate:modelValue": _cache[4] || (_cache[4] = ($event) => $setup.w.selectedBrand.value = $event),
+								onChange: $setup.onBrandChange
 							}, {
-								default: _withCtx$2(() => [(_openBlock$2(true), _createElementBlock$1(_Fragment$1, null, _renderList$1(_unref$2(fragOptions), (opt) => {
-									return _openBlock$2(), _createBlock$2(_component_el_option, {
-										key: opt.value,
-										label: opt.label,
-										value: opt.value
+								default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.w.catalog.value?.brands ?? [], (b) => {
+									return openBlock(), createBlock(_component_el_option, {
+										key: b.code,
+										label: $setup.brandOptionLabel(b),
+										value: b.code
 									}, null, 8, ["label", "value"]);
 								}), 128))]),
 								_: 1
-							}, 8, ["modelValue"])]),
-							_: 1
-						}),
-						_createVNode$2(_component_el_button, {
-							text: "",
-							type: "warning",
-							onClick: suggestMissing
-						}, {
-							default: _withCtx$2(() => [..._cache[23] || (_cache[23] = [_createTextVNode("没有合适的？查看创建建议", -1)])]),
-							_: 1
-						}),
-						(_openBlock$2(true), _createElementBlock$1(_Fragment$1, null, _renderList$1(_unref$2(w).skeletons.value, (s) => {
-							return _openBlock$2(), _createElementBlock$1("div", {
-								key: s.reason,
-								class: "skeleton-card"
-							}, [
-								_createElementVNode$1("div", null, _toDisplayString$1(s.reason), 1),
-								_createElementVNode$1("div", _hoisted_11, _toDisplayString$1(s.files.map((f) => f.path).join("、")), 1),
-								_createVNode$2(_component_el_button, {
-									type: "primary",
-									size: "small",
-									onClick: ($event) => applySkeleton(s)
-								}, {
-									default: _withCtx$2(() => [..._cache[24] || (_cache[24] = [_createTextVNode("创建骨架", -1)])]),
-									_: 1
-								}, 8, ["onClick"])
-							]);
-						}), 128))
-					])), [[_vShow, _unref$2(step) === 2], [_directive_loading, _unref$2(w).refining.value]]),
-					_createCommentVNode$1(" 第三步：字段确认（plans/15 v7 P3 插槽块化）；重新映射（LLM 回填）/预览渲染期间遮罩盖住区域（loading 分场合规范） "),
-					_withDirectives((_openBlock$2(), _createElementBlock$1("section", {
-						class: "wizard-section",
-						"element-loading-text": _unref$2(previewing) ? "渲染预览中…" : "AI 回填解析中，请稍候…"
-					}, [_createVNode$2(_component_el_tabs, {
-						modelValue: _unref$2(step3Tab),
-						"onUpdate:modelValue": _cache[9] || (_cache[9] = ($event) => _isRef(step3Tab) ? step3Tab.value = $event : null),
-						onTabChange: onStep3TabChange
-					}, {
-						default: _withCtx$2(() => [_createVNode$2(_component_el_tab_pane, {
-							label: "数据与顺序",
-							name: "data"
-						}, {
-							default: _withCtx$2(() => [
-								_createVNode$2(_component_el_alert, {
-									type: "info",
-									"show-icon": "",
-									closable: false,
-									title: "取值口径：Excel 为主（文案/链接/数值取原文），效果图 OCR 为辅（仅 Excel 缺失时补齐）；效果图同时用于结构对应，页头/页尾直接使用示例数据。点「片段数据」展开编辑，拖拽 ≡ 区块内排序。"
-								}),
-								_cache[28] || (_cache[28] = _createElementVNode$1("div", { class: "section-title" }, "模板数据", -1)),
-								_unref$2(templateGroup) ? (_openBlock$2(), _createBlock$2(ImportGroupForm_default, {
-									key: 0,
-									group: _unref$2(templateGroup)
-								}, null, 8, ["group"])) : (_openBlock$2(), _createBlock$2(_component_el_empty, {
-									key: 1,
-									description: "所选模板没有可填字段",
-									"image-size": 60
-								})),
-								_cache[29] || (_cache[29] = _createElementVNode$1("div", { class: "section-title" }, "片段装配（页头/正文/页尾按插槽分区；可拖拽排序、跨插槽移动，区块头下拉可就地添加片段）", -1)),
-								_createVNode$2(ComposeEditor_default, {
-									"model-value": _unref$2(w).placements.value,
-									slots: _unref$2(w).slotDefs.value,
-									"fragment-options": _unref$2(w).fragmentBoardOptions.value,
-									"inline-data": "",
-									"onUpdate:modelValue": _unref$2(w).onPlacementsChange
-								}, {
-									data: _withCtx$2(({ item }) => [groupOf(item.uid) ? (_openBlock$2(), _createBlock$2(ImportGroupForm_default, {
-										key: 0,
-										group: groupOf(item.uid)
-									}, null, 8, ["group"])) : _createCommentVNode$1("v-if", true)]),
-									_: 1
-								}, 8, [
-									"model-value",
-									"slots",
-									"fragment-options",
-									"onUpdate:modelValue"
-								]),
-								!_unref$2(w).placements.value.length ? (_openBlock$2(), _createBlock$2(_component_el_empty, {
-									key: 2,
-									description: "还没有片段——第二步勾选，或点区块头下拉就地添加",
-									"image-size": 60
-								})) : _createCommentVNode$1("v-if", true),
-								_createVNode$2(_component_el_button, {
-									type: "primary",
-									plain: "",
-									onClick: _cache[8] || (_cache[8] = ($event) => _unref$2(w).buildMapping())
-								}, {
-									default: _withCtx$2(() => [..._cache[27] || (_cache[27] = [_createTextVNode("重新解析回填", -1)])]),
-									_: 1
-								})
-							]),
-							_: 1
-						}), _createVNode$2(_component_el_tab_pane, {
-							label: "效果预览",
-							name: "preview"
-						}, {
-							default: _withCtx$2(() => [_createElementVNode$1("div", _hoisted_13, [_createVNode$2(_component_el_alert, {
-								type: "info",
-								"show-icon": "",
-								closable: false,
-								title: "按当前表单数据与片段顺序渲染（不落库）。修改数据或顺序后点刷新，确认无误再生成。"
-							}), _createVNode$2(_component_el_button, {
-								type: "primary",
+							}, 8, ["modelValue"]),
+							createVNode(_component_el_button, {
 								plain: "",
-								onClick: refreshPreview
+								type: "primary",
+								onClick: _cache[5] || (_cache[5] = ($event) => $setup.w.rederive())
 							}, {
-								default: _withCtx$2(() => [..._cache[30] || (_cache[30] = [_createTextVNode("刷新预览", -1)])]),
+								default: withCtx(() => [..._cache[20] || (_cache[20] = [createTextVNode("重新推导", -1)])]),
 								_: 1
-							})]), _unref$2(previewHtml) ? (_openBlock$2(), _createElementBlock$1("iframe", {
-								key: 0,
-								class: "step3-preview",
-								srcdoc: _unref$2(previewHtml)
-							}, null, 8, _hoisted_14)) : (_openBlock$2(), _createBlock$2(_component_el_empty, {
-								key: 1,
-								description: "点「刷新预览」查看当前组装效果",
-								"image-size": 60
-							}))]),
+							}),
+							createVNode(_component_el_checkbox, {
+								modelValue: $setup.w.rederiveFragmentsOnly.value,
+								"onUpdate:modelValue": _cache[6] || (_cache[6] = ($event) => $setup.w.rederiveFragmentsOnly.value = $event)
+							}, {
+								default: withCtx(() => [..._cache[21] || (_cache[21] = [createTextVNode("仅重推片段", -1)])]),
+								_: 1
+							}, 8, ["modelValue"]),
+							createVNode($setup["LabelHint"], { detail: "勾选：保持当前品牌/模板，只用效果图重新推导片段；不勾选：品牌/模板/片段全部重新推导（首次进入第二步固定全量）" })
+						]), $setup.brandReason ? (openBlock(), createElementBlock("div", _hoisted_8, toDisplayString($setup.brandReason), 1)) : createCommentVNode("v-if", true)]),
+						_: 1
+					})]),
+					_: 1
+				}),
+				$setup.w.recommend.value?.fellBackToAllBrands ? (openBlock(), createBlock(_component_el_alert, {
+					key: 0,
+					type: "warning",
+					"show-icon": "",
+					closable: false,
+					class: "scope-alert",
+					title: `品牌「${$setup.w.recommend.value.fellBackToAllBrands}」下没有模板/片段资产（只有品牌壳）——以下推荐来自全部品牌，卡片头已标品牌；或直接切品牌`
+				}, null, 8, ["title"])) : createCommentVNode("v-if", true),
+				_cache[25] || (_cache[25] = createElementVNode("div", { class: "section-title" }, "推荐模板", -1)),
+				createElementVNode("div", _hoisted_9, [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.w.recommend.value?.templates ?? [], (hit) => {
+					return openBlock(), createBlock($setup["ImportPickCard"], {
+						key: hit.item.version.path,
+						item: hit.item,
+						reason: hit.reason,
+						selected: $setup.w.selectedTemplate.value?.version.path === hit.item.version.path,
+						"shot-url": $setup.pickShots[hit.item.version.path],
+						onSelect: ($event) => $setup.w.selectedTemplate.value = hit.item,
+						onPreview: ($event) => $setup.previewShot($event, hit.item)
+					}, null, 8, [
+						"item",
+						"reason",
+						"selected",
+						"shot-url",
+						"onSelect",
+						"onPreview"
+					]);
+				}), 128)), !$setup.w.recommend.value?.templates.length ? (openBlock(), createBlock(_component_el_empty, {
+					key: 0,
+					description: "无匹配模板（可点下方创建建议）"
+				})) : createCommentVNode("v-if", true)]),
+				_cache[26] || (_cache[26] = createElementVNode("div", { class: "section-title" }, "片段候选（已按推荐排序 · 推荐漏了的用下方「全部片段」手动勾选）", -1)),
+				createElementVNode("div", _hoisted_10, [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.w.recommend.value?.fragments ?? [], (hit) => {
+					return openBlock(), createBlock($setup["ImportPickCard"], {
+						key: hit.item.version.path,
+						item: hit.item,
+						reason: hit.reason,
+						selected: $setup.w.selectedFragments.value.some((f) => f.version.path === hit.item.version.path),
+						"shot-url": $setup.pickShots[hit.item.version.path],
+						onSelect: ($event) => $setup.toggleFragment(hit.item),
+						onPreview: ($event) => $setup.previewShot($event, hit.item)
+					}, null, 8, [
+						"item",
+						"reason",
+						"selected",
+						"shot-url",
+						"onSelect",
+						"onPreview"
+					]);
+				}), 128)), !$setup.w.recommend.value?.fragments.length ? (openBlock(), createBlock(_component_el_empty, {
+					key: 0,
+					description: "无匹配片段（可点下方创建建议）"
+				})) : createCommentVNode("v-if", true)]),
+				createVNode(_component_el_form_item, { class: "frag-manage" }, {
+					label: withCtx(() => [_cache[22] || (_cache[22] = createTextVNode("全部片段", -1)), createVNode($setup["LabelHint"], { detail: "所选品牌下全部片段（含推荐漏掉的页头/页尾）；勾选加入映射、取消移除，顺序自动按页头→正文→页尾整理" })]),
+					default: withCtx(() => [createVNode(_component_el_select, {
+						modelValue: $setup.fragPathModel,
+						"onUpdate:modelValue": _cache[7] || (_cache[7] = ($event) => $setup.fragPathModel = $event),
+						multiple: "",
+						filterable: "",
+						placeholder: "勾选要进入第三步映射的片段"
+					}, {
+						default: withCtx(() => [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.fragOptions, (opt) => {
+							return openBlock(), createBlock(_component_el_option, {
+								key: opt.value,
+								label: opt.label,
+								value: opt.value
+							}, null, 8, ["label", "value"]);
+						}), 128))]),
+						_: 1
+					}, 8, ["modelValue"])]),
+					_: 1
+				}),
+				createVNode(_component_el_button, {
+					text: "",
+					type: "warning",
+					onClick: $setup.suggestMissing
+				}, {
+					default: withCtx(() => [..._cache[23] || (_cache[23] = [createTextVNode("没有合适的？查看创建建议", -1)])]),
+					_: 1
+				}),
+				(openBlock(true), createElementBlock(Fragment, null, renderList($setup.w.skeletons.value, (s) => {
+					return openBlock(), createElementBlock("div", {
+						key: s.reason,
+						class: "skeleton-card"
+					}, [
+						createElementVNode("div", null, toDisplayString(s.reason), 1),
+						createElementVNode("div", _hoisted_11, toDisplayString(s.files.map((f) => f.path).join("、")), 1),
+						createVNode(_component_el_button, {
+							type: "primary",
+							size: "small",
+							onClick: ($event) => $setup.applySkeleton(s)
+						}, {
+							default: withCtx(() => [..._cache[24] || (_cache[24] = [createTextVNode("创建骨架", -1)])]),
 							_: 1
-						})]),
-						_: 1
-					}, 8, ["modelValue"])], 8, _hoisted_12)), [[_vShow, _unref$2(step) === 3], [_directive_loading, _unref$2(w).mappingLoading.value || _unref$2(previewing)]]),
-					_createCommentVNode$1(" 第四步：生成中遮罩盖住区域（loading 分场合规范） "),
-					_withDirectives((_openBlock$2(), _createElementBlock$1("section", _hoisted_15, [_createVNode$2(_component_el_descriptions, {
-						column: 1,
-						border: ""
-					}, {
-						default: _withCtx$2(() => [
-							_createVNode$2(_component_el_descriptions_item, { label: "Excel" }, {
-								default: _withCtx$2(() => [_createTextVNode(_toDisplayString$1(_unref$2(w).excelBook.value?.name), 1)]),
-								_: 1
-							}),
-							_createVNode$2(_component_el_descriptions_item, { label: "效果图" }, {
-								default: _withCtx$2(() => [_createTextVNode(_toDisplayString$1(_unref$2(w).effectImages.value.length) + " 张", 1)]),
-								_: 1
-							}),
-							_createVNode$2(_component_el_descriptions_item, { label: "切图" }, {
-								default: _withCtx$2(() => [_createTextVNode(_toDisplayString$1(_unref$2(w).cutFiles.value.length) + " 张", 1)]),
-								_: 1
-							}),
-							_createVNode$2(_component_el_descriptions_item, { label: "模板" }, {
-								default: _withCtx$2(() => [_createTextVNode(_toDisplayString$1(_unref$2(w).selectedTemplate.value?.family.code) + " / " + _toDisplayString$1(_unref$2(w).selectedTemplate.value?.version.dir), 1)]),
-								_: 1
-							}),
-							_createVNode$2(_component_el_descriptions_item, { label: "片段" }, {
-								default: _withCtx$2(() => [_createTextVNode(_toDisplayString$1(_unref$2(w).selectedFragments.value.length) + " 个", 1)]),
-								_: 1
-							}),
-							_createVNode$2(_component_el_descriptions_item, { label: "模型" }, {
-								default: _withCtx$2(() => [_createTextVNode(_toDisplayString$1(_unref$2(w).providerId.value) + " / " + _toDisplayString$1(_unref$2(w).model.value), 1)]),
-								_: 1
-							})
+						}, 8, ["onClick"])
+					]);
+				}), 128))
+			])), [[vShow, $setup.step === 2], [_directive_loading, $setup.w.refining.value]]),
+			createCommentVNode(" 第三步：字段确认（plans/15 v7 P3 插槽块化）；重新映射（LLM 回填）/预览渲染期间遮罩盖住区域（loading 分场合规范） "),
+			withDirectives((openBlock(), createElementBlock("section", {
+				class: "wizard-section",
+				"element-loading-text": $setup.previewing ? "渲染预览中…" : "AI 回填解析中，请稍候…"
+			}, [createVNode(_component_el_tabs, {
+				modelValue: $setup.step3Tab,
+				"onUpdate:modelValue": _cache[9] || (_cache[9] = ($event) => $setup.step3Tab = $event),
+				onTabChange: $setup.onStep3TabChange
+			}, {
+				default: withCtx(() => [createVNode(_component_el_tab_pane, {
+					label: "数据与顺序",
+					name: "data"
+				}, {
+					default: withCtx(() => [
+						createVNode(_component_el_alert, {
+							type: "info",
+							"show-icon": "",
+							closable: false,
+							title: "取值口径：Excel 为主（文案/链接/数值取原文），效果图 OCR 为辅（仅 Excel 缺失时补齐）；效果图同时用于结构对应，页头/页尾直接使用示例数据。点「片段数据」展开编辑，拖拽 ≡ 区块内排序。"
+						}),
+						_cache[28] || (_cache[28] = createElementVNode("div", { class: "section-title" }, "模板数据", -1)),
+						$setup.templateGroup ? (openBlock(), createBlock($setup["ImportGroupForm"], {
+							key: 0,
+							group: $setup.templateGroup
+						}, null, 8, ["group"])) : (openBlock(), createBlock(_component_el_empty, {
+							key: 1,
+							description: "所选模板没有可填字段",
+							"image-size": 60
+						})),
+						_cache[29] || (_cache[29] = createElementVNode("div", { class: "section-title" }, "片段装配（页头/正文/页尾按插槽分区；可拖拽排序、跨插槽移动，区块头下拉可就地添加片段）", -1)),
+						createVNode($setup["ComposeEditor"], {
+							"model-value": $setup.w.placements.value,
+							slots: $setup.w.slotDefs.value,
+							"fragment-options": $setup.w.fragmentBoardOptions.value,
+							"inline-data": "",
+							"onUpdate:modelValue": $setup.w.onPlacementsChange
+						}, {
+							data: withCtx(({ item }) => [$setup.groupOf(item.uid) ? (openBlock(), createBlock($setup["ImportGroupForm"], {
+								key: 0,
+								group: $setup.groupOf(item.uid)
+							}, null, 8, ["group"])) : createCommentVNode("v-if", true)]),
+							_: 1
+						}, 8, [
+							"model-value",
+							"slots",
+							"fragment-options",
+							"onUpdate:modelValue"
 						]),
-						_: 1
-					})])), [[_vShow, _unref$2(step) === 4], [_directive_loading, _unref$2(generating)]]),
-					_createVNode$2(_unref$2(UploadTargetDialog), {
-						open: _unref$2(targetOpen),
-						"onUpdate:open": _cache[10] || (_cache[10] = ($event) => _isRef(targetOpen) ? targetOpen.value = $event : null),
-						library: _unref$2(targetLibrary),
-						"state-key": "edm::import-cuts",
-						title: "选择切图上传目标",
-						onConfirm: onTargetConfirm
-					}, null, 8, ["open", "library"])
-				]),
-				_createElementVNode$1("div", _hoisted_16, [
-					_unref$2(step) > 1 ? (_openBlock$2(), _createBlock$2(_component_el_button, {
-						key: 0,
-						disabled: _unref$2(generating) || _unref$2(w).mappingLoading.value || _unref$2(w).refining.value,
-						onClick: _cache[11] || (_cache[11] = ($event) => step.value--)
-					}, {
-						default: _withCtx$2(() => [..._cache[31] || (_cache[31] = [_createTextVNode("上一步", -1)])]),
-						_: 1
-					}, 8, ["disabled"])) : _createCommentVNode$1("v-if", true),
-					_createCommentVNode$1(" 等待表达由 step 区域遮罩承担；页脚在遮罩外，等待期间一律 disabled（loading 分场合规范） "),
-					_unref$2(step) < 4 ? (_openBlock$2(), _createBlock$2(_component_el_button, {
-						key: 1,
+						!$setup.w.placements.value.length ? (openBlock(), createBlock(_component_el_empty, {
+							key: 2,
+							description: "还没有片段——第二步勾选，或点区块头下拉就地添加",
+							"image-size": 60
+						})) : createCommentVNode("v-if", true),
+						createVNode(_component_el_button, {
+							type: "primary",
+							plain: "",
+							onClick: _cache[8] || (_cache[8] = ($event) => $setup.w.buildMapping())
+						}, {
+							default: withCtx(() => [..._cache[27] || (_cache[27] = [createTextVNode("重新解析回填", -1)])]),
+							_: 1
+						})
+					]),
+					_: 1
+				}), createVNode(_component_el_tab_pane, {
+					label: "效果预览",
+					name: "preview"
+				}, {
+					default: withCtx(() => [createElementVNode("div", _hoisted_13, [createVNode(_component_el_alert, {
+						type: "info",
+						"show-icon": "",
+						closable: false,
+						title: "按当前表单数据与片段顺序渲染（不落库）。修改数据或顺序后点刷新，确认无误再生成。"
+					}), createVNode(_component_el_button, {
 						type: "primary",
-						loading: _unref$2(step) === 1 && _unref$2(w).uploadingCuts.value,
-						disabled: !_unref$2(canNext) || _unref$2(w).mappingLoading.value || _unref$2(w).refining.value || _unref$2(w).uploadingCuts.value,
-						onClick: nextStep
+						plain: "",
+						onClick: $setup.refreshPreview
 					}, {
-						default: _withCtx$2(() => [..._cache[32] || (_cache[32] = [_createTextVNode("下一步", -1)])]),
+						default: withCtx(() => [..._cache[30] || (_cache[30] = [createTextVNode("刷新预览", -1)])]),
 						_: 1
-					}, 8, ["loading", "disabled"])) : _createCommentVNode$1("v-if", true),
-					_unref$2(step) === 4 ? (_openBlock$2(), _createBlock$2(_component_el_button, {
-						key: 2,
-						type: "success",
-						disabled: _unref$2(generating),
-						onClick: generate
-					}, {
-						default: _withCtx$2(() => [..._cache[33] || (_cache[33] = [_createTextVNode("生成邮件", -1)])]),
+					})]), $setup.previewHtml ? (openBlock(), createElementBlock("iframe", {
+						key: 0,
+						class: "step3-preview",
+						srcdoc: $setup.previewHtml
+					}, null, 8, _hoisted_14)) : (openBlock(), createBlock(_component_el_empty, {
+						key: 1,
+						description: "点「刷新预览」查看当前组装效果",
+						"image-size": 60
+					}))]),
+					_: 1
+				})]),
+				_: 1
+			}, 8, ["modelValue"])], 8, _hoisted_12)), [[vShow, $setup.step === 3], [_directive_loading, $setup.w.mappingLoading.value || $setup.previewing]]),
+			createCommentVNode(" 第四步：生成中遮罩盖住区域（loading 分场合规范） "),
+			withDirectives((openBlock(), createElementBlock("section", _hoisted_15, [createVNode(_component_el_descriptions, {
+				column: 1,
+				border: ""
+			}, {
+				default: withCtx(() => [
+					createVNode(_component_el_descriptions_item, { label: "Excel" }, {
+						default: withCtx(() => [createTextVNode(toDisplayString($setup.w.excelBook.value?.name), 1)]),
 						_: 1
-					}, 8, ["disabled"])) : _createCommentVNode$1("v-if", true)
-				])
-			])], 2112);
-		};
-	}
-}), [["__scopeId", "data-v-268a948d"]]);
+					}),
+					createVNode(_component_el_descriptions_item, { label: "效果图" }, {
+						default: withCtx(() => [createTextVNode(toDisplayString($setup.w.effectImages.value.length) + " 张", 1)]),
+						_: 1
+					}),
+					createVNode(_component_el_descriptions_item, { label: "切图" }, {
+						default: withCtx(() => [createTextVNode(toDisplayString($setup.w.cutFiles.value.length) + " 张", 1)]),
+						_: 1
+					}),
+					createVNode(_component_el_descriptions_item, { label: "模板" }, {
+						default: withCtx(() => [createTextVNode(toDisplayString($setup.w.selectedTemplate.value?.family.code) + " / " + toDisplayString($setup.w.selectedTemplate.value?.version.dir), 1)]),
+						_: 1
+					}),
+					createVNode(_component_el_descriptions_item, { label: "片段" }, {
+						default: withCtx(() => [createTextVNode(toDisplayString($setup.w.selectedFragments.value.length) + " 个", 1)]),
+						_: 1
+					}),
+					createVNode(_component_el_descriptions_item, { label: "模型" }, {
+						default: withCtx(() => [createTextVNode(toDisplayString($setup.w.providerId.value) + " / " + toDisplayString($setup.w.model.value), 1)]),
+						_: 1
+					})
+				]),
+				_: 1
+			})])), [[vShow, $setup.step === 4], [_directive_loading, $setup.generating]]),
+			createVNode($setup["UploadTargetDialog"], {
+				open: $setup.targetOpen,
+				"onUpdate:open": _cache[10] || (_cache[10] = ($event) => $setup.targetOpen = $event),
+				library: $setup.targetLibrary,
+				"state-key": "edm::import-cuts",
+				title: "选择切图上传目标",
+				onConfirm: $setup.onTargetConfirm
+			}, null, 8, ["open", "library"])
+		]),
+		createElementVNode("div", _hoisted_16, [
+			$setup.step > 1 ? (openBlock(), createBlock(_component_el_button, {
+				key: 0,
+				disabled: $setup.generating || $setup.w.mappingLoading.value || $setup.w.refining.value,
+				onClick: _cache[11] || (_cache[11] = ($event) => $setup.step--)
+			}, {
+				default: withCtx(() => [..._cache[31] || (_cache[31] = [createTextVNode("上一步", -1)])]),
+				_: 1
+			}, 8, ["disabled"])) : createCommentVNode("v-if", true),
+			createCommentVNode(" 等待表达由 step 区域遮罩承担；页脚在遮罩外，等待期间一律 disabled（loading 分场合规范） "),
+			$setup.step < 4 ? (openBlock(), createBlock(_component_el_button, {
+				key: 1,
+				type: "primary",
+				loading: $setup.step === 1 && $setup.w.uploadingCuts.value,
+				disabled: !$setup.canNext || $setup.w.mappingLoading.value || $setup.w.refining.value || $setup.w.uploadingCuts.value,
+				onClick: $setup.nextStep
+			}, {
+				default: withCtx(() => [..._cache[32] || (_cache[32] = [createTextVNode("下一步", -1)])]),
+				_: 1
+			}, 8, ["loading", "disabled"])) : createCommentVNode("v-if", true),
+			$setup.step === 4 ? (openBlock(), createBlock(_component_el_button, {
+				key: 2,
+				type: "success",
+				disabled: $setup.generating,
+				onClick: $setup.generate
+			}, {
+				default: withCtx(() => [..._cache[33] || (_cache[33] = [createTextVNode("生成邮件", -1)])]),
+				_: 1
+			}, 8, ["disabled"])) : createCommentVNode("v-if", true)
+		])
+	])], 2112);
+}
+var ImportPage_default = /*#__PURE__*/ _plugin_vue_export_helper_default(ImportPage_vue_vue_type_script_setup_true_lang_default, [
+	["render", _sfc_render$2],
+	["__scopeId", "data-v-d0fdf4b9"],
+	["__file", "D:/workspace/code/sshk-tools/tools/edm-studio/src/renderer/pages/ImportPage.vue"]
+]);
 // tools/edm-studio/src/renderer/components/UploadProgressToast.vue?vue&type=script&setup=true&lang.ts
 var { defineComponent: _defineComponent$1 } = window.SSHK;
-var { unref: _unref$1, toDisplayString: _toDisplayString, createElementVNode: _createElementVNode, openBlock: _openBlock$1, createElementBlock: _createElementBlock, createCommentVNode: _createCommentVNode, resolveComponent: _resolveComponent, createVNode: _createVNode$1, renderList: _renderList, Fragment: _Fragment, Transition: _Transition, withCtx: _withCtx$1, createBlock: _createBlock$1 } = window.SSHK;
+var UploadProgressToast_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ _defineComponent$1({
+	__name: "UploadProgressToast",
+	setup(__props, { expose: __expose }) {
+		__expose();
+		/** E-T2：上传进度浮动条（右下角常驻，仅 uploadSession.active 时显示）。 */
+		const { computed } = window.SSHK;
+		const __returned__ = {
+			computed,
+			currentName: computed(() => {
+				return [...uploadSession.items].reverse().find((i) => i.status === "uploading")?.name ?? (uploadSession.failed > 0 ? "部分失败" : "完成");
+			}),
+			get uploadSession() {
+				return uploadSession;
+			}
+		};
+		Object.defineProperty(__returned__, "__isScriptSetup", {
+			enumerable: false,
+			value: true
+		});
+		return __returned__;
+	}
+});
+// tools/edm-studio/src/renderer/components/UploadProgressToast.vue
 var _hoisted_1 = {
 	key: 0,
 	class: "upload-toast"
@@ -10358,49 +11265,56 @@ var _hoisted_6 = {
 	class: "toast-errors"
 };
 var _hoisted_7 = { key: 0 };
-// tools/edm-studio/src/renderer/components/UploadProgressToast.vue
-var UploadProgressToast_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @__PURE__ */ _defineComponent$1({
-	__name: "UploadProgressToast",
-	setup(__props) {
-		/** E-T2：上传进度浮动条（右下角常驻，仅 uploadSession.active 时显示）。 */
-		const { computed } = window.SSHK;
-		const currentName = computed(() => {
-			return [...uploadSession.items].reverse().find((i) => i.status === "uploading")?.name ?? (uploadSession.failed > 0 ? "部分失败" : "完成");
-		});
-		return (_ctx, _cache) => {
-			const _component_el_progress = _resolveComponent("el-progress");
-			return _openBlock$1(), _createBlock$1(_Transition, { name: "fade" }, {
-				default: _withCtx$1(() => [_unref$1(uploadSession).active ? (_openBlock$1(), _createElementBlock("div", _hoisted_1, [
-					_createElementVNode("div", _hoisted_2, [
-						_createElementVNode("span", _hoisted_3, "上传进度 " + _toDisplayString(_unref$1(uploadSession).succeeded + _unref$1(uploadSession).failed) + "/" + _toDisplayString(_unref$1(uploadSession).total), 1),
-						_unref$1(uploadSession).failed > 0 ? (_openBlock$1(), _createElementBlock("span", _hoisted_4, "失败 " + _toDisplayString(_unref$1(uploadSession).failed), 1)) : _createCommentVNode("v-if", true),
-						_createElementVNode("span", _hoisted_5, _toDisplayString(_unref$1(currentName)), 1)
-					]),
-					_createVNode$1(_component_el_progress, {
-						percentage: _unref$1(uploadSession).percent,
-						status: _unref$1(uploadSession).failed > 0 ? "exception" : _unref$1(uploadSession).percent >= 100 ? "success" : void 0,
-						"stroke-width": 8
-					}, null, 8, ["percentage", "status"]),
-					_unref$1(uploadSession).errors.length ? (_openBlock$1(), _createElementBlock("div", _hoisted_6, [(_openBlock$1(true), _createElementBlock(_Fragment, null, _renderList(_unref$1(uploadSession).errors.slice(0, 3), (e, i) => {
-						return _openBlock$1(), _createElementBlock("div", { key: i }, _toDisplayString(e), 1);
-					}), 128)), _unref$1(uploadSession).errors.length > 3 ? (_openBlock$1(), _createElementBlock("div", _hoisted_7, "…共 " + _toDisplayString(_unref$1(uploadSession).errors.length) + " 条", 1)) : _createCommentVNode("v-if", true)])) : _createCommentVNode("v-if", true)
-				])) : _createCommentVNode("v-if", true)]),
-				_: 1
-			});
-		};
-	}
-}), [["__scopeId", "data-v-35e67bc4"]]);
+function _sfc_render$1(_ctx, _cache, $props, $setup, $data, $options) {
+	const _component_el_progress = resolveComponent("el-progress");
+	return openBlock(), createBlock(Transition, { name: "fade" }, {
+		default: withCtx(() => [$setup.uploadSession.active ? (openBlock(), createElementBlock("div", _hoisted_1, [
+			createElementVNode("div", _hoisted_2, [
+				createElementVNode("span", _hoisted_3, "上传进度 " + toDisplayString($setup.uploadSession.succeeded + $setup.uploadSession.failed) + "/" + toDisplayString($setup.uploadSession.total), 1),
+				$setup.uploadSession.failed > 0 ? (openBlock(), createElementBlock("span", _hoisted_4, "失败 " + toDisplayString($setup.uploadSession.failed), 1)) : createCommentVNode("v-if", true),
+				createElementVNode("span", _hoisted_5, toDisplayString($setup.currentName), 1)
+			]),
+			createVNode(_component_el_progress, {
+				percentage: $setup.uploadSession.percent,
+				status: $setup.uploadSession.failed > 0 ? "exception" : $setup.uploadSession.percent >= 100 ? "success" : void 0,
+				"stroke-width": 8
+			}, null, 8, ["percentage", "status"]),
+			$setup.uploadSession.errors.length ? (openBlock(), createElementBlock("div", _hoisted_6, [(openBlock(true), createElementBlock(Fragment, null, renderList($setup.uploadSession.errors.slice(0, 3), (e, i) => {
+				return openBlock(), createElementBlock("div", { key: i }, toDisplayString(e), 1);
+			}), 128)), $setup.uploadSession.errors.length > 3 ? (openBlock(), createElementBlock("div", _hoisted_7, "…共 " + toDisplayString($setup.uploadSession.errors.length) + " 条", 1)) : createCommentVNode("v-if", true)])) : createCommentVNode("v-if", true)
+		])) : createCommentVNode("v-if", true)]),
+		_: 1
+	});
+}
+var UploadProgressToast_default = /*#__PURE__*/ _plugin_vue_export_helper_default(UploadProgressToast_vue_vue_type_script_setup_true_lang_default, [
+	["render", _sfc_render$1],
+	["__scopeId", "data-v-59bcdbd8"],
+	["__file", "D:/workspace/code/sshk-tools/tools/edm-studio/src/renderer/components/UploadProgressToast.vue"]
+]);
 // tools/edm-studio/src/renderer/EdmStudioPage.vue?vue&type=script&setup=true&lang.ts
 var { defineComponent: _defineComponent } = window.SSHK;
-var { unref: _unref, resolveDynamicComponent: _resolveDynamicComponent, openBlock: _openBlock, createBlock: _createBlock, createVNode: _createVNode, withCtx: _withCtx } = window.SSHK;
-// tools/edm-studio/src/renderer/EdmStudioPage.vue
-var EdmStudioPage_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @__PURE__ */ _defineComponent({
+/**
+* EDM Studio 渲染层——页面壳：
+* 只负责接收宿主 menu 并分发到 pages/ 下各页面，业务全部在子页面与 state/shared。
+* 目录约定：renderer/<Id>Page.vue 壳（宿主只发现这一个文件）、pages/ 每菜单一页、
+* state.ts 共享集合、shared.ts 类型与底层调用。
+* R24：原「系统内容」「自定义内容」两菜单合并为「内容管理」单页（双顶层树：自定义在上 / 系统自带在下），
+* 逻辑 100% 一致，仅 source（读写根与编辑门控）不同（详见 docs/.../EDM系统内容页改造与内容管理统一规划_v6.md §十一）。
+*/
+var EdmStudioPage_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ _defineComponent({
 	__name: "EdmStudioPage",
 	props: {
-		menu: {},
-		toolId: {}
+		menu: {
+			type: String,
+			required: false
+		},
+		toolId: {
+			type: String,
+			required: false
+		}
 	},
-	setup(__props) {
+	setup(__props, { expose: __expose }) {
+		__expose();
 		const { computed, onMounted } = window.SSHK;
 		const { ToolPageLayout, provideToolId } = window.SSHK.uiKit;
 		const props = __props;
@@ -10416,15 +11330,37 @@ var EdmStudioPage_default = /*#__PURE__*/ _plugin_vue_export_helper_default(/* @
 			ensureLoaded();
 			subscribeUploadProgress();
 		});
-		return (_ctx, _cache) => {
-			return _openBlock(), _createBlock(_unref(ToolPageLayout), {
-				title: "EDM Studio",
-				description: "品牌 → 模板/片段（版本不可变）→ 邮件三阶段产物 → 导出与分享"
-			}, {
-				default: _withCtx(() => [(_openBlock(), _createBlock(_resolveDynamicComponent(_unref(active)), { menu: __props.menu }, null, 8, ["menu"])), _createVNode(UploadProgressToast_default)]),
-				_: 1
-			});
+		const __returned__ = {
+			computed,
+			onMounted,
+			ToolPageLayout,
+			provideToolId,
+			props,
+			tab,
+			pages,
+			active,
+			UploadProgressToast: UploadProgressToast_default
 		};
+		Object.defineProperty(__returned__, "__isScriptSetup", {
+			enumerable: false,
+			value: true
+		});
+		return __returned__;
 	}
-}), [["__scopeId", "data-v-720e2a0f"]]);
+});
+// tools/edm-studio/src/renderer/EdmStudioPage.vue
+function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
+	return openBlock(), createBlock($setup["ToolPageLayout"], {
+		title: "EDM Studio",
+		description: "品牌 → 模板/片段（版本不可变）→ 邮件三阶段产物 → 导出与分享"
+	}, {
+		default: withCtx(() => [(openBlock(), createBlock(resolveDynamicComponent($setup.active), { menu: $props.menu }, null, 8, ["menu"])), createVNode($setup["UploadProgressToast"])]),
+		_: 1
+	});
+}
+var EdmStudioPage_default = /*#__PURE__*/ _plugin_vue_export_helper_default(EdmStudioPage_vue_vue_type_script_setup_true_lang_default, [
+	["render", _sfc_render],
+	["__scopeId", "data-v-22661a64"],
+	["__file", "D:/workspace/code/sshk-tools/tools/edm-studio/src/renderer/EdmStudioPage.vue"]
+]);
 export { EdmStudioPage_default as default };
