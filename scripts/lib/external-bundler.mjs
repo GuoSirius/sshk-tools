@@ -67,7 +67,9 @@ function sshkBridgePlugin(toolName) {
   const preloadedExports = new Map()
   function exportNamesOf(specifier) {
     if (preloadedExports.has(specifier)) return preloadedExports.get(specifier)
-    const names = Object.keys(desktopReq(specifier)).filter((n) => n !== 'default')
+    // 确定性构建：Object.keys 顺序受包初始化/加载路径影响（UI 构建与终端构建进程不同即产生差异），
+    // 排序后生成虚拟模块，保证同样源码任意进程构建出的字节一致（check:external 与 build:external 才可对上）
+    const names = Object.keys(desktopReq(specifier)).filter((n) => n !== 'default').sort()
     preloadedExports.set(specifier, names)
     return names
   }
