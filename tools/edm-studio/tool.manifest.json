@@ -82,12 +82,25 @@
           "hint": "防数据注入"
         }
       ]
+    },
+    {
+      "id": "config-snapshot",
+      "label": "产物回滚",
+      "fields": [
+        {
+          "key": "outputSnapshot",
+          "label": "重新生成前保留旧版本",
+          "type": "boolean",
+          "hint": "开启后，重新生成产物会先把当前版本存为历史版本；每个文件保留最近 1 份，所有工具合计上限 50MB，超出自动清理最旧的。在邮件列表「更多 → 历史版本」中恢复。"
+        }
+      ]
     }
   ],
   "defaults": {
     "enabled": true,
     "requiredGrant": "",
     "dependsOn": [],
+    "outputSnapshot": false,
     "render": {
       "strict": true,
       "autoEscape": true

@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { EmptyState, ListPageShell, ListPagination, SnapshotHistoryDialog, TableOpsColumn, TimeText, useTablePage, useToolId, type SnapshotHistoryEntry } from '@sshk/ui-kit'
 import { ShareDialog, readShareTicket } from '@sshk/share-core/ui'
-import { EDM_OUTPUT_FILES, IPC_CHANNELS, inMsRange, isExpiresAlive, toFileName, toolConfigKey, type ShareRouteInfo, type HostApiSpec, callHostApi } from '@sshk/shared'
+import { EDM_OUTPUT_FILES, IPC_CHANNELS, inMsRange, isExpiresAlive, toFileName, type ShareRouteInfo, type HostApiSpec, callHostApi } from '@sshk/shared'
 import { brands, mails, templates, tplVersionsAll, loadMails, refreshAll } from '../store'
 import { api, confirmRemove, osApi, type MailRow } from '../tool-api'
 import { host } from '../host'
@@ -304,8 +304,6 @@ const snapshotDialog = reactive({
   targetName: '',
   rows: [] as SnapshotHistoryEntry[],
   loading: false,
-  /** 本工具级开关：tools.<toolId>.outputSnapshot，默认关 */
-  enabled: false,
 })
 
 /** 按产物目录前缀精确过滤，不串到其它邮件/工具 */
@@ -315,7 +313,6 @@ async function openSnapshotHistory(row: MailRow): Promise<void> {
   snapshotDialog.rows = []
   snapshotDialog.loading = true
   try {
-    snapshotDialog.enabled = (await host.config.get(toolConfigKey(toolId.value, 'outputSnapshot'))) === true
     const prefix = `outputs/edm/${row._id}/`
     const all = (await host.snapshots.list()) as SnapshotHistoryEntry[]
     snapshotDialog.rows = all.filter((s) => s.toolId === toolId.value && s.rel.replaceAll('\\', '/').startsWith(prefix))
@@ -340,15 +337,6 @@ async function restoreSnapshotVersion(id: string): Promise<void> {
     ElMessage.success('已恢复历史版本')
     await loadMails()
   } catch (err) { ElMessage.error('恢复失败：' + (err as Error).message) }
-}
-
-/** 开关只写本工具配置键，不影响其它工具；与 D19 一致默认关 */
-async function toggleSnapshotEnabled(enabled: boolean): Promise<void> {
-  try {
-    await host.config.set(toolConfigKey(toolId.value, 'outputSnapshot'), enabled)
-    snapshotDialog.enabled = enabled
-    ElMessage.success(enabled ? '已开启：重新生成前自动保留旧版本' : '已关闭自动保留')
-  } catch (err) { ElMessage.error('设置失败：' + (err as Error).message) }
 }
 
 /** 清空本工具全部快照（危险操作二次确认；宿主按 toolId 限定目录） */
@@ -446,9 +434,7 @@ async function clearSnapshotHistory(): Promise<void> {
       :entries="snapshotDialog.rows"
       :target-name="snapshotDialog.targetName"
       :loading="snapshotDialog.loading"
-      :snapshot-enabled="snapshotDialog.enabled"
       @restore="restoreSnapshotVersion"
-      @toggle="toggleSnapshotEnabled"
       @clear="clearSnapshotHistory"
     />
   </ListPageShell>

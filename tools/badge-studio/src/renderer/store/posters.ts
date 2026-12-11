@@ -269,8 +269,6 @@ export const snapshotDialog = reactive({
   targetName: '',
   rows: [] as SnapshotHistoryEntry[],
   loading: false,
-  /** 本工具级开关：tools.<toolId>.outputSnapshot，默认关 */
-  enabled: false,
 })
 
 /** 打开某海报的历史版本：按产物目录前缀精确过滤，不串到其它海报/工具 */
@@ -280,7 +278,6 @@ export async function openSnapshotHistory(row: PosterRecord): Promise<void> {
   snapshotDialog.rows = []
   snapshotDialog.loading = true
   try {
-    snapshotDialog.enabled = (await host.config.get(configKey('outputSnapshot'))) === true
     const prefix = `outputs/poster/${row._id}/`
     const all = (await host.snapshots.list()) as SnapshotHistoryEntry[]
     snapshotDialog.rows = all.filter((s) => s.toolId === toolId.value && s.rel.replaceAll('\\', '/').startsWith(prefix))
@@ -305,15 +302,6 @@ export async function restoreSnapshotVersion(id: string): Promise<void> {
     ElMessage.success('已恢复历史版本')
     await loadPosters()
   } catch (err) { ElMessage.error('恢复失败：' + (err as Error).message) }
-}
-
-/** 开关只写本工具配置键，不影响其它工具；与 D19 一致默认关 */
-export async function toggleSnapshotEnabled(enabled: boolean): Promise<void> {
-  try {
-    await host.config.set(configKey('outputSnapshot'), enabled)
-    snapshotDialog.enabled = enabled
-    ElMessage.success(enabled ? '已开启：重新生成前自动保留旧版本' : '已关闭自动保留')
-  } catch (err) { ElMessage.error('设置失败：' + (err as Error).message) }
 }
 
 /** 清空本工具全部快照（危险操作二次确认；宿主按 toolId 限定目录） */
