@@ -2,6 +2,13 @@ import { createHash } from 'node:crypto'
 import { AppError } from '@sshk/shared'
 import type { FsCore } from './runtime'
 import { pickRenameHashName, planRenameHashName } from './hash-name-core'
+import { readCacheKey } from './hash-cache-core'
+
+/**
+ * hash 结果缓存（E3/F1 · 2026-12-11 拍板）：云端算 SHA-256 需全量下载，同一文件重复点重复下。
+ * key = profileId|路径|etag/mtime，命中跳过下载；500 条/30min 进程内有效，写操作后由调用方失效。
+ */
+import { hashResultCache } from './hash-cache-instance'
 
 /**
  * 重命名弹窗「生成 hash 名」（2026-12-10 用户需求）：
@@ -52,8 +59,17 @@ export async function hashName(core: FsCore, req: FsHashNameRequest): Promise<Fs
   if (!stat.exists) throw new AppError('源文件不存在（可能已被删除）', 'io')
   if (stat.isDir) throw new AppError('目录无法生成 hash 名', 'validation')
 
-  const { data } = await driver.readBuffer(entryPath)
-  const hash = createHash('sha256').update(data).digest('hex')
+  // 云/远程文件全量下载昂贵：按 etag/mtime 命中缓存则跳过下载；本地文件零成本可直接算，不占缓存
+  const ck = readCacheKey(profileId, entryPath, stat)
+  const cached = hashResultCache.get(ck)
+  let hash: string
+  if (cached) {
+    hash = cached
+  } else {
+    const { data } = await driver.readBuffer(entryPath)
+    hash = createHash('sha256').update(data).digest('hex')
+    if (stat.etag || stat.modified != null) hashResultCache.set(ck, hash)
+  }
 
   // 原名取路径最后一段（幂等自比对 + 后缀回退参考），输入名是用户当前值
   const originalName = entryPath.slice(entryPath.lastIndexOf('/') + 1)

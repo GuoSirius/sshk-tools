@@ -93,6 +93,8 @@ export const IPC_CHANNELS = {
   fsThumbnail: 'fs:thumbnail',
   /** 重命名弹窗生成 hash 名：主进程算 SHA-256 + 冲突探测，返回名字与完整 hash */
   fsHashName: 'fs:hashName',
+  /** E3/F1 切目录/切 profile：取消在途长读（bump 代次使结果作废）。可选 profileId，空=全部 */
+  fsCancelReads: 'fs:cancelReads',
   fsWrite: 'fs:write',
   fsTransferStart: 'fs:transfer:start',
   fsTransferList: 'fs:transfer:list',

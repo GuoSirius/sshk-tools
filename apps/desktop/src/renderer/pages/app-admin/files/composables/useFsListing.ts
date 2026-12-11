@@ -137,7 +137,13 @@ export function useFsListing() {
   async function list(resetCursor = true): Promise<void> {
     if (!profileId.value) return
     const seq = ++listSeq
-    if (resetCursor) { cursor.value = null; entries.value = [] }
+    if (resetCursor) {
+      cursor.value = null
+      entries.value = []
+      // E3/F1：切目录作废旧目录的长读结果（hashName 等），避免切走后仍占用/污染缓存。
+      // fire-and-forget：取消是幂等 best-effort，失败不影响列表加载。
+      void fsApi.cancelReads(profileId.value).catch(() => {})
+    }
     // 列表发起：搜索会话作废 + 清空选中（回调注册顺序 = 原行为顺序：搜索在前、选中在后）
     for (const cb of listStartCbs) cb()
     loading.value = true
@@ -190,6 +196,8 @@ export function useFsListing() {
   }
 
   watch(profileId, () => {
+    // E3/F1：切换通道时取消**所有**在途长读（含旧 profile）——无参 = 全部
+    void fsApi.cancelReads().catch(() => {})
     localStorage.setItem('sshk.fs.profileId', profileId.value)
     path.value = '/'
     usageResults.value = new Map()

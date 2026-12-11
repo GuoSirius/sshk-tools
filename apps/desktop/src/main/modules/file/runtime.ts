@@ -52,6 +52,7 @@ import * as media from './media'
 import * as metadata from './metadata'
 import * as thumbnail from './thumbnail'
 import * as hashName from './hash-name'
+import { ReadCoordinator } from './read-coordinator-core'
 import { startTempCleaner } from './temp-cleaner'
 import { readMultipartSettings } from './metadata'
 import { FsTransferEngine, type RuntimeResolved } from './transfer'
@@ -98,6 +99,8 @@ export class FsRuntime implements FsCore {
   readonly onEvent: (task: FsTransferTask) => void
   readonly onMediaEvent: (e: FsMediaEvent) => void
   readonly engine: FsTransferEngine
+  /** E3/F1：长读代次协调器，切目录/切 profile 时 bump 使在途读结果作废 */
+  readonly reads = new ReadCoordinator()
 
   constructor(opts: FsRuntimeOptions) {
     this.services = opts.services
@@ -228,9 +231,20 @@ export class FsRuntime implements FsCore {
     return thumbnail.thumbnail(this, req)
   }
 
-  /** 重命名生成 hash 名：主进程算 SHA-256 + 冲突探测 */
-  hashName(req: hashName.FsHashNameRequest): Promise<hashName.FsHashNameResult> {
-    return hashName.hashName(this, req)
+  /** 重命名生成 hash 名：主进程算 SHA-256 + 冲突探测（带代次校验：切走作废） */
+  async hashName(req: hashName.FsHashNameRequest): Promise<hashName.FsHashNameResult> {
+    const profileId = String(req?.profileId ?? '')
+    const gen = this.reads.begin(profileId)
+    const result = await hashName.hashName(this, req)
+    if (!this.reads.isValid(profileId, gen)) throw new AppError('读操作已取消（通道或目录已切换）', 'io')
+    return result
+  }
+
+  /** 切目录/切 profile：bump 代次使在途长读结果作废（E3/F1）。无参 = 全部 profile。 */
+  cancelReads(profileId?: string): number {
+    if (profileId) return this.reads.bump(profileId)
+    for (const id of this.reads.allIds()) this.reads.bump(id)
+    return 0
   }
 
   // ── 只读操作与浏览/写操作（browser 域） ──

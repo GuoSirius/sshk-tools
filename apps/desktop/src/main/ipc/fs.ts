@@ -41,6 +41,7 @@ export function registerFsIpc(ctx: IpcContext): void {
     fsRuntime.thumbnail(req))
   handleOk(IPC_CHANNELS.fsHashName, (_event, req: Parameters<FsRuntime['hashName']>[0]) =>
     fsRuntime.hashName(req))
+  handleOk(IPC_CHANNELS.fsCancelReads, (_event, profileId?: string) => fsRuntime.cancelReads(profileId))
   handleOk(IPC_CHANNELS.fsWrite, (_event, req: Parameters<FsRuntime['write']>[0]) => fsRuntime.write(req))
   handleOk(IPC_CHANNELS.fsTransferStart, (_event, inputs: Parameters<FsRuntime['transferStart']>[0]) =>
     fsRuntime.transferStart(inputs))

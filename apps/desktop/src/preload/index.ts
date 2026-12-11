@@ -371,6 +371,8 @@ const api = {
     thumbnail: (req: { profileId: string; path: string; modified?: number }): Promise<string> =>
       invoke(IPC_CHANNELS.fsThumbnail, req),
     /** 重命名生成 hash 名：返回完整 hash + 候选名（name 为空需用户自定义） */
+    /** 切目录/切 profile 取消在途长读；返回被 bump 的代次（无参=全部） */
+    cancelReads: (profileId?: string): Promise<number> => invoke(IPC_CHANNELS.fsCancelReads, profileId),
     hashName: (req: { profileId: string; path: string; name: string }): Promise<{
       hash: string
       name: string
