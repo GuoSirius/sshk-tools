@@ -54,13 +54,13 @@ describe('buildMappingPrompt', () => {
     expect(p).toContain('颜色只取 Excel 单元格 styles 线索')
   })
 
-  it('⑧ 商标符号上标是与效果图无关的硬规则（2026-12-11 实锤：® 未加 sup）', () => {
+  it('⑧ 商标符号=实体+上标，与效果图无关的硬规则（2026-12-11 实锤：® 未加 sup）', () => {
     for (const hasEffect of [true, false]) {
       const p = buildMappingPrompt(baseInput({ hasEffect }))
       expect(p).toContain('硬性规则（最高优先级，与效果图无关）')
-      expect(p).toContain('该符号一律写成上标')
-      expect(p).toContain('Bio<sup>®</sup>')
-      expect(p).toContain('绝不允许输出裸符号')
+      expect(p).toContain('写成对应 HTML 实体并包上标')
+      expect(p).toContain('Bio<sup>&reg;</sup>')
+      expect(p).toContain('绝不允许输出裸符号/裸实体')
       expect(p).toContain('repeater 每行的文本同样遵守')
     }
   })
