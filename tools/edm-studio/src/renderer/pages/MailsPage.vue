@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { EmptyState, ListPageShell, ListPagination, TableOpsColumn, TimeText, useTablePage, useToolId } from '@sshk/ui-kit'
+import { EmptyState, ListPageShell, ListPagination, SnapshotHistoryDialog, TableOpsColumn, TimeText, useTablePage, useToolId, type SnapshotHistoryEntry } from '@sshk/ui-kit'
 import { ShareDialog, readShareTicket } from '@sshk/share-core/ui'
 import { EDM_OUTPUT_FILES, IPC_CHANNELS, inMsRange, isExpiresAlive, toFileName, type ShareRouteInfo, type HostApiSpec, callHostApi } from '@sshk/shared'
 import { brands, mails, templates, tplVersionsAll, loadMails, refreshAll } from '../store'
 import { api, confirmRemove, osApi, type MailRow } from '../tool-api'
+import { host } from '../host'
 import ComposeDialog from '../components/ComposeDialog.vue'
 
 /**
@@ -284,6 +285,7 @@ const ops = computed(() => [
 const moreOps = [
   { key: 'export', label: '导出', type: 'warning' as const },
   { key: 'saveAs', label: '另存为', type: 'warning' as const },
+  { key: 'history', label: '历史版本', type: 'primary' as const },
   { key: 'delete', label: '删除', type: 'danger' as const },
 ]
 function onAction(key: string, row: MailRow): void {
@@ -293,6 +295,48 @@ function onAction(key: string, row: MailRow): void {
   else if (key === 'export') void exportMail(row)
   else if (key === 'saveAs') openSaveAs(row)
   else if (key === 'delete') void confirmRemove('删除邮件', row.name, async () => { await api('mail:remove', { _id: row._id }); await loadMails() })
+  else if (key === 'history') void openSnapshotHistory(row)
+}
+
+// ── 产物历史版本（回滚快照下沉：用户在邮件列表就地找回被覆盖的旧版本）──
+const snapshotDialog = reactive({
+  open: false,
+  targetName: '',
+  rows: [] as SnapshotHistoryEntry[],
+  loading: false,
+})
+
+/** 按产物目录前缀精确过滤，不串到其它邮件/工具 */
+async function openSnapshotHistory(row: MailRow): Promise<void> {
+  snapshotDialog.open = true
+  snapshotDialog.targetName = row.name
+  snapshotDialog.rows = []
+  snapshotDialog.loading = true
+  try {
+    const prefix = `outputs/edm/${row._id}/`
+    const all = (await host.snapshots.list()) as SnapshotHistoryEntry[]
+    snapshotDialog.rows = all.filter((s) => s.toolId === toolId.value && s.rel.replaceAll('\\', '/').startsWith(prefix))
+  } catch {
+    ElMessage.warning('历史版本读取失败')
+  } finally {
+    snapshotDialog.loading = false
+  }
+}
+
+/** 恢复确认（危险操作：覆盖当前产物） */
+async function restoreSnapshotVersion(id: string): Promise<void> {
+  try {
+    await ElMessageBox.confirm('恢复到这个历史版本？当前产物会被覆盖。', '恢复历史版本', {
+      type: 'warning', confirmButtonText: '恢复', cancelButtonText: '取消',
+      closeOnClickModal: false, closeOnPressEscape: false,
+    })
+  } catch { return }
+  try {
+    await host.snapshots.restore(id)
+    snapshotDialog.open = false
+    ElMessage.success('已恢复历史版本')
+    await loadMails()
+  } catch (err) { ElMessage.error('恢复失败：' + (err as Error).message) }
 }
 </script>
 
@@ -368,6 +412,15 @@ function onAction(key: string, row: MailRow): void {
 
     <!-- 分享弹框 -->
     <ShareDialog v-model:open="shareDialog.open" :tool-id="toolId" :label="shareDialog.label" :default-root="shareDialog.root" :default-entry="shareDialog.entry" @changed="onShareChanged" />
+
+    <!-- 产物历史版本弹框 -->
+    <SnapshotHistoryDialog
+      v-model:open="snapshotDialog.open"
+      :entries="snapshotDialog.rows"
+      :target-name="snapshotDialog.targetName"
+      :loading="snapshotDialog.loading"
+      @restore="restoreSnapshotVersion"
+    />
   </ListPageShell>
 </template>
 

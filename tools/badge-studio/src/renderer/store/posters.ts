@@ -1,6 +1,7 @@
 import { computed, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import type { ShareRouteInfo } from '@sshk/shared'
+import type { SnapshotHistoryEntry } from '@sshk/ui-kit'
 import { IPC_CHANNELS, isExpiresAlive, toFileName, type HostApiSpec, callHostApi } from '@sshk/shared'
 import { readShareTicket } from '@sshk/share-core/ui'
 import { host } from '../host'
@@ -260,4 +261,45 @@ export function posterLinkState(row: PosterRecord): { type: '自身' | '顶部' 
   if (own) return { type: '自身', alive: false }
   if (list) return { type: '顶部', alive: false }
   return { type: null, alive: false }
+}
+
+// ── 产物历史版本（回滚快照下沉：用户在海报列表就地找回被覆盖的旧版本）──
+export const snapshotDialog = reactive({
+  open: false,
+  targetName: '',
+  rows: [] as SnapshotHistoryEntry[],
+  loading: false,
+})
+
+/** 打开某海报的历史版本：按产物目录前缀精确过滤，不串到其它海报/工具 */
+export async function openSnapshotHistory(row: PosterRecord): Promise<void> {
+  snapshotDialog.open = true
+  snapshotDialog.targetName = row.name
+  snapshotDialog.rows = []
+  snapshotDialog.loading = true
+  try {
+    const prefix = `outputs/poster/${row._id}/`
+    const all = (await host.snapshots.list()) as SnapshotHistoryEntry[]
+    snapshotDialog.rows = all.filter((s) => s.toolId === toolId.value && s.rel.replaceAll('\\', '/').startsWith(prefix))
+  } catch {
+    ElMessage.warning('历史版本读取失败')
+  } finally {
+    snapshotDialog.loading = false
+  }
+}
+
+/** 恢复确认（危险操作：覆盖当前产物，禁遮罩禁 ESC）；成功后刷新列表，产物文件路径不变 */
+export async function restoreSnapshotVersion(id: string): Promise<void> {
+  try {
+    await ElMessageBox.confirm('恢复到这个历史版本？当前产物会被覆盖。', '恢复历史版本', {
+      type: 'warning', confirmButtonText: '恢复', cancelButtonText: '取消',
+      closeOnClickModal: false, closeOnPressEscape: false,
+    })
+  } catch { return }
+  try {
+    await host.snapshots.restore(id)
+    snapshotDialog.open = false
+    ElMessage.success('已恢复历史版本')
+    await loadPosters()
+  } catch (err) { ElMessage.error('恢复失败：' + (err as Error).message) }
 }

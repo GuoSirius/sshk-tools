@@ -51,10 +51,11 @@ onMounted(() => { void refreshSnapshots() })
 <template>
   <section class="settings-card">
     <div class="card-title">
-      回滚快照
+      产物回滚快照（全局策略）
       <el-switch v-model="appConfig.outputSnapshot" size="small" @change="saveSnapshotSwitch" />
     </div>
-    <FormHint detail="开启后，工具重新生成产物前会自动保留旧版本，每个文件留最近 1 份，总量上限 50MB，超出时清理最旧的。恢复快照会覆盖当前产物。">开启后重新生成时自动保留旧版本</FormHint>
+    <FormHint detail="这是全局总开关：开启后，工具重新生成产物前自动保留旧版本，每个文件留最近 1 份，总量上限 50MB，超出清理最旧的。找回旧版本请到对应工具的产物列表点「历史版本」。">默认关，开启后自动保留旧版本</FormHint>
+    <div v-if="snapshots.length" class="hint">找回旧版本推荐到对应工具的产物列表点「历史版本」，这里也可直接恢复。</div>
     <div v-for="s in snapshots" :key="s.id" class="kv-line">
       <span class="snap-name">{{ s.toolId }} · {{ s.rel }}</span>
       <span class="hint">{{ (s.sizeBytes / 1024).toFixed(1) }} KB · {{ snapshotTime(s.time) }}</span>

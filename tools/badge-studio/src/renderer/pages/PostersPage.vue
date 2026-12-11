@@ -2,7 +2,7 @@
 import { onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { EmptyState, ListPageShell, ListPagination, TimeText, useTablePage, useToolId } from '@sshk/ui-kit'
+import { EmptyState, ListPageShell, ListPagination, SnapshotHistoryDialog, TimeText, useTablePage, useToolId } from '@sshk/ui-kit'
 import { inMsRange } from '@sshk/shared'
 import {
   posters, listLoading,
@@ -11,6 +11,7 @@ import {
   shareDialog, refreshShareLinks, posterLinkState,
   batchExportHtml, batchDeletePosters, openListShare,
   startNewPosterConfirm,
+  snapshotDialog, restoreSnapshotVersion,
 } from '../store'
 
 /**
@@ -223,6 +224,7 @@ watch(() => shareDialog.open, (open) => { if (!open) void refreshShareLinks() })
                     <el-dropdown-item v-if="row.outputs.badged" command="copy">复制代码</el-dropdown-item>
                     <el-dropdown-item v-if="row.outputs.badged" command="export">导出（HTML+长图）</el-dropdown-item>
                     <el-dropdown-item v-if="row.outputs.poster" command="download-png">下载图片</el-dropdown-item>
+                    <el-dropdown-item v-if="row.outputs.badged" command="history">历史版本</el-dropdown-item>
                     <el-dropdown-item v-if="sourceStates[row._id]?.stale" command="regenerate">重新打标（用新源覆盖）</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -242,6 +244,14 @@ watch(() => shareDialog.open, (open) => { if (!open) void refreshShareLinks() })
         <ListPagination v-model:page="table.page.value" v-model:pageSize="table.pageSize.value" :total="table.total.value" />
       </template>
     </ListPageShell>
+
+    <SnapshotHistoryDialog
+      v-model:open="snapshotDialog.open"
+      :entries="snapshotDialog.rows"
+      :target-name="snapshotDialog.targetName"
+      :loading="snapshotDialog.loading"
+      @restore="restoreSnapshotVersion"
+    />
   </div>
 </template>
 

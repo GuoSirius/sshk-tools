@@ -11,7 +11,7 @@ import {
 } from './vision'
 import {
   copyCode, currentGenerated, currentPosterId, deleteOpen, deleteTarget, downloadPosterPng, exportPosterHtml,
-  loadPosters, openShare, posters, sourceStates,
+  loadPosters, openShare, posters, sourceStates, openSnapshotHistory,
 } from './posters'
 
 /**
@@ -441,6 +441,7 @@ export function onPosterCommand(cmd: string, row: PosterRecord): void {
   else if (cmd === 'share') void openShare(row)
   else if (cmd === 'export') void exportPosterHtml(row)
   else if (cmd === 'regenerate') void regeneratePoster(row)
+  else if (cmd === 'history') void openSnapshotHistory(row)
   else if (cmd === 'delete') { deleteTarget.value = row; deleteOpen.value = true }
 }
 
