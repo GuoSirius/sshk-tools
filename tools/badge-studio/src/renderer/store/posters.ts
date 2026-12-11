@@ -130,9 +130,12 @@ export const shareDialog = reactive({
 })
 
 /** 打开分享对话框：先经 badge main 把 posterId 解析为产物绝对路径（工具最清楚 outputRoot 布局）。
- *  门控（用户 2026-11-19）：生成后才可分享。 */
+ *  门控（用户 2026-11-19）：生成后才可分享——按「被分享海报行」自身的 outputs.badged 判断。
+ *  2026-12-11 修复：旧逻辑误用 currentGenerated（读工作区 currentPosterId），列表行分享时
+ *  工作区未载入该海报会被误判「未生成」，与操作列按行产物的条件显示口径冲突。 */
 export async function openShare(poster: Pick<PosterRecord, '_id' | 'name'>): Promise<void> {
-  if (!currentGenerated.value) {
+  const row = posters.value.find((p) => p._id === poster._id)
+  if (!row?.outputs?.badged) {
     ElMessage.warning('请先生成海报（分享的是 badge 副本产物）')
     return
   }
