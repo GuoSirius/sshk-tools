@@ -11,8 +11,10 @@
  *   3. SSHK_BUILD_SIGNING_ROTATE=1 → 现场轮换，并把新私钥落盘到用户级目录（旧实现只打印公钥、私钥会丢）
  * 三者都没有 → 明确报错并给出初始化指引，而不是笼统的「未设置环境变量」。
  *
- * 跨设备策略：不搬运私钥，而是每台设备各自持有一把密钥、把公钥登记进
- * packages/shared/src/official-keys.json（纯数据文件，支持多把并存，追加只改数据）。
+ * 跨设备策略（2026-12-11 修订）：**复用同一把发布私钥**——旧设备/密钥库导出 PEM，
+ * 新设备 pnpm keys:init -- --import <pem> 导入，keyId 恒定，老版本应用无需更新即可信任新包。
+ * 每设备各生成一把会导致 keyId 变化、老应用验签失败降级 utility，是反模式。
+ * 公钥登记进 packages/shared/src/official-keys.json（纯数据，支持多把并存用于轮换）。
  * 产物（dist / .sshktool / SIGNATURE）不入库：新设备 clone 后只有源码与公钥，
  * 需本地 build:external → sign-tool → pack-tool 才产出签名包，验签只需公钥不需私钥。
  */

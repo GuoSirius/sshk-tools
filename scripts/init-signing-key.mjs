@@ -59,7 +59,8 @@ function main() {
     }, null, 2))
     console.log('\n登记前用本密钥签出的包会被 check:signature 门禁拒绝（公钥不可信），属预期。')
   }
-  console.log('\n提示：公钥可以多把并存；每台设备各持一把私钥、各自登记公钥，是推荐的跨设备做法。')
+  console.log('\n提示：跨设备请复用同一把发布私钥（旧设备/密钥库导出 PEM → pnpm keys:init -- --import <pem>），')
+  console.log('      保持 keyId 恒定，老版本应用无需更新即可信任新签出的包；公钥可以多把并存用于轮换。')
 }
 
 try { main() } catch (err) { console.error('密钥初始化失败：', err.message); process.exit(1) }
