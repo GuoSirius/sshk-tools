@@ -212,8 +212,7 @@ const rendered = computed<PoolItem[]>(() => {
   return visible.value.filter((i) => !inTaskCard.has(i.url)).slice(0, renderedCount.value)
 })
 
-/** 放大预览源始终取「当前可见全集」（非仅已渲染），统一 viewer 可左右翻看 */
-const previewUrls = computed(() => visible.value.map((i) => resolveSrcOf(i.url)))
+/** 预览 URL 解析钩子包装（单图预览由 PickerThumbGrid 逐张调用） */
 function resolveSrcOf(url: string): string {
   return props.resolveSrc ? props.resolveSrc(url) : url
 }
@@ -479,8 +478,6 @@ function onPaneScroll(e: Event): void {
         <PickerThumbGrid
           :tab="tab"
           :items="rendered"
-          :visible-items="visible"
-          :preview-urls="previewUrls"
           :is-image="isImage"
           :is-selected="isSelected"
           :resolve-src="resolveSrcOf"

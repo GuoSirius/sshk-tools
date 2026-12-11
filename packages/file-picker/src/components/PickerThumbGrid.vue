@@ -19,9 +19,6 @@ const props = defineProps<{
   tab: PickerTab
   /** 已渲染条目（分批渲染切片） */
   items: PoolItem[]
-  /** 当前页签可见全集（统一 viewer 大图预览的起始下标取此集合） */
-  visibleItems: PoolItem[]
-  previewUrls: string[]
   /** 图片模式：缩略图 + 大图预览；文件模式：类型图标卡片 */
   isImage: boolean
   isSelected(item: PoolItem): boolean
@@ -43,6 +40,20 @@ async function copyLink(item: PoolItem): Promise<void> {
   if (ok) ElMessage.success('链接已复制')
   else ElMessage.error('复制失败，请手动复制')
 }
+
+/**
+ * 每次点击只预览当前这一张（2026-12-11 用户反馈「预览一闪就消失」）：
+ * viewer.js 会给传入的每张图挂 error，任一坏图都会 destroy 整个 viewer——此前把
+ * previewUrls 整个可见集合传进去，列表里只要有一张失效图片，点好图也会瞬间闪退。
+ * 这里只传单张；该张自身失效时给明确 toast，避免静默闪退。
+ */
+function previewOne(item: PoolItem): void {
+  openImageViewer({
+    sources: [props.resolveSrc(item.url)],
+    title: () => item.name || item.key || '',
+    onImageError: () => ElMessage.error('图片加载失败或链接已失效'),
+  })
+}
 </script>
 
 <template>
@@ -60,7 +71,7 @@ async function copyLink(item: PoolItem): Promise<void> {
       fit="cover"
       loading="lazy"
       class="thumb-img"
-      @click.stop="openImageViewer({ sources: previewUrls, index: visibleItems.indexOf(item) })"
+      @click.stop="previewOne(item)"
     >
       <template #placeholder>
         <div class="img-placeholder" aria-hidden="true">
