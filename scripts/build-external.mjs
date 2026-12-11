@@ -110,6 +110,10 @@ function externalDirs() {
 
 function main() {
   const arg = parseArgs(process.argv.slice(2))
+  if (arg.id && !existsSync(join(EXAMPLES, arg.id))) {
+    // 实锤（2026-12-11）：对内置工具 id（如 edm-studio）直接构建，旧报错「缺少外部作者态源码」误导为可脚手架。
+    throw new Error(`examples/${arg.id} 不存在——外部包作者态源码需先手写 examples/${arg.id}/src/page.{js,mjs,ts} 与 src/main.{js,mjs,ts}（零 import ESM），再构建；内置工具（tools/<id>）没有外部变体，不能直接构建外部产物`)
+  }
   const dirs = arg.id ? [join(EXAMPLES, arg.id)] : externalDirs()
   if (!dirs.length) throw new Error('未找到任何外部工具包源码目录')
   const errors = []
