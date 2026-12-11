@@ -1,6 +1,7 @@
 import { fsApi } from './fsHost'
 import { ref, type Ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
+import { confirmAction } from '@sshk/ui-kit'
 import type { FsEntry, FsFavorite } from '@sshk/shared'
 import { friendlyError } from './useFsListing'
 
@@ -60,10 +61,8 @@ export function useFsFavorites(deps: FsFavoritesDeps) {
   async function removeFavorite(entry: FsEntry): Promise<void> {
     const hit = favorites.value.find((f) => f.profileId === deps.profileId.value && f.path === entry.path)
     if (!hit) return
-    // 取消收藏需二次确认（用户 2026-11-18：危险操作一律确认，禁遮罩禁 ESC）
-    try {
-      await ElMessageBox.confirm(`确定取消收藏「${hit.name}」吗？`, '取消收藏', { type: 'warning', showClose: false, closeOnClickModal: false, closeOnPressEscape: false, confirmButtonText: '取消收藏', cancelButtonText: '保留' })
-    } catch { return }
+    // 取消收藏需二次确认（C1 定标：快速确认走 confirmAction，双禁选项由封装写死）
+    if (!await confirmAction({ message: `确定取消收藏「${hit.name}」吗？`, title: '取消收藏', confirmText: '取消收藏', cancelText: '保留' })) return
     try {
       await fsApi.favoriteRemove(hit._id)
       await loadFavorites()
@@ -78,10 +77,8 @@ export function useFsFavorites(deps: FsFavoritesDeps) {
     else void addFavorites([entry])
   }
   async function removeFavoriteById(f: FsFavorite): Promise<void> {
-    // 收藏夹内单项移除同样二次确认（禁遮罩禁 ESC）
-    try {
-      await ElMessageBox.confirm(`确定移除收藏「${f.name}」吗？`, '移除收藏', { type: 'warning', showClose: false, closeOnClickModal: false, closeOnPressEscape: false, confirmButtonText: '移除', cancelButtonText: '保留' })
-    } catch { return }
+    // 收藏夹内单项移除同样二次确认（C1 定标）
+    if (!await confirmAction({ message: `确定移除收藏「${f.name}」吗？`, title: '移除收藏', confirmText: '移除', cancelText: '保留' })) return
     try {
       await fsApi.favoriteRemove(f._id)
       await loadFavorites()

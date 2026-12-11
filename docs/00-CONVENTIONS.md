@@ -152,7 +152,7 @@ docs/
 3. 筛选栏末尾统一「查询」(primary) +「重置」（草稿/生效分离，点查询才生效；重置清空立即生效）。
 4. 操作按钮**单独一行居右**、紧凑口径（gap 4px + 归零 EP 兄弟 margin + padding 8px）。
 5. 顺序固定：筛选栏 → 操作栏 → 表格 → 分页。分页 `layout="total, sizes, prev, pager, next, jumper"`。
-6. 统一组件：`ToolPageLayout` / `EmptyState` / `FormHint` / `FormGrid` / **`ListPagination`**。
+6. 统一组件：`ToolPageLayout` / `EmptyState` / `FormHint` / `FormGrid` / **`ListPagination`**。**空状态一律用 `EmptyState`**（C3 · 2026-12-11）：整页/主区默认 `size="md"`；tab 内、卡片网格、详情占位等局部小区域用 `size="sm"`（避免 160px 撑破布局）；需要插图走 `#illustration` 槽。存量裸 `el-empty` 按页面改造顺带迁，不强制一次性回迁。
 7. **分页统一口径（2026-12-05 P-1 定版）**：任何数据可增长的 `el-table` 页必须接 `ListPagination`（前端切片 + index 列显示全局序号 + 删除后钳回末页），禁裸 `el-table` 不分页。**仅固定/工作表性质的表格可豁免**（如生成结果表、导入工作表），豁免须在页面注释写明理由。当前已覆盖：Contents/Routes/Logs 等 11 页 + ProvidersPage（G5-P1 补）。
 
 ### 2.4 弹框口径
@@ -217,7 +217,9 @@ docs/
 
 ### 5.2 危险操作二次确认
 
-所有撤销/删除/重新生成/覆盖/清空/禁用/降级/退出等高风险动作，必须 `ElMessageBox.confirm` 且 `closeOnClickModal:false` + `closeOnPressEscape:false`。**Q-21 已补强**：`check-dialogs.mjs` 现同时守门 el-dialog 标签与 `ElMessageBox.confirm` 选项（第四轮复核实测 40 处 confirm 全过）。按钮条件不符直接 return 必须给 toast，禁止静默。
+所有撤销/删除/重新生成/覆盖/清空/禁用/降级/退出等高风险动作，必须二次确认且 `closeOnClickModal:false` + `closeOnPressEscape:false`。**Q-21 已补强**：`check-dialogs.mjs` 同时守门 el-dialog 标签与 `ElMessageBox.confirm` 选项（第四轮复核实测 40 处 confirm 全过）。按钮条件不符直接 return 必须给 toast，禁止静默。
+
+- **双轨定标（C1 · 2026-12-11 拍板）**：① **快速/单步确认**（删一条/取消收藏/清空/退出/恢复快照）——统一用 ui-kit `confirmAction({ message, title?, type?, confirmText?, cancelText? }): Promise<boolean>`，双禁选项与危险语义在封装内写死、返回 boolean 免 try/catch；新建代码禁止再裸写 `ElMessageBox.confirm`。② **复杂异步确认**（需展示目标清单/多步后果/表单）——用 ui-kit `ConfirmDialog.vue`。存量裸用按页面改造分批迁到 `confirmAction`，不阻塞其它项；两类都受 `check-dialogs.mjs` 守门。
 
 - **草稿态删除也须确认（2026-12-05 用户拍板严格口径）**：向导/表单编辑器的分组/字段/配置页删除（即便未落盘、可重建）一律二次确认，**不设"草稿态例外"**——避免每次 review 反复纠结。范本 `ConfigGroupsSection.vue` 的 `confirmRemove(label, remove)`。批量参考上传 B 类内容寻址名幂等覆盖豁免（`plans/15 §一`）仍成立，属另一语义。
 

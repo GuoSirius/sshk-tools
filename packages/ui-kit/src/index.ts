@@ -1,6 +1,8 @@
 export { default as ToolPageLayout } from './components/ToolPageLayout.vue'
 export { default as EmptyState } from './components/EmptyState.vue'
 export { default as ConfirmDialog } from './components/ConfirmDialog.vue'
+/** 快速确认薄封装（C1 定标：同步/单步危险操作统一入口；复杂异步用 ConfirmDialog） */
+export { confirmAction } from './confirm-action'
 export { default as TimeText } from './components/TimeText.vue'
 export { default as FormGrid } from './components/FormGrid.vue'
 export { default as FormHint } from './components/FormHint.vue'
