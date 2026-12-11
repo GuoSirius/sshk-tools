@@ -93,6 +93,8 @@ pages/app-admin/
 > **下沉不留兼容 re-export（2026-12-11 用户拍板）**：实现从一个包迁到另一个包时，**一律把全部调用点改为新地址的正规导入，不加兼容转发文件**——禁止"实现搬走 + 旧位置留个 `export {...} from '@sshk/新地址'`"的补丁式兼容。例外仅两类（不属兼容）：①包的 `index.ts` barrel 聚合自身模块；②有独立语义的专用入口（如 `rich-text/pure.ts` 主进程安全入口、`shared/preload-shared.ts` 零依赖聚合）。2026-12-11 已据此清理 4 处历史兼容：`content-export.ts`/`ai-copy.ts` 的转发、`ui-kit` 的 `host-api.ts`/`safe-host.ts`（host-api/safe-host 实现下沉 shared 后不再留桥）；`repository/src/id.ts` 被本包 index barrel 聚合属包公共契约，保留。
 >
 > **基础能力归属判据补**：纯逻辑、零 DOM/框架依赖的宿主代理（host-api/safe-host）归 `@sshk/shared`，不归 ui-kit（A3 · 2026-12-11）。
+>
+> **`@sshk/shared` 准入纪律（A5+F4 · 2026-12-11）**：只有同时满足「①三端（main/preload/renderer）或 ≥2 包共用 + ②零业务依赖（仅 dayjs/ulid 等基础库）+ ③纯逻辑/纯类型/纯常量」的能力才进 shared，防其膨胀为万能包。新能力按此判据评估后再入 `src/` 根 + `index.ts` barrel；types.ts 已按域拆 `tool-types`/`usage-types`/`share-types`（对外名不变由 index barrel 聚合），新增类型放对应域文件，禁再堆进单一大文件。
 
 > **基础模块例外说明**：文件管理 / 模型管理 / 分享管理三模块属**应用本体**（应用管理页面 `pages/app-admin/{files,models,share}` + main 侧 `main/modules/{file,llm,share}`），**不参与"下沉工具"判定**；依赖方向唯一=工具 → 应用能力，应用本体绝不 import 工具代码（运行时 discovery 除外）。
 >
