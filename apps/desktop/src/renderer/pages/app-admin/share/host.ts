@@ -1,5 +1,4 @@
-import { IPC_CHANNELS as C } from '@sshk/shared'
-import { createSafeHost } from '@sshk/ui-kit'
+import { IPC_CHANNELS as C, createSafeHost } from '@sshk/shared'
 
 /**
  * H2 零裸调：share-manager（分享管理）渲染层宿主代理。

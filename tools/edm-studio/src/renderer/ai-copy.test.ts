@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   buildSamplePrompt,
   coerceSample,
-  extractHtml,
   extractJson,
   generateSample,
-  polishRichText,
 } from './ai-copy'
+import { extractHtml, polishRichText } from '@sshk/form-schema'
 import type { FieldDef } from './sample-schema'
 
 const chat = async (messages: { role: string; content: string }[]): Promise<string> =>

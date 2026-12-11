@@ -5,8 +5,7 @@
  */
 import { ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { IPC_CHANNELS, toFileName } from '@sshk/shared'
-import { callHostApi, type HostApiSpec } from '@sshk/ui-kit'
+import { IPC_CHANNELS, toFileName, type HostApiSpec, callHostApi } from '@sshk/shared'
 
 const PRESET_EXPORT_SPEC: HostApiSpec = { group: 'presets', method: 'export', channel: IPC_CHANNELS.presetExport, label: '配置预设导出' }
 const PRESET_IMPORT_SPEC: HostApiSpec = { group: 'presets', method: 'import', channel: IPC_CHANNELS.presetImport, label: '配置预设导入' }

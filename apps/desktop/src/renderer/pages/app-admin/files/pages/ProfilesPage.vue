@@ -15,19 +15,8 @@ import {
   Star,
   Upload,
 } from '@element-plus/icons-vue'
-import {
-  ToolPageLayout,
-  ConfirmDialog,
-  FormHint,
-  PickField,
-  hostApiMissing,
-  callHostApi,
-  reloadHostWindow,
-  type HostApiSpec,
-} from '@sshk/ui-kit'
-import {
-  IPC_CHANNELS,
-} from '@sshk/shared'
+import { ToolPageLayout, ConfirmDialog, FormHint, PickField } from '@sshk/ui-kit'
+import { IPC_CHANNELS, type HostApiSpec, callHostApi, hostApiMissing, reloadHostWindow } from '@sshk/shared'
 import {
   DEFAULT_UPLOAD_CONFIG,
   newProfileId,

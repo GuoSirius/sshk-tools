@@ -7,8 +7,8 @@
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { IPC_CHANNELS, SSHK_DEV, type ToolCatalogPayload, type ToolRuntimeState } from '@sshk/shared'
-import { callHostApi, FormGrid, FormHint, type HostApiSpec } from '@sshk/ui-kit'
+import { IPC_CHANNELS, SSHK_DEV, type ToolCatalogPayload, type ToolRuntimeState, type HostApiSpec, callHostApi } from '@sshk/shared'
+import { FormGrid, FormHint } from '@sshk/ui-kit'
 import { useToolCatalog } from '@renderer/composables/useToolCatalog'
 import ToolIcon from '@renderer/components/ToolIcon.vue'
 import ToolManifestDialog from '@renderer/components/ToolManifestDialog.vue'

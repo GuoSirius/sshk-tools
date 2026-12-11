@@ -1,5 +1,4 @@
-import { IPC_CHANNELS as C } from '@sshk/shared'
-import { createSafeHost } from '@sshk/ui-kit'
+import { IPC_CHANNELS as C, createSafeHost } from '@sshk/shared'
 
 /**
  * H2 零裸调：template-tool 渲染层宿主代理（骨架示范）。

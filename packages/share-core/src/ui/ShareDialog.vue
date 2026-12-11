@@ -13,9 +13,9 @@
 import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import QRCode from 'qrcode'
-import { callHostApi, FormHint, type HostApiSpec } from '@sshk/ui-kit'
+import { FormHint } from '@sshk/ui-kit'
 import { shareDialogStorageKey, readShareTicket } from './share-ticket'
-import { IPC_CHANNELS, isExpiresAlive, SHARE_PERMANENT_EXPIRES_AT } from '@sshk/shared'
+import { IPC_CHANNELS, isExpiresAlive, SHARE_PERMANENT_EXPIRES_AT, type HostApiSpec, callHostApi } from '@sshk/shared'
 import type { ShareRouteTicket, ShareRouteInfo } from '@sshk/shared'
 
 const props = defineProps<{

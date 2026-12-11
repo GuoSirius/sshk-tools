@@ -7,8 +7,8 @@
  */
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { callHostApi, FormGrid, FormHint, PickField, type HostApiSpec } from '@sshk/ui-kit'
-import { IPC_CHANNELS, SSHK_DEV } from '@sshk/shared'
+import { FormGrid, FormHint, PickField } from '@sshk/ui-kit'
+import { IPC_CHANNELS, SSHK_DEV, type HostApiSpec, callHostApi } from '@sshk/shared'
 import type { ThemeMode } from '@sshk/shared'
 import { appConfig, loadAppConfig, saveAppConfig } from '@renderer/composables/useAppConfig'
 import { useTheme } from '@renderer/composables/useTheme'

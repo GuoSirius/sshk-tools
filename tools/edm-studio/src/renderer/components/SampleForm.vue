@@ -7,7 +7,8 @@ import { CodeEditor } from '@sshk/code-editor'
 import { useToolId } from '@sshk/ui-kit'
 import { createImageLibrary } from '../upload.js'
 import { llmApi, configApi, AI_PROVIDER_KEY, AI_MODEL_KEY } from '../tool-api'
-import { generateSample, polishRichText } from '../ai-copy'
+import { generateSample } from '../ai-copy'
+import { polishRichText } from '@sshk/form-schema'
 
 /**
  * 示例数据表单壳（plans/13 B0 拆壳后 EDM 侧只剩 EDM 特有逻辑）：

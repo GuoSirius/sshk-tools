@@ -1,5 +1,4 @@
-import { IPC_CHANNELS as C } from '@sshk/shared'
-import { createSafeHost } from '@sshk/ui-kit'
+import { IPC_CHANNELS as C, createSafeHost } from '@sshk/shared'
 
 /**
  * H2 零裸调：模型管理模块（原 model-console 工具，P4-8 随迁应用本体）渲染层宿主代理。

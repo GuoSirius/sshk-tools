@@ -1,4 +1,5 @@
 import { isValidCssColor, type ChatMessage } from '@sshk/form-schema'
+// D-Q2 润色能力真相源在 @sshk/form-schema；此处不再 re-export，消费方正规导入。
 import type { FieldDef } from './sample-schema'
 
 /**
@@ -10,7 +11,6 @@ import type { FieldDef } from './sample-schema'
  * 纯函数不触 window；chat 调用由 SampleForm 注入（便于单测与无 Provider 降级）。
  */
 
-export { extractHtml, polishRichText, type ChatMessage } from '@sshk/form-schema'
 
 /** 示例数据生成 Prompt：schema 序列化 + 明确输出契约（纯 JSON、选项白名单、数量约束） */
 export function buildSamplePrompt(fields: FieldDef[], context?: string): string {

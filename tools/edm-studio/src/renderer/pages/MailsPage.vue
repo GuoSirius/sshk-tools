@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { EmptyState, ListPageShell, ListPagination, TableOpsColumn, TimeText, callHostApi, useTablePage, useToolId, type HostApiSpec } from '@sshk/ui-kit'
+import { EmptyState, ListPageShell, ListPagination, TableOpsColumn, TimeText, useTablePage, useToolId } from '@sshk/ui-kit'
 import { ShareDialog, readShareTicket } from '@sshk/share-core/ui'
-import { EDM_OUTPUT_FILES, IPC_CHANNELS, inMsRange, isExpiresAlive, toFileName, type ShareRouteInfo } from '@sshk/shared'
+import { EDM_OUTPUT_FILES, IPC_CHANNELS, inMsRange, isExpiresAlive, toFileName, type ShareRouteInfo, type HostApiSpec, callHostApi } from '@sshk/shared'
 import { brands, mails, templates, tplVersionsAll, loadMails, refreshAll } from '../store'
 import { api, confirmRemove, osApi, type MailRow } from '../tool-api'
 import ComposeDialog from '../components/ComposeDialog.vue'

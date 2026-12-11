@@ -14,12 +14,12 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { EmptyState, ConfirmDialog, TimeText, ListPageShell, ListPagination, useTablePage } from '@sshk/ui-kit'
 import { ShareDialog, readShareTicket } from '@sshk/share-core/ui'
-import { callHostApi, type HostApiSpec, useToolId } from '@sshk/ui-kit'
-import { IPC_CHANNELS, inMsRange, isExpiresAlive, type ContentRecord, type ContentSaveInput, type ContentStatus, type ShareRouteInfo } from '@sshk/shared'
+import { useToolId } from '@sshk/ui-kit'
+import { IPC_CHANNELS, inMsRange, isExpiresAlive, type ContentRecord, type ContentSaveInput, type ContentStatus, type ShareRouteInfo, type HostApiSpec, callHostApi } from '@sshk/shared'
 import { host } from '../host'
 import ContentEditorDialog from './ContentEditorDialog.vue'
 import ContentEditorPage from './ContentEditorPage.vue'
-import { exportTriple, exportHtml, exportMarkdown } from './content-export'
+import { exportTriple, exportHtml, exportMarkdown } from '@sshk/export-core'
 
 const toolId = useToolId() // #129 铁律：工具 id 单一来源（根组件 provideToolId），禁字面量
 /** content kind 的虚拟 root（内容在 NeDB，无真实目录）；ShareDialog 四元组复用键用得上 */
