@@ -176,6 +176,8 @@ export const IPC_CHANNELS = {
   devVerify: 'dev:verify',
   devBuild: 'dev:build',
   devBuildExternal: 'dev:buildExternal',
+  /** 外部变体探测（#278）：该 id 是否手写了零 import 作者态源码（examples/<id>/src），决定「构建外部产物」按钮可用性 */
+  devExternalVariant: 'dev:externalVariant',
   devPack: 'dev:pack',
   devToolCreate: 'dev:toolCreate',
   /** U1-1 L1 提示层（仅源码 dev）：扫描 tools/ 发现新工具，供渲染层横幅提示重启 */

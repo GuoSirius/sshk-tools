@@ -61,6 +61,8 @@ const output = ref('')
 const busy = ref(false)
 const tab = ref('basic')
 const signBeforePack = ref(true)
+/** 外部变体可用性（#278）：null=探测中/不可用（按钮置灰），hasAuthorSrc=true 才可构建外部产物 */
+const externalReady = ref<{ hasAuthorSrc: boolean; hasManifest: boolean } | null>(null)
 
 const { payload: catalogPayload } = useToolCatalog()
 const toolIdOptions = computed(() => catalogPayload.value.tools.map((tool) => tool.id))
@@ -137,6 +139,11 @@ function asArray(value: unknown): string[] {
 }
 
 async function loadManifest(): Promise<void> {
+  externalReady.value = null
+  // 外部变体探测失败（如非源码 dev）不阻断清单加载，仅保持按钮置灰
+  window.api.dev.externalVariant(props.toolId)
+    .then((v) => { externalReady.value = v })
+    .catch(() => { externalReady.value = null })
   try {
     const text = await window.api.dev.manifestGet(props.toolId)
     const obj = JSON.parse(text) as Record<string, unknown>
@@ -469,7 +476,19 @@ const title = computed(() => `工具清单配置 · ${props.toolId}`)
       <div class="manifest-actionbar">
         <div class="dev-actions">
           <el-button type="primary" size="small" :loading="busy" @click="saveAndVerify">保存并校验</el-button>
-          <el-button type="warning" size="small" :loading="busy" @click="buildExternalAction">构建外部产物</el-button>
+          <el-tooltip
+            :disabled="externalReady?.hasAuthorSrc === true"
+            content="外部包只面向手写了零 import 作者态源码的工具（examples/<id>/src/page + main）；内置工具没有外部变体，不可直接构建"
+            placement="top"
+          >
+            <span>
+              <el-button
+                type="warning" size="small" :loading="busy"
+                :disabled="externalReady?.hasAuthorSrc !== true"
+                @click="buildExternalAction"
+              >构建外部产物</el-button>
+            </span>
+          </el-tooltip>
           <el-button type="info" size="small" :loading="busy" @click="buildBuiltinAction">打包应用（内建）</el-button>
           <el-button type="success" size="small" :loading="busy" @click="packAction">导出 .sshktool</el-button>
           <el-checkbox v-model="signBeforePack" size="small">导出前签名</el-checkbox>
@@ -489,7 +508,7 @@ const title = computed(() => `工具清单配置 · ${props.toolId}`)
 
 /* 固定高度壳：头部 tab + 底部操作条固定，仅内容区滚动，切换 tab 不抖动。
    高度按视口百分比（66vh 上限 640px），叠加弹框头/底后总高 < 86vh 全局上限，不触发外层滚动 */
-.manifest-shell { display: flex; flex-direction: column; height: min(66vh, 640px); }
+.manifest-shell { display: flex; flex-direction: column; height: min(66vh, 640px); margin-bottom: 12px; }
 .manifest-tabs { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .manifest-tabs :deep(.el-tabs__header) { flex: none; margin-bottom: 0; padding: 4px 6px 0; background: var(--el-fill-color-light); border-radius: 8px 8px 0 0; }
 .manifest-tabs :deep(.el-tabs__item) { height: 34px; font-size: 13px; transition: color 0.15s, background-color 0.15s; }

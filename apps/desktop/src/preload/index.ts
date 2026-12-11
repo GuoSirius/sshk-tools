@@ -321,6 +321,8 @@ const api = {
     build: (): Promise<{ ok: boolean; output: string }> => invoke(IPC_CHANNELS.devBuild),
     buildExternal: (id: string): Promise<{ ok: boolean; output: string }> =>
       invoke(IPC_CHANNELS.devBuildExternal, id),
+    externalVariant: (id: string): Promise<{ hasAuthorSrc: boolean; hasManifest: boolean }> =>
+      invoke(IPC_CHANNELS.devExternalVariant, id),
     pack: (id: string, sign?: boolean): Promise<{ ok: boolean; output: string }> =>
       invoke(IPC_CHANNELS.devPack, id, Boolean(sign)),
     /** 仅 dev：按向导表单生成整套工具骨架（目录已存在会拒绝） */

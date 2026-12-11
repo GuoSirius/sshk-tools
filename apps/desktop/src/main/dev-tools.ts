@@ -167,6 +167,20 @@ export function registerDevTools(onManifestSaved?: (file: string) => unknown): D
     return run('node', ['scripts/build-external.mjs', assertId(rawId)], repo)
   })
 
+  // 外部变体探测（#278）：外部产物只面向手写了零 import 作者态源码的 examples/<id>；
+  // 内置工具（tools/<id>）没有外部变体，渲染层据此置灰「构建外部产物」按钮，不再点了才报错。
+  handleOk(IPC_CHANNELS.devExternalVariant, (_event, rawId: unknown) => {
+    const repo = guard()
+    const id = assertId(rawId)
+    const srcDir = join(repo, 'examples', id, 'src')
+    const hasSrc = (stem: string): boolean =>
+      ['.js', '.mjs', '.ts'].some((ext) => existsSync(join(srcDir, `${stem}${ext}`)))
+    return {
+      hasAuthorSrc: hasSrc('page') && hasSrc('main'),
+      hasManifest: existsSync(join(repo, 'examples', id, 'tool.manifest.json')),
+    }
+  })
+
   handleOk(IPC_CHANNELS.devPack, async (_event, rawId: unknown, sign: unknown) => {
     const repo = guard()
     const id = assertId(rawId)
