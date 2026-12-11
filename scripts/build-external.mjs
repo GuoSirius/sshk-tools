@@ -1,29 +1,24 @@
 #!/usr/bin/env node
 /**
- * 外部工具包产物构建：node scripts/build-external.mjs <id> | --check
+ * 外部工具包产物构建（T1 完全体 · 单源双形态，2026-12-11 A 案）：
+ * node scripts/build-external.mjs <id> | --check
  *
- * 作者态源码：examples/<id>/src/{page,main}.{js,ts,mjs}（零 import ESM）
- * 分发产物　：examples/<id>/dist/{page.js,main.js}（零 import，字节级可复现）
+ * 作者态源码：tools/<id>/src（内建与外部单一源码，SFC + 正常依赖 import）
+ * 分发产物　：tools/<id>/dist/{page.js,main.js}（自包含零 import ESM，vite lib 打包）
+ *             - page.js：渲染层，Vue/EP/ui-kit 等经 window.SSHK 桥取用（A1 桥共享），
+ *               SFC 样式注入尾部；Blob URL 动态 import 默认导出组件。
+ *             - main.js：主进程，node: 与 electron 保持 external，其余内联；
+ *               builtin 契约 (ipcMain, deps) => void 由虚拟包装入口抹平为 (deps) => void。
  *
- * 设计裁决：外部运行时是 Blob URL 动态 import，裸 import 在渲染层无法解析，
- * 因此作者态源码本身必须是零 import 的纯 ESM；这里**不引入 bundler**——
- * 打包器注入的 helper / 格式转换反而会破坏 Blob URL 下的纯 ESM 组件导出。
- * 构建职责 = TS 转译 + 零 import 校验 + 产物落盘 + 外部 manifest 变体校验/生成。
- *
- *  --check（无 id）：校验所有外部包的 dist 与 src 是否同步，供 pnpm verify 门禁使用，
- *                   防止「手写 dist 与源码漂移」或漏构建就打包。
+ * --check（无 id）：校验所有工具的 dist 与 src 是否新鲜（内存重建字节比对），
+ *                   供 pnpm verify 门禁使用——源码变了没重建就打包会被拦下。
  */
-import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { join, relative } from 'node:path'
-import { ROOT, MANIFEST_FILE } from './lib/tool-package.mjs'
+import { MANIFEST_FILE, ROOT, deriveExternalManifest } from './lib/tool-package.mjs'
+import { buildToolExternalDist } from './lib/external-bundler.mjs'
 
-const req = createRequire(fileURLToPath(new URL('../apps/desktop/package.json', import.meta.url)))
-const EXAMPLES = join(ROOT, 'examples')
-const STEMS = ['page', 'main']
-/** 零 import 校验：禁止静态/动态 import、re-export from、CommonJS require */
-const IMPORT_LINE = /^\s*(?:import\s|import\s*\(|export\s[^\n]*\sfrom\s|require\s*\()/
+const TOOLS = join(ROOT, 'tools')
 
 function parseArgs(argv) {
   const out = { id: null, check: false }
@@ -34,123 +29,56 @@ function parseArgs(argv) {
   return out
 }
 
-function findSource(dir, stem) {
-  for (const ext of ['.js', '.mjs', '.ts']) {
-    const file = join(dir, 'src', `${stem}${ext}`)
-    if (existsSync(file)) return file
-  }
-  return null
+function toolIds() {
+  if (!existsSync(TOOLS)) return []
+  return readdirSync(TOOLS, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && existsSync(join(TOOLS, e.name, MANIFEST_FILE)))
+    .map((e) => e.name)
 }
 
-function buildSource(file) {
-  const raw = readFileSync(file, 'utf8')
-  const content = file.endsWith('.ts')
-    ? req('typescript').transpileModule(raw, {
-      compilerOptions: { target: 99 /* ESNext */, module: 99 /* ESNext */ },
-    }).outputText
-    : raw
-  const lines = content.split(/\r?\n/)
-  for (let i = 0; i < lines.length; i++) {
-    if (IMPORT_LINE.test(lines[i])) {
-      throw new Error(`${relative(ROOT, file)}:${i + 1} 存在模块依赖（外部运行时必须零 import）：${lines[i].trim()}`)
-    }
-  }
-  return content
-}
-
-function expectedOutputs(dir) {
-  const out = {}
-  for (const stem of STEMS) {
-    const file = findSource(dir, stem)
-    if (!file) throw new Error(`缺少外部作者态源码 ${relative(ROOT, join(dir, 'src', stem))}.{js,mjs,ts}`)
-    out[`dist/${stem}.js`] = buildSource(file)
-  }
-  return out
-}
-
-/** 外部 manifest 变体：source=external、renderer/main 指向 dist、带 package 契约 */
-function validateExternalManifest(dir, { createIfMissing = false } = {}) {
-  const file = join(dir, MANIFEST_FILE)
-  const builtin = join(ROOT, 'tools', dir.split(/[\\/]/).pop(), MANIFEST_FILE)
-  if (!existsSync(file) && createIfMissing && existsSync(builtin)) {
-    const obj = JSON.parse(readFileSync(builtin, 'utf8'))
-    obj.plugin = {
-      ...obj.plugin,
-      source: 'external',
-      renderer: 'dist/page.js',
-      main: 'dist/main.js',
-    }
-    obj.package = {
-      schemaVersion: 1,
-      version: '1.0.0',
-      requiresHost: { api: '^1.0', capabilities: [] },
-      sandbox: 'utility',
-      ipcAllowlist: [],
-    }
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(file, JSON.stringify(obj, null, 2) + '\n', 'utf8')
-  }
-  if (!existsSync(file)) throw new Error(`缺少 ${relative(ROOT, file)}`)
-  const m = JSON.parse(readFileSync(file, 'utf8'))
-  const errors = []
-  if (m.plugin?.source !== 'external') errors.push('plugin.source 必须为 external')
-  if (m.plugin?.renderer !== 'dist/page.js') errors.push('plugin.renderer 必须为 dist/page.js')
-  if (m.plugin?.main !== 'dist/main.js') errors.push('plugin.main 必须为 dist/main.js')
-  if (!m.package || m.package.schemaVersion !== 1) errors.push('package 契约缺失或 schemaVersion 不为 1')
-  if (!m.package?.requiresHost || !Array.isArray(m.package.requiresHost.capabilities)) errors.push('requiresHost.capabilities 缺失')
-  if (errors.length) throw new Error(`${relative(ROOT, file)} 不是合法外部变体：\n  - ${errors.join('\n  - ')}`)
-}
-
-function externalDirs() {
-  if (!existsSync(EXAMPLES)) return []
-  return readdirSync(EXAMPLES)
-    .map((n) => join(EXAMPLES, n))
-    .filter((d) => existsSync(join(d, MANIFEST_FILE)) && JSON.parse(readFileSync(join(d, MANIFEST_FILE), 'utf8')).plugin?.source === 'external')
-}
-
-function main() {
+async function main() {
   const arg = parseArgs(process.argv.slice(2))
-  if (arg.id && !existsSync(join(EXAMPLES, arg.id))) {
-    // 实锤（2026-12-11）：对内置工具 id（如 edm-studio）直接构建，旧报错「缺少外部作者态源码」误导为可脚手架。
-    throw new Error(`examples/${arg.id} 不存在——外部包作者态源码需先手写 examples/${arg.id}/src/page.{js,mjs,ts} 与 src/main.{js,mjs,ts}（零 import ESM），再构建；内置工具（tools/<id>）没有外部变体，不能直接构建外部产物`)
+  const ids = arg.id ? [arg.id] : toolIds()
+  if (arg.id && !toolIds().includes(arg.id)) {
+    throw new Error(`tools/${arg.id} 不存在（T1 单源后外部产物一律从 tools/<id> 构建，examples/ 手写轨道已退役删除）`)
   }
-  const dirs = arg.id ? [join(EXAMPLES, arg.id)] : externalDirs()
-  if (!dirs.length) throw new Error('未找到任何外部工具包源码目录')
   const errors = []
-  console.log(`外部包构建${arg.check ? '一致性检查' : ''}（零 import ESM → dist）`)
+  console.log(`外部产物构建${arg.check ? '新鲜度检查' : ''}（tools/<id> 单源 → vite lib 自包含 ESM → dist）`)
 
-  for (const dir of dirs) {
-    const id = dir.split(/[\\/]/).pop()
-    let expected
+  for (const id of ids) {
+    const dir = join(TOOLS, id)
+    const manifestFile = join(dir, MANIFEST_FILE)
+    if (!existsSync(manifestFile)) { errors.push(`${id}: 缺少 ${MANIFEST_FILE}`); continue }
+    const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
     try {
-      expected = expectedOutputs(dir)
-      validateExternalManifest(dir, { createIfMissing: !arg.check })
+      // manifest 派生校验顺带执行（D-C）：外部变体契约必须能从内建 manifest 自动派生
+      deriveExternalManifest(manifest)
+      const expected = await buildToolExternalDist(dir, manifest)
+      if (arg.check) {
+        const stale = []
+        for (const [name, content] of Object.entries(expected)) {
+          const target = join(dir, 'dist', name)
+          if (!existsSync(target)) stale.push(`dist/${name} 缺失`)
+          else if (readFileSync(target, 'utf8') !== content) stale.push(`dist/${name} 与 src 不同步`)
+        }
+        if (stale.length) errors.push(`${id}: ${stale.join('；')}（运行 pnpm build:external ${id} 重建）`)
+        else console.log(`  ${id.padEnd(28)} ✅ dist 新鲜`)
+      } else {
+        mkdirSync(join(dir, 'dist'), { recursive: true })
+        for (const [name, content] of Object.entries(expected)) writeFileSync(join(dir, 'dist', name), content, 'utf8')
+        console.log(`  ${id.padEnd(28)} ✅ 已产出 dist/${Object.keys(expected).join('、dist/')}`)
+      }
     } catch (err) {
       errors.push(`${id}: ${err.message}`)
-      continue
-    }
-    if (arg.check) {
-      for (const [rel, content] of Object.entries(expected)) {
-        const target = join(dir, rel)
-        if (!existsSync(target)) errors.push(`${id}: 缺少 ${rel}（运行 pnpm build:external ${id}）`)
-        else if (readFileSync(target, 'utf8') !== content) {
-          errors.push(`${id}: ${rel} 与 src 不同步（运行 pnpm build:external ${id} 重建）`)
-        }
-      }
-      if (!errors.some((e) => e.startsWith(`${id}:`))) console.log(`  ${id.padEnd(28)} ✅ dist 与 src 一致`)
-    } else {
-      mkdirSync(join(dir, 'dist'), { recursive: true })
-      for (const [rel, content] of Object.entries(expected)) writeFileSync(join(dir, rel), content, 'utf8')
-      console.log(`  ${id.padEnd(28)} ✅ 已产出 dist/page.js、dist/main.js`)
     }
   }
 
   if (errors.length) {
-    console.error('\n发现违规：')
+    console.error('\n发现问题：')
     for (const e of errors) console.error(`  ${e}`)
     process.exit(1)
   }
   console.log('  结论：通过')
 }
 
-try { main() } catch (err) { console.error('外部包构建失败：', err.message); process.exit(1) }
+try { void main() } catch (err) { console.error('外部产物构建失败：', err.message); process.exit(1) }

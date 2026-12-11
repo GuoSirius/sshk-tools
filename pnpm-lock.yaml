@@ -5,10 +5,10 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  minimatch: ^11.0.1
   dompurify: '>=3.4.17'
   fast-xml-parser: '>=5.12.0'
   i18next: ^26.3.4
+  minimatch: ^11.0.1
   xlsx: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
 
 importers:
@@ -63,15 +63,27 @@ importers:
       '@sshk/archive':
         specifier: workspace:*
         version: link:../../packages/archive
+      '@sshk/code-editor':
+        specifier: workspace:*
+        version: link:../../packages/code-editor
       '@sshk/export-core':
         specifier: workspace:*
         version: link:../../packages/export-core
+      '@sshk/file-picker':
+        specifier: workspace:*
+        version: link:../../packages/file-picker
+      '@sshk/form-schema':
+        specifier: workspace:*
+        version: link:../../packages/form-schema
       '@sshk/llm-gateway':
         specifier: workspace:*
         version: link:../../packages/llm-gateway
       '@sshk/repository':
         specifier: workspace:*
         version: link:../../packages/repository
+      '@sshk/rich-text':
+        specifier: workspace:*
+        version: link:../../packages/rich-text
       '@sshk/share-core':
         specifier: workspace:*
         version: link:../../packages/share-core
@@ -87,6 +99,15 @@ importers:
       '@vueuse/core':
         specifier: latest
         version: 15.1.0(vue@3.5.47(typescript@6.0.3))
+      '@zumer/snapdom':
+        specifier: latest
+        version: 3.10.0
+      cheerio:
+        specifier: latest
+        version: 1.2.0
+      dayjs:
+        specifier: latest
+        version: 1.11.23
       dompurify:
         specifier: '>=3.4.17'
         version: 3.4.17
@@ -102,6 +123,9 @@ importers:
       iconv-lite:
         specifier: latest
         version: 0.7.3
+      js-yaml:
+        specifier: latest
+        version: 5.6.0
       marked:
         specifier: latest
         version: 18.4.1
@@ -126,7 +150,7 @@ importers:
         version: 6.1.1(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))(vue@3.5.47(typescript@6.0.3))
       electron:
         specifier: latest
-        version: 45.6.2(supports-color@7.2.0)
+        version: 45.7.0(supports-color@7.2.0)
       electron-builder:
         specifier: latest
         version: 26.18.0(electron-builder-squirrel-windows@26.18.0)(supports-color@7.2.0)
@@ -3179,8 +3203,8 @@ packages:
     resolution: {integrity: sha512-bO3y10YikuUwUuDUQRM4KfwNkKhnpVO7IPdbsrejwN9/AABJzzTQ4GeHwyzNSrVO+tEH3/Np255a3sVZpZDjvg==}
     engines: {node: '>=8.0.0'}
 
-  electron@45.6.2:
-    resolution: {integrity: sha512-n6NrlspY+su2gB3NlYQF7Vk1Mn0Je88eH9ccUyIaAxp2j5JwmFkzQn0Pmw6rPwJOD0tFpTQJps8E5fZv2bbuhA==}
+  electron@45.7.0:
+    resolution: {integrity: sha512-NLIUxheb2Q0rw7f046PrNmL/ZcS16PVq3baFNS2qBkfnvB6W2KQc6vYxaUlbmWHHlQI7zagLGajCxzaXRwCxxw==}
     engines: {node: '>= 22.12.0'}
     hasBin: true
 
@@ -3854,6 +3878,10 @@ packages:
 
   js-yaml@5.5.1:
     resolution: {integrity: sha512-yGfcrUmqLe9gF2XWYmoS05HHltnn8w+OW/F7EYBUXXTnqTRjOcliEcSQ/K4joI5ioKhwkAemxHAnxMNuwT5JLg==}
+    hasBin: true
+
+  js-yaml@5.6.0:
+    resolution: {integrity: sha512-fF1WnlbTX3gxmLf3gjj8qXnXFVMA1E7UcYQeUhI+FwyvAVE5kxaGqJWBIqBVyyxItIGfo3wU3xRzBJxR6iSG1g==}
     hasBin: true
 
   jsbn@0.1.1:
@@ -8441,7 +8469,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  electron@45.6.2(supports-color@7.2.0):
+  electron@45.7.0(supports-color@7.2.0):
     dependencies:
       '@electron-internal/extract-zip': 1.0.8
       '@electron/get': 5.1.0(supports-color@7.2.0)
@@ -9167,6 +9195,10 @@ snapshots:
       argparse: 2.0.1
 
   js-yaml@5.5.1:
+    dependencies:
+      argparse: 3.0.4
+
+  js-yaml@5.6.0:
     dependencies:
       argparse: 3.0.4
 

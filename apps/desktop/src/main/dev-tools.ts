@@ -3,7 +3,7 @@
  *
  * 安全约束：
  *  - 只有能定位到「含 pnpm-workspace.yaml + tools/ 的仓库根目录」时才启用；打包版自动禁用
- *  - 所有工具 id 走 ID_RE 校验，路径由 join(root, 'tools'|'examples', id) 生成，杜绝路径穿越
+ *  - 所有工具 id 走 ID_RE 校验，路径由 join(root, 'tools', id) 生成，杜绝路径穿越
  *  - 外部命令均为固定字符串 + 数组参数，不把用户输入拼进 shell
  *  - manifest 写回前做最小契约校验，并用 tmp + rename 原子落盘
  */
@@ -66,11 +66,10 @@ function assertId(raw: unknown): string {
 }
 
 function manifestPath(root: string, id: string): string {
-  for (const base of ['tools', 'examples']) {
-    const file = join(root, base, id, 'tool.manifest.json')
-    if (existsSync(file)) return file
-  }
-  throw new AppError(`未找到工具 ${id} 的 tool.manifest.json（期望 tools/${id}/ 或 examples/${id}/）`)
+  // T1 单源：清单唯一事实源 = tools/<id>（examples/ 双源轨道已退役删除）
+  const file = join(root, 'tools', id, 'tool.manifest.json')
+  if (!existsSync(file)) throw new AppError(`未找到工具 ${id} 的 tool.manifest.json（期望 tools/${id}/）`)
+  return file
 }
 
 /** 写回前的最小契约校验：id 必须等于目录名、必填字段齐全 */
@@ -166,17 +165,18 @@ export function registerDevTools(onManifestSaved?: (file: string) => unknown): D
     return run('node', ['scripts/build-external.mjs', assertId(rawId)], repo)
   })
 
-  // 外部变体探测（#278）：外部产物只面向手写了零 import 作者态源码的 examples/<id>；
-  // 内置工具（tools/<id>）没有外部变体，渲染层据此置灰「构建外部产物」按钮，不再点了才报错。
+  // 外部产物探测（T1 · #278 改口径）：外部产物一律从 tools/<id> 单源构建（vite lib 打包），
+  // 可构建性 = manifest 声明了 plugin.renderer；examples/ 手写作者态轨道已退役删除。
   handleOk(IPC_CHANNELS.devExternalVariant, (_event, rawId: unknown) => {
     const repo = guard()
     const id = assertId(rawId)
-    const srcDir = join(repo, 'examples', id, 'src')
-    const hasSrc = (stem: string): boolean =>
-      ['.js', '.mjs', '.ts'].some((ext) => existsSync(join(srcDir, `${stem}${ext}`)))
+    const manifestFile = join(repo, 'tools', id, 'tool.manifest.json')
+    if (!existsSync(manifestFile)) return { hasAuthorSrc: false, hasManifest: false }
+    const manifest = JSON.parse(readFileSync(manifestFile, 'utf8')) as { plugin?: { renderer?: string; main?: string } }
     return {
-      hasAuthorSrc: hasSrc('page') && hasSrc('main'),
-      hasManifest: existsSync(join(repo, 'examples', id, 'tool.manifest.json')),
+      hasAuthorSrc: Boolean(manifest.plugin?.renderer),
+      hasManifest: true,
+      hasDist: existsSync(join(repo, 'tools', id, 'dist', 'page.js')),
     }
   })
 

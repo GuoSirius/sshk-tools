@@ -23,7 +23,7 @@ import { dirname, extname, join, relative } from 'node:path'
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const ENV_EXAMPLE = join(ROOT, '.env.example')
 const SELF = 'check-env.mjs'
-const SCAN_DIRS = ['apps', 'packages', 'tools', 'scripts', 'examples']
+const SCAN_DIRS = ['apps', 'packages', 'tools', 'scripts']
 const SKIP_DIRS = new Set([
   'node_modules', '.git', '.tmp', '.workbuddy', 'out', 'dist', 'build',
   'coverage', '.nuxt', '.output', 'data',

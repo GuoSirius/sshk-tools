@@ -4,10 +4,13 @@ node_modules/
 dist*/
 dist/
 out/
-# 例外：examples/ 下工具包的 dist/ 是手写零 import 运行时源码（page.js / main.js），
-# 不是构建产物，必须入库，否则 checkout 后打包出的 .sshktool 缺运行时产物
-!examples/*/dist/
-!examples/*/dist/**
+# 例外 1：tools/<id>/dist/ 是外部运行时产物（T1 单源构建 page.js / main.js），
+# 必须入库，否则 checkout 后 verify 的 check:external 新鲜度门禁与打包链无源可比
+!tools/*/dist/
+!tools/*/dist/**
+# 例外 2：dist-release/ 是签好名的分发产物（.sshktool），check:signature 门禁扫描对象
+!dist-release/
+!dist-release/**
 # 注意：不要忽略 build/ —— apps/desktop/build/ 是必须提交的应用图标与品牌资源
 .vite/
 coverage/

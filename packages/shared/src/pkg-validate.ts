@@ -85,6 +85,14 @@ export function validateToolPackage(manifest: Partial<ToolDescriptor>): string[]
   if (!pkg.requiresHost || typeof pkg.requiresHost.api !== 'string' || !Array.isArray(pkg.requiresHost.capabilities)) {
     errors.push('package.requiresHost 结构不完整（api / capabilities）')
   }
+  if (pkg.requiresHost?.ui !== undefined) {
+    // D-A：floor（>=X.Y.Z / ^X.Y / 裸版本）或范围（空格分隔比较器 AND，如 '>=2.2.0 <4.0.0'）
+    const uiOk = typeof pkg.requiresHost.ui === 'string'
+      && String(pkg.requiresHost.ui).trim().split(/\s+/).every((p) => /^(?:>=|<=|>|<|\^)?\s*\d+\.\d+(?:\.\d+)?$/.test(p))
+    if (!uiOk) {
+      errors.push(`package.requiresHost.ui 格式非法（应为 '>=X.Y.Z' / '^X.Y'，或范围 '>=2.2.0 <4.0.0'）: ${String(pkg.requiresHost.ui)}`)
+    }
+  }
   if (pkg.sandbox === 'main' && !pkg.signature) {
     errors.push('申请 main 权限必须带签名；未签名包只能以 utility 沙箱安装')
   }

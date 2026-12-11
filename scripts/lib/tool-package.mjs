@@ -26,30 +26,23 @@ const EXCLUDES = new Set(['node_modules', '.git', '.tmp', 'coverage', 'src', 'sc
 const isDeniedFile = (name) => name.startsWith('.') || name.endsWith('.log')
 
 /**
- * 解析工具源目录。
+ * 解析工具源目录（T1 单源后唯一口径 = tools/<id>）。
  *  - --src 显式指定优先
- *  - 否则优先 examples/<id>：打包/签名语义上只针对「外部分发包」，内置 tools/<id> 不该被打成 .sshktool
- *  - 内置与外部同名（如 template-tool）时打印提示，避免误签内置版
+ *  - 否则 tools/<id>（examples/ 手写作者态轨道已退役删除）
  */
 export function resolveToolSrc(arg) {
   if (arg.src) return resolve(ROOT, arg.src)
   const id = arg.id
   if (!id) throw new Error('用法：node scripts/<script>.mjs <id> [--src <dir>]')
-  const candidates = [`examples/${id}`, `tools/${id}`]
-  for (const base of candidates) {
-    const dir = join(ROOT, base)
-    if (!existsSync(join(dir, MANIFEST_FILE))) continue
-    const other = candidates.find((b) => b !== base && existsSync(join(ROOT, b, MANIFEST_FILE)))
-    if (other) {
-      console.log(`ℹ️ 检出同名内置/外部工具（${base} / ${other}），按分发包语义选用 ${base}；需指定其他目录请加 --src`)
-    }
-    return dir
+  const dir = join(ROOT, 'tools', id)
+  if (!existsSync(join(dir, MANIFEST_FILE))) {
+    throw new Error(`未找到工具 ${id}（期望 tools/${id}/ 下有 ${MANIFEST_FILE}；examples/ 双源轨道已退役，外部产物一律从 tools/<id> 单源构建）`)
   }
-  throw new Error(`未找到工具 ${id}（期望 examples/${id}/ 或 tools/${id}/ 下有 ${MANIFEST_FILE}）`)
+  return dir
 }
 
 /** 递归收集待分发文件；与 sign-tool / pack-tool / runtime-installer 的文件口径一致 */
-export function collectFiles(dir, base = '') {
+function collectFiles(dir, base = '') {
   const out = []
   for (const name of readdirSync(dir)) {
     if (EXCLUDES.has(name) || isDeniedFile(name)) continue
@@ -66,8 +59,68 @@ export function sha256(buf) {
   return createHash('sha256').update(buf).digest('hex')
 }
 
+/** SSHK 桥版本 floor 默认值（A1 桥共享 · D-A）：工具用了桥组件就抬高 floor，此处只兜底 */
+const DEFAULT_BRIDGE_UI_FLOOR = '>=1.0.0'
+
+/**
+ * 外部变体 manifest 自动派生（D-C · T1）：
+ * tools/<id>/tool.manifest.json 是唯一事实源；外部包 manifest 不再手写维护，
+ * 由本函数确定性派生——plugin 三元组替换为 external/dist，package 契约
+ * （ipcAllowlist / capabilities / bridge floor）从内建清单继承或补默认值。
+ * 派生必须是纯函数：sign-tool 与 pack-tool 各自调用必须得到字节一致的 manifest。
+ */
+export function deriveExternalManifest(builtinManifest) {
+  const obj = JSON.parse(JSON.stringify(builtinManifest))
+  obj.plugin = {
+    ...obj.plugin,
+    source: 'external',
+    renderer: 'dist/page.js',
+    main: obj.plugin?.main ? 'dist/main.js' : undefined,
+  }
+  if (!obj.plugin.main) delete obj.plugin.main
+  const pkg = obj.package ?? {}
+  obj.package = {
+    schemaVersion: 1,
+    version: pkg.version ?? '1.0.0',
+    requiresHost: {
+      api: pkg.requiresHost?.api ?? '^1.0',
+      // 最小版本 floor（非相等校验）：宿主实际桥版本 ≥ floor 即放行
+      ui: pkg.requiresHost?.ui ?? DEFAULT_BRIDGE_UI_FLOOR,
+      capabilities: pkg.requiresHost?.capabilities ?? [],
+    },
+    sandbox: pkg.sandbox ?? 'utility',
+    ipcAllowlist: pkg.ipcAllowlist ?? [],
+  }
+  return obj
+}
+
+/**
+ * 外部分发文件清单（单源口径）：派生 manifest + dist 产物 + assets + SIGNATURE。
+ * 源码 / 依赖 / 工程文件（src、node_modules、package.json、tsconfig）绝不随包分发。
+ */
+export function collectExternalPackageFiles(toolDir, { derivedManifest }) {
+  const files = [{ rel: MANIFEST_FILE, content: JSON.stringify(derivedManifest, null, 2) + '\n' }]
+  const EXTERNAL_EXCLUDES = new Set(['node_modules', '.git', '.tmp', 'coverage', 'src', 'scripts', 'package.json', 'tsconfig.json', MANIFEST_FILE, SIGNATURE_FILE])
+  const walk = (dir, base = '') => {
+    for (const name of readdirSync(dir)) {
+      if (EXTERNAL_EXCLUDES.has(name) || isDeniedFile(name) || name.endsWith('.sshktool') || name.endsWith('.test.ts')) continue
+      const full = join(dir, name)
+      const rel = base ? `${base}/${name}` : name
+      const st = statSync(full)
+      if (st.isDirectory()) walk(full, rel)
+      else files.push({ rel, full })
+    }
+  }
+  walk(toolDir)
+  // 外部包运行时强依赖产物（与 pack-tool 硬校验同口径）
+  const names = new Set(files.map((f) => f.rel))
+  const missing = ['dist/page.js'].filter((n) => !names.has(n))
+  if (missing.length) throw new Error(`外部包缺少运行时产物：${missing.join('、')}；请先运行 pnpm build:external 构建 dist/`)
+  return files
+}
+
 /** 规范 manifest 文本：剔除 package.signature（签名值本身），统一 2 空格缩进 + 末尾换行 */
-export function canonicalManifestText(raw) {
+function canonicalManifestText(raw) {
   const obj = JSON.parse(raw)
   if (obj.package) delete obj.package.signature
   return JSON.stringify(obj, null, 2) + '\n'

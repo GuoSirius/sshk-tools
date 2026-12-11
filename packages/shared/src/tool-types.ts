@@ -163,6 +163,11 @@ export interface ToolPackageContract {
   requiresHost: {
     /** 宿主能力 API 版本范围，如 ^1.0 */
     api: string
+    /**
+     * SSHK 桥最低版本 floor（T1 · D-A）：如 '>=1.0.0' / '^1.0'。
+     * 语义 = 最低要求（宿主桥版本 ≥ floor 即放行），非相等校验；缺省视为无要求。
+     */
+    ui?: string
     /** 需要的宿主能力名，与 ToolHostCapabilities 一一对应 */
     capabilities: string[]
   }

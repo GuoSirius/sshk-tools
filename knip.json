@@ -9,7 +9,7 @@
         "scripts/*.mjs"
       ],
       "ignore": [
-        "examples/**"
+        "tools/*/dist/**"
       ],
       "ignoreDependencies": [
         "@commitlint/cli",

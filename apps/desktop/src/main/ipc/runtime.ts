@@ -21,7 +21,9 @@ export function registerRuntimeIpc(ctx: IpcContext): void {
       return []
     }
   }
-  const runtimeDeps = () => ({ userDataDir: app.getPath('userData'), importedKeys: (cfg.get('app.runtime.publicKeys') ?? []) as never[] })
+  // T1 · D-A：floor 校验锚点 = 应用版本（app.getVersion()）——工具升级只重新声明 floor，
+  // 应用版本满足即放行；与桥/工具自身版本号无关（狼哥 2026-12-11 口径）
+  const runtimeDeps = () => ({ userDataDir: app.getPath('userData'), importedKeys: (cfg.get('app.runtime.publicKeys') ?? []) as never[], hostVersion: app.getVersion() })
   handleOk(IPC_CHANNELS.runtimePreview, (_event, zipPath: string) => {
     const path = String(zipPath ?? '')
     if (!/\.sshktool$/i.test(path)) throw new AppError('仅支持 .sshktool 包')

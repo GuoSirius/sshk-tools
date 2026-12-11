@@ -37,6 +37,8 @@ interface ManifestForm {
   plugin: { source: string; main: string; renderer: string }
   pkg: {
     version: string
+    /** requiresHost.ui 桥版本 floor（D-A）：'>=X.Y.Z' / '^X.Y'；空 = 未声明 */
+    ui: string
     capabilities: string[]
     sandbox: string
     ipcAllowlist: string[]
@@ -50,7 +52,7 @@ function emptyForm(): ManifestForm {
     id: '', name: '', description: '', category: '', tags: '', icon: 'auto',
     entryRoute: 'home', enabled: true, visibility: 'managed', configLayout: 'single',
     menus: [], plugin: { source: 'builtin', main: '', renderer: '' },
-    pkg: { version: '1.0.0', capabilities: [], sandbox: 'utility', ipcAllowlist: [] },
+    pkg: { version: '1.0.0', ui: '', capabilities: [], sandbox: 'utility', ipcAllowlist: [] },
     dependsOn: [], requiredGrant: '',
   }
 }
@@ -61,8 +63,8 @@ const output = ref('')
 const busy = ref(false)
 const tab = ref('basic')
 const signBeforePack = ref(true)
-/** 外部变体可用性（#278）：null=探测中/不可用（按钮置灰），hasAuthorSrc=true 才可构建外部产物 */
-const externalReady = ref<{ hasAuthorSrc: boolean; hasManifest: boolean } | null>(null)
+/** 外部产物可用性（T1 · #278 改口径）：null=探测中/不可用（按钮置灰），hasAuthorSrc=true（声明 renderer）才可构建 */
+const externalReady = ref<{ hasAuthorSrc: boolean; hasManifest: boolean; hasDist?: boolean } | null>(null)
 
 const { payload: catalogPayload } = useToolCatalog()
 const toolIdOptions = computed(() => catalogPayload.value.tools.map((tool) => tool.id))
@@ -172,6 +174,7 @@ async function loadManifest(): Promise<void> {
       },
       pkg: {
         version: asString(pkg.version, '1.0.0'),
+        ui: asString(rh.ui),
         capabilities: asArray(rh.capabilities),
         sandbox: asString(pkg.sandbox, 'utility'),
         ipcAllowlist: asArray(pkg.ipcAllowlist),
@@ -296,6 +299,8 @@ function toManifest(): string {
       version: form.pkg.version,
       requiresHost: {
         api: `^${HOST_API_VERSION.split('.')[0]}.0`,
+        // D-A 桥版本 floor（最低要求语义）：留空不落字段
+        ...(form.pkg.ui.trim() ? { ui: form.pkg.ui.trim() } : {}),
         capabilities: form.pkg.capabilities,
       },
       sandbox: form.pkg.sandbox,
@@ -395,6 +400,9 @@ const title = computed(() => `工具清单配置 · ${props.toolId}`)
             <el-form-item label="schemaVersion"><el-input clearable :model-value="String(TOOL_PACKAGE_SCHEMA_VERSION)" disabled /></el-form-item>
             <el-form-item label="requiresHost.api"><el-input clearable :model-value="`^${HOST_API_VERSION.split('.')[0]}.0`" disabled /></el-form-item>
             <el-form-item label="版本号"><el-input clearable v-model="form.pkg.version" /></el-form-item>
+            <el-form-item label="requiresHost.ui">
+              <el-input clearable v-model="form.pkg.ui" placeholder="如 >=2.2.0（最低要求，应用版本 ≥ floor 即放行）；范围如 >=2.2.0 <4.0.0；留空不校验" />
+            </el-form-item>
             <el-form-item label="沙箱">
               <el-select v-model="form.pkg.sandbox" style="width: 220px">
                 <el-option label="utility（默认）" value="utility" />
@@ -477,7 +485,7 @@ const title = computed(() => `工具清单配置 · ${props.toolId}`)
           <el-button type="primary" size="small" :loading="busy" @click="saveAndVerify">保存并校验</el-button>
           <el-tooltip
             :disabled="externalReady?.hasAuthorSrc === true"
-            content="外部包只面向手写了零 import 作者态源码的工具（examples/<id>/src/page + main）；内置工具没有外部变体，不可直接构建"
+            content="外部产物从 tools/<id> 单源构建；本工具未声明渲染层（plugin.renderer），无外部形态"
             placement="top"
           >
             <span>

@@ -7,6 +7,7 @@ import { AppError, canLoadInMain,
   OFFICIAL_PUBLIC_KEYS,
   assertAllowedFiles,
   checkZipSlip,
+  hostUiRequirementSatisfied,
   validateToolPackage,
   type ImportedPublicKey,
   type InstalledPackageRecord,
@@ -27,6 +28,12 @@ export interface RuntimeDeps {
   userDataDir: string
   /** 设置中心导入的第三方公钥 */
   importedKeys?: ImportedPublicKey[]
+  /**
+   * 宿主应用版本（app.getVersion()，宿主传入；T1 · D-A requiresHost.ui floor 校验锚点）。
+   * floor 语义 = 最低要求：宿主应用版本 ≥ 工具声明的 floor 即放行，不做相等/区间校验；
+   * 工具升级只重新声明自己的 floor，与工具自身版本号无关。
+   */
+  hostVersion?: string
 }
 
 const RUNTIME_DIR = 'runtime-tools'
@@ -184,6 +191,17 @@ export function installPackage(zipPath: string, deps: RuntimeDeps, opts: { expli
   const contractErrors = validateToolPackage(manifest)
   if (contractErrors.length) throw new AppError(`契约校验失败：\n- ${contractErrors.join('\n- ')}`)
   const pkg = manifest.package!
+
+  // T1 · D-A 宿主版本要求校验（狼哥 2026-12-11 15:10 口径）：默认最低要求——应用版本 ≥
+  // requiresHost.ui floor 即放行（应用 4.0.0 满足 >=2.2.0；工具升级只重声明 floor）；
+  // 声明了范围（如 '>=2.2.0 <4.0.0'）则按范围 AND 拦截。hostVersion 缺失视为无法裁决 → 拦截。
+  const uiRequirement = pkg.requiresHost.ui
+  if (typeof uiRequirement === 'string') {
+    const hostVersion = deps.hostVersion ?? ''
+    if (!hostVersion || !hostUiRequirementSatisfied(uiRequirement, hostVersion)) {
+      throw new AppError(`包要求应用版本 ${uiRequirement}，当前宿主版本 ${hostVersion || '未知'} 不满足；请升级应用后再安装`, 'validation')
+    }
+  }
 
   // 内建/外部同 id 冲突（D-C）：已作为内置工具随应用分发的，完全禁止重复安装外部同名包
   if (opts.builtinIds?.includes(manifest.id)) {

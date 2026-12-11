@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 分发包签名门禁：扫描 examples/*.sshktool，用「运行时同一口径」真实验签。
+ * 分发包签名门禁：扫描 dist-release/*.sshktool，用「运行时同一口径」真实验签。
  *
  * 之所以需要这道闸：签名脚本与运行时验签各自实现，一旦口径漂移（例如签名对象把
  * manifest 自身哈希或 package.signature 算了进去），签出来的包在客户端会静默降级为
@@ -8,14 +8,15 @@
  *
  * 校验项：
  *   1. 包内必须有合法 tool.manifest.json
- *   2. 外部包必须有 dist/page.js 与 dist/main.js（拒绝不可安装的空壳包）
+ *   2. 外部包必须有 dist/page.js（声明 main 还须 dist/main.js；拒绝不可安装的空壳包）
  *   3. 有 SIGNATURE → 用 official-keys.json 中的公钥验签，必须通过；keyId 必须匹配
  *   4. sandbox=main 但无 SIGNATURE → 拒绝
  *   5. 未签名 utility 包 → 合法，跳过验签
+ *   6. 包内 dist 产物与 tools/<id>/dist 字节一致（源码更新后未重签重打包 → 拦下）
  */
 import { createRequire } from 'node:module'
 import { verify as cryptoVerify, createPublicKey } from 'node:crypto'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import {
@@ -23,14 +24,12 @@ import {
   MANIFEST_FILE,
   SIGNATURE_FILE,
   buildSignaturePayload,
-  canonicalManifestText,
   sha256,
 } from './lib/tool-package.mjs'
 
 const req = createRequire(fileURLToPath(new URL('../apps/desktop/package.json', import.meta.url)))
 const { unzipSync } = req('fflate')
-const EXAMPLES = join(ROOT, 'examples')
-const REQUIRED_DIST = ['dist/page.js', 'dist/main.js']
+const RELEASE_DIR = join(ROOT, 'dist-release')
 
 /** 公钥唯一真相源：official-keys.json（纯数据，不再正则解析 trust.ts 的模板字符串） */
 export const OFFICIAL_KEYS_FILE = join(ROOT, 'packages/shared/src/official-keys.json')
@@ -56,8 +55,14 @@ function check(file) {
   let manifest
   try { manifest = JSON.parse(manifestRaw) } catch (e) { return [`${MANIFEST_FILE} 非法 JSON：${e.message}`] }
 
-  if (manifest.plugin?.source === 'external') {
-    for (const n of REQUIRED_DIST) if (!has(n)) errors.push(`外部包缺少运行时产物 ${n}`)
+  // 单源新鲜度（T1）：包内 dist 必须与 tools/<id>/dist 字节一致，防止「源码更新了包还是旧的」
+  const toolDist = join(ROOT, 'tools', manifest.id, 'dist')
+  for (const n of ['dist/page.js', ...(manifest.plugin?.main ? ['dist/main.js'] : [])]) {
+    if (!has(n)) { errors.push(`外部包缺少运行时产物 ${n}`); continue }
+    const srcFile = join(toolDist, n.slice('dist/'.length))
+    if (existsSync(srcFile) && !readFileSync(srcFile).equals(Buffer.from(entries[n]))) {
+      errors.push(`包内 ${n} 与 tools/${manifest.id}/dist 不同步（源码已更新，请重跑 build:external + sign + pack）`)
+    }
   }
 
   const sigEntry = has(SIGNATURE_FILE) ? Buffer.from(entries[SIGNATURE_FILE]).toString('utf8') : null
@@ -87,12 +92,12 @@ function check(file) {
 }
 
 function main() {
-  const packs = readdirSync(EXAMPLES).filter((n) => n.endsWith('.sshktool')).sort()
+  const packs = existsSync(RELEASE_DIR) ? readdirSync(RELEASE_DIR).filter((n) => n.endsWith('.sshktool')).sort() : []
   const errors = []
   console.log('分发包签名检查')
-  console.log(`  扫描包数     : ${packs.length}`)
+  console.log(`  扫描包数     : ${packs.length}（dist-release/）`)
   for (const pack of packs) {
-    const file = join(EXAMPLES, pack)
+    const file = join(RELEASE_DIR, pack)
     const signed = unzipSync(new Uint8Array(readFileSync(file)))[SIGNATURE_FILE] ? '已签名' : '未签名(utility)'
     const errs = check(file)
     console.log(`  ${pack.padEnd(34)} ${signed.padEnd(16)} ${errs.length ? `❌ ${errs.length} 项` : '✅ 通过'}`)

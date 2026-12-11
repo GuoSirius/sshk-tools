@@ -34,6 +34,8 @@ type BuiltinRegisterFn = (ipcMain: IpcMain, deps: PluginDeps) => void
  * 与内置契约刻意不同——沙箱子进程的伪 ipcMain 通过父进程转发渲染层调用，
  * 因此外部包统一收口为「单参 deps + 内嵌 ipcMain」。主进程内加载的可信包
  *（sandbox=main）也复用同一套外部契约，保证同一份 main 在两种加载方式下都可用。
+ * T1 近内建（#279 · D-B）：主进程内形态 deps 与内置 PluginDeps 对齐（含 config 只读快照），
+ * utility 沙箱形态不携带 config（子进程无配置访问面）。
  */
 type ExternalRegisterFn = (deps: {
   toolId: string
@@ -42,6 +44,8 @@ type ExternalRegisterFn = (deps: {
   outputRoot: string
   repository: Repository
   host: ToolHostCapabilities
+  /** 应用配置（只读快照语义）；仅 sandbox=main 主进程内形态提供 */
+  config?: { get(key: string): unknown }
 }) => void
 
 export interface PluginHost {
@@ -173,6 +177,7 @@ function loadExternalInMain(
       outputRoot: host.outputRoot,
       repository: host.repository,
       host: host.host,
+      config: host.config,
     })
   })
 }
