@@ -250,12 +250,12 @@ export class FsTransferEngine {
         this.schedulePersist()
         return true
       }
-      /** 清除全部（用户 2026-11-19，二次确认在渲染层）：先全部停止，再移除所有非运行中任务；
-       *  running 任务会在引擎边界终止（stopAll 已置取消），届时再点一次即可清掉 */
+      /** 清除全部（用户 2026-11-19，二次确认在渲染层 / 2026-12-11 修正）：移除所有任务记录，
+       *  包括运行中——旧实现 stopAll + remove，但 remove 跳过 running，导致运行中任务残留、
+       *  需再点一次，与确认框「进行中的任务会一并移除」不符。running 任务先置取消信号，
+       *  再无差别出队；execute 在检查点自终止，任务对象已不在 Map 不会再推给 UI。 */
       case 'clearAll': {
-        this.stopAll()
-        this.remove([...this.tasks.keys()])
-        this.schedulePersist()
+        this.clearAllTasks()
         return true
       }
       default: throw new AppError(`未知传输控制动作：${String(req?.action)}`)
@@ -431,6 +431,32 @@ export class FsTransferEngine {
       removed++
     }
     return removed
+  }
+
+  /** 清除全部任务记录（含运行中）：running 先置取消信号让 execute 在检查点自中止并清理续传产物，
+   *  随后无差别出队（remove() 会跳过 running，故不能复用）。已中止的 execute 因任务已不在 Map，
+   *  setStatus 的 push 只遍历现存任务，不会再把这个已清除的任务推回 UI。 */
+  private clearAllTasks(): void {
+    for (const id of [...this.tasks.keys()]) {
+      const t = this.tasks.get(id)
+      if (!t) continue
+      // running 必须保留 canceled 信号：execute 在检查点 assertNotCanceled 消费它后自终止；
+      // 若此处删掉，execute 会当成正常完成继续写目标（违反「不删除已传输文件」以外的预期）。
+      if (t.status !== 'running') this.canceled.delete(id)
+      else this.canceled.add(id)
+      this.pauseRequestedIds.delete(id)
+      t.pausing = undefined
+      // cleanupResumeArtifacts 第一行同步读 this.tasks.get(id)，必须在 delete 之前调用
+      void this.cleanupResumeArtifacts(id)
+      this.tasks.delete(id)
+      this.samples.delete(id)
+      this.overwrite.delete(id)
+      const qi = this.queued.indexOf(id)
+      if (qi >= 0) this.queued.splice(qi, 1)
+    }
+    this.flushMultipartWaiters()
+    this.schedulePersist()
+    this.pump()
   }
 
   private concurrencyLeft(profileId: string): number {

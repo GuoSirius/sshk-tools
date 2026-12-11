@@ -19,7 +19,7 @@ import { useTransferPanel } from '../composables/useTransferPanel'
  * - 危险操作（停止/清理/移除）一律二次确认（禁遮罩/禁 ESC）；按钮语义配色
  */
 
-const { visible, expanded, showSeq, taskList, hide } = useTransferPanel()
+const { visible, expanded, showSeq, taskList, hide, refresh } = useTransferPanel()
 
 const route = useRoute()
 // 需求（2026-11-22 · 台账#165）：面板只在文件系统页容器内显示，其它页面（含应用管理其它页/桌面/工具页）不渲染；
@@ -164,7 +164,9 @@ const failedCount = computed(() => taskList.value.filter((t) => t.status === 'fa
 
 // ── 展示 ──
 function statusText(t: FsTransferTask): string {
-  if (t.pausing) return '暂停中…'
+  // pausing 只在「运行中且已请求暂停」时才有意义（2026-12-11）：终态任务的 pausing 可能是
+  // 停止/失败路径未及时清掉的残留，若无条件优先会把 success/failed 错显示成「暂停中…」
+  if (t.pausing && t.status === 'running') return '暂停中…'
   switch (t.status) {
     case 'queued': return '排队中'
     case 'running': return t.kind === 'delete' ? `删除中 ${t.transferred}/${t.size}` : '传输中'
@@ -214,42 +216,48 @@ function confirmBox(message: string, title: string): Promise<boolean> {
     closeOnClickModal: false, closeOnPressEscape: false,
   }).then(() => true, () => false)
 }
-async function ctl(action: string, ids?: string[], overwrite?: boolean): Promise<void> {
+/** 控制动作统一出口（2026-12-11 修复「重试/移除点击无效」）：
+ *  ①成功后必须 refresh()——引擎 remove/clearAll/clearFinished 只删主进程 Map，删除没有单任务事件，
+ *    不重载快照则被删任务永久残留在 UI（用户看到的就是「点了没反应」）；
+ *  ②返回执行结果供各操作给出可见反馈——此前指令全静默，成功失败都无提示。 */
+async function ctl(action: string, ids?: string[], overwrite?: boolean): Promise<boolean> {
   try {
     await window.api.fs.transferControl({ action: action as never, ids, overwrite })
+    await refresh()
+    return true
   } catch (err) {
     ElMessage.error((err as Error).message ?? String(err))
+    return false
   }
 }
 async function stopTask(t: FsTransferTask): Promise<void> {
   if (!(await confirmBox(`停止「${t.name}」？分片任务会中止并清理服务端碎片，已传进度作废。`, '停止任务'))) return
-  await ctl('stop', [t.id])
+  if (await ctl('stop', [t.id])) ElMessage.success('已停止')
 }
 async function removeTask(t: FsTransferTask): Promise<void> {
   if (!(await confirmBox(`从队列移除「${t.name}」？（不删除已传输的文件）`, '移除任务'))) return
-  await ctl('remove', [t.id])
+  if (await ctl('remove', [t.id])) ElMessage.success('已移除')
 }
 async function retryTask(t: FsTransferTask): Promise<void> {
-  await ctl('retry', [t.id])
+  if (await ctl('retry', [t.id])) ElMessage.success('已重新入队')
 }
 async function overwriteTask(t: FsTransferTask): Promise<void> {
-  await ctl('retry', [t.id], true)
-  ElMessage.info('已按覆盖执行')
+  if (await ctl('retry', [t.id], true)) ElMessage.info('已按覆盖执行')
 }
 async function stopAll(): Promise<void> {
   if (!activeCount.value) return
   if (!(await confirmBox(`停止全部 ${activeCount.value} 个未完结任务？分片任务会中止并清理服务端碎片。`, '全部停止'))) return
-  await ctl('stopAll')
+  if (await ctl('stopAll')) ElMessage.success('已停止全部')
 }
 async function retryFailed(): Promise<void> {
   if (!failedCount.value) return
-  await ctl('retryFailed')
+  if (await ctl('retryFailed')) ElMessage.success('失败任务已重新入队')
 }
 /** 清除全部（用户 2026-11-19）：停止全部进行中任务并移除所有任务记录，二次确认 */
 async function clearAllTasks(): Promise<void> {
   if (!taskList.value.length) return
   if (!(await confirmBox(`清除全部 ${taskList.value.length} 个任务记录？进行中的任务会停止并一并移除（不删除已传输的文件）。`, '清除全部'))) return
-  await ctl('clearAll')
+  if (await ctl('clearAll')) ElMessage.success('已清除全部')
 }
 
 // ── 遗留分片（崩溃遗留 uploadId；面板展示 + 手动清理，二次确认）──

@@ -45,13 +45,17 @@ const resolved = {
   channel: { id: 'p1', name: '测试通道', type: 'cloud', detail: '测试', root: '', hasSecret: true, writable: true } as FsChannelInfo & Record<string, unknown> as never,
 }
 
-function makeEngine(storeDir: string, multipart?: Record<string, unknown>): FsTransferEngine {
+function makeEngine(
+  storeDir: string,
+  multipart?: Record<string, unknown>,
+  onEvent: (task: import('@sshk/shared').FsTransferTask) => void = () => { /* 单测默认不消费推送 */ },
+): FsTransferEngine {
   // getDriver 动态读 resolved.driver：单测在 beforeEach 建引擎、测试内再设驱动
   return new FsTransferEngine({
     getDriver: () => ({ driver: resolved.driver, channel: resolved.channel }),
     concurrencyOf: () => 3,
     multipartSettings: () => ({ enabled: false, thresholdMb: 50, partSizeMb: 8, partsConcurrency: 3, requestTimeoutSec: 60, ...multipart } as never),
-    onEvent: () => { /* 单测不消费推送 */ },
+    onEvent,
     storeDir,
   })
 }
@@ -197,6 +201,53 @@ describe('FsTransferEngine 状态机（P1-1 · conflict/pause/cancel 矩阵）',
     expect(readFileSync(dest).equals(data)).toBe(true)
     expect(existsSync(`${dest}.sshkpart`)).toBe(false)
     expect(existsSync(`${dest}.sshkpart.json`)).toBe(false)
+  })
+
+  /**
+   * 2026-12-11「传输队列重试/移除点击无效」回归：
+   * ① 引擎 remove/clearAll 只改主进程 Map，删除没有单任务事件，渲染层靠成功后
+   *    transferList 全量重载快照同步 —— 引擎侧保证 all() 不再返回已删任务；
+   * ② clearAll 必须连 running 任务一并出队（旧实现 stopAll+remove，remove 跳过 running
+   *    → 运行中任务残留、需再点一次，与确认框文案不符）；
+   * ③ 已删任务的 execute 走到终态时，push 只遍历现存任务，不得再推回 UI。
+   */
+  it('clearAll：运行中任务一并出队，且终态不再推回已删任务', async () => {
+    let progress: ((done: number, total: number) => void) | undefined
+    let rejectRm: ((e: unknown) => void) | undefined
+    const driver = makeFakeDriver({ remoteExists: true })
+    driver.rmDir = (_p, onProgress) => {
+      progress = onProgress
+      return new Promise<number>((_resolve, reject) => { rejectRm = reject })
+    }
+    resolved.driver = driver
+
+    const pushed = new Set<string>()
+    engine = makeEngine(dir, undefined, (task) => { pushed.add(task.id) })
+
+    const id = engine.add([{ kind: 'delete', profileId: 'p1', name: 'demo1', remotePath: '/demo1' }], () => resolved)[0]!
+    await vi_wait(() => st(id) === 'running')
+    expect(progress).toBeTypeOf('function')
+
+    // 清除全部：运行中任务必须一并出队
+    engine.control({ action: 'clearAll' })
+    expect(engine.all().some((t) => t.id === id)).toBe(false)
+    pushed.clear()
+
+    // 已删任务的执行走到检查点/终态，不得再被 push 带出
+    try { progress?.(1, 2) } catch { /* 检查点抛 __fs_canceled__ 属预期 */ }
+    rejectRm?.(new Error('canceled'))
+    await new Promise((r) => setTimeout(r, 250))
+    expect(engine.all().some((t) => t.id === id)).toBe(false)
+    expect(pushed.has(id)).toBe(false)
+  })
+
+  it('remove：失败任务移除后 all() 不再返回，且可再次入队为新任务', async () => {
+    resolved.driver = makeFakeDriver({ remoteExists: true })
+    const id = engine.add([{ kind: 'upload', profileId: 'p1', name: 'u.txt', remotePath: '/u.txt', localPath: join(dir, 'missing.txt') }], () => resolved)[0]!
+    await vi_wait(() => ['failed', 'success'].includes(st(id)))
+    expect(st(id)).toBe('failed')
+    engine.control({ action: 'remove', ids: [id] })
+    expect(engine.all().some((t) => t.id === id)).toBe(false)
   })
 
   it('分片续传：预置部分区间元数据，仅补写缺失片且保留已有数据', async () => {

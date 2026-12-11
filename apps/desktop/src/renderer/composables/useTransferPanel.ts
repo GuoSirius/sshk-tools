@@ -31,6 +31,17 @@ const tasks = ref(new Map<string, FsTransferTask>())
 const taskList = computed(() => [...tasks.value.values()].sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0)))
 const runningCount = computed(() => taskList.value.filter((t) => ['running', 'queued', 'conflict'].includes(t.status)).length)
 
+/** 以主进程队列为准重建任务快照（全量替换而非 upsert）。
+ *  必须替换而非 set：引擎 remove/clearAll/clearFinished 只删主进程 Map，删除没有单任务事件推送
+ *  （push() 只推仍存在的任务），渲染层若只做 onTransferEvent 的 set，被删任务会永久残留——
+ *  用户看到的就是「点移除/清除全部没反应」。控制动作成功后统一调本函数收口。 */
+async function refresh(): Promise<void> {
+  try {
+    const list = await window.api.fs.transferList()
+    tasks.value = new Map(list.map((t) => [t.id, t]))
+  } catch { /* 静默：主进程未就绪，后续事件到达自然补齐 */ }
+}
+
 // App 级订阅一次：面板随 App 常驻 = 应用生命周期，不退订（CR-40 退订函数存在，此处生命周期即应用本身）
 let subscribed = false
 function ensureSubscribed(): void {
@@ -41,10 +52,7 @@ function ensureSubscribed(): void {
     tasks.value = new Map(tasks.value)
   })
   // 队列已有历史任务（页面刷新恢复）；未就绪静默，事件到达时自然补齐
-  void window.api.fs.transferList().then((list) => {
-    for (const t of list) tasks.value.set(t.id, t)
-    tasks.value = new Map(tasks.value)
-  }).catch(() => { /* 静默 */ })
+  void refresh()
 }
 
 /** 唤起面板：可见 + 展开；showSeq 自增驱动面板回默认贴底位置（#127 弹出即回位） */
@@ -75,7 +83,8 @@ export function useTransferPanel(): {
   show: typeof show
   hide: typeof hide
   reveal: typeof reveal
+  refresh: typeof refresh
 } {
   ensureSubscribed()
-  return { visible, expanded, showSeq, taskList, runningCount, show, hide, reveal }
+  return { visible, expanded, showSeq, taskList, runningCount, show, hide, reveal, refresh }
 }
