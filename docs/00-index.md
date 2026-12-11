@@ -1,8 +1,8 @@
 # 文档索引与决策看板
 
-- 状态：**应用功能已全量落地（M0~M7 + P0~P9 整改批次）：应用管理架构 D53（三基础模块并入应用、纯工具仅 edm/badge/template）、PaddleOCR 已移除、三轮 CodeReview 全部整改闭环。当前为「验证收尾阶段」——细节验证与健壮性，不再追新功能。全量遗留项见 `02-architecture/遗留事项与收尾总账.md`。**
-- 版本：v2.3（2026-12-05 二次拍板：D59 更新为 D-新2~5 逐项定案 + D-Q2 释义 + D-新1 答复未选方案；总纲升 v1.4 补 useDevFeatures 跨层统一样例）
-- 最后更新：2026-12-05（北京时间；第四轮全仓 CodeReview 19 项 + 二次复核 + 二次拍板全部落档，P1~P8 批已执行提交；仅 D-新1 knip renderer 盲区方案待用户选定，维持现状）。P9-1 云链路实测与 P9-2 .sshktool 演练待真实账号/样例包。
+- 状态：**应用功能已全量落地（M0~M7 + P0~P9 整改批次 + 12-10 全项目分层审计 P0/P1 全部收口）：应用管理架构 D53（三基础模块并入应用、纯工具仅 edm/badge/template）、PaddleOCR 已移除、四轮 CodeReview 全部整改闭环。当前为「验证收尾阶段」——细节验证与健壮性，不再追新功能。全量遗留项见 `02-architecture/遗留事项与收尾总账.md`；12-10 审计逐项状态见 `02-architecture/2026-12-10-全项目重复实现与分层审计.md` §十一/§十二。**
+- 版本：v2.4（2026-12-11：12-10 分层审计 P0/P1 全项落地 + 穿插 #275 re-export 兼容清理；D-新1 已按方案 A 执行完毕，见第四轮复核台账 v2.1）
+- 最后更新：2026-12-11（北京时间；第四轮全仓 CodeReview 19 项 + 二次复核 + 二次拍板全部落档，P1~P9 批已执行提交，D-新1 方案 A 已执行；12-10 分层审计 P0/P1 全项落地）。P9-1 云链路实测与 P9-2 .sshktool 演练待真实账号/样例包。
 - 历史：v2.0 = 2026-11-23 文档清理（历史 CodeReview 报告删除、结论固化 §四看板）；组织结构优化落地 P0~P3、466 测试全绿。
 - 仓库根：`D:/workspace/code/sshk-tools`
 - 远程：`https://github.com/GuoSirius/sshk-tools.git`（分支 `main`）
@@ -16,8 +16,8 @@
 | 文档 | 路径 | 状态 | 说明 |
 |---|---|---|---|
 | **★★ 规范与铁律总纲（新设备首读）** | `00-CONVENTIONS.md` | **权威汇总 · 唯一入口** | 目录/设计/文件/命名/使用/契约规范 + 全部铁律；AGENTS.md 是其摘要。新会话先读本文件再读 00-index |
-| **★★ 第四轮审查二次复核与决策台账（统一决策位置）** | `2026-12-05-第四轮审查二次复核与决策.md` | **进行中 · 6 项已拍板 + 3 项待敲板** | 逐项二次复核 19 条结论：3 项误报/漏报修正（E-T4 已实现、大文件 12 个、knip renderer 盲区）、成立项确认、故意设计不改清单、3 项新增决策（D-新1~3）、批次执行进度回写。所有待决策项统一在此 |
-| **第四轮全仓 CodeReview（已二次复核）** | `2026-12-05-第四轮全仓CodeReview.md` | **已复核 → 分批执行中** | 用户 19 条彻底审查结论与证据链（基于 HEAD c2ef876）：knip 门禁盲区、注释/文档漂移、大文件与重复、三能力分配复核；复核修正见二次复核台账 |
+| **★★ 第四轮审查二次复核与决策台账（统一决策位置）** | `2026-12-05-第四轮审查二次复核与决策.md` | **全部拍板并执行完毕 · 零待敲板**（v2.1） | 逐项二次复核 19 条结论：3 项误报/漏报修正（E-T4 已实现、大文件 12 个、knip renderer 盲区）、成立项确认、故意设计不改清单、5 项新增决策（D-新1~5）+ D-Q2 释义，P1~P9 批全部执行回写；D-新1 方案 A（knip renderer 盲区 58 项清零）已落地 |
+| **第四轮全仓 CodeReview（已二次复核）** | `2026-12-05-第四轮全仓CodeReview.md` | **已复核 + 全部批次执行完毕** | 用户 19 条彻底审查结论与证据链（基于 HEAD c2ef876）：knip 门禁盲区、注释/文档漂移、大文件与重复、三能力分配复核；复核修正与执行结果见二次复核台账 v2.1 |
 | **需求沟通记录** | `01-requirements/需求沟通记录.md` | 已合并归档 | 需求 0~7 + 术语表 + D10 输入组合 + 逐轮决策浓缩 + 开放问题 |
 | **技术选型与任务拆分 v0.4** | `02-architecture/2026-11-12-技术选型与任务拆分.md` | 历史设计稿（**门禁强依赖，勿删**） | 选型对比、四层 UI、T1~T10、M0~M7；决策以 §四看板为准，实现以代码为准 |
 | **工具插件化需求台账（长期维护）** | `02-architecture/工具插件化需求台账.md` | 持续演进 | 穿插需求台账、工具包契约、宿主能力、插件化路线图、UI 视觉铁律 |
@@ -44,6 +44,9 @@
 | EDM 历史样本片段判据 | `02-architecture/EDM历史样本片段判据.md` | 规范（已落） | EDM 历史样本片段的判定依据，供导入向导 AI 提示与切图对号入座参考 |
 | Loading 等待反馈规范 | `02-architecture/Loading等待反馈规范.md` | 规范（已落） | 区域级 v-loading vs 局部按钮 loading 的使用口径；`00-CONVENTIONS.md` §2 引用 |
 | EDM 文件一键导入设计 | `plans/15-EDM文件一键导入设计.md` | 设计（已落地） | 导入向导五步状态机设计，实现见 `useImportWizard.ts` |
+| 片段库族/版本命名与元数据规划 | `02-architecture/2026-12-06-片段库族版本命名与元数据规划.md` | **决策真相源（已拍板 D60）** | 族/版本划分、命名、aiHint 边界；对应 §四 D60 |
+| 全项目重复实现与分层审计 | `02-architecture/2026-12-10-全项目重复实现与分层审计.md` | **审计完成 · P0/P1 全部落地** | A~F 组重复/分层审计逐项状态；§十复核、§十一/§十二落地记录；对应台账 #271/#274 |
+| 审计 P1/P2 项落地记录 | `02-architecture/2026-12-11-审计P1P2项落地规划记录.md` | **全部拍板落地（含 E3/F1 讲解）** | 审计剩余项的事实核查→方案→拍板→落地；C2/A4 撤销、C1/C3/A3/A5/A6 落地、E3/F1 详解与实现 |
 | 原始需求快照 | `../requirement.txt` | 只读 | 用户原始输入，不修改；冲突时以此为准 |
 
 > 说明：`技术选型与任务拆分` / `数据契约` 被 `scripts/verify-structure.mjs` 门禁强依赖（路径硬编码），**保留原位勿删**。
@@ -85,7 +88,7 @@ docs/
 
 | 项 | 状态 |
 |---|---|
-| Git | ✅ 两次提交推送 `ab4a739` / `b40186a` 到 `main` |
+| Git | ✅ 持续提交推送 `main`（近期批次见各文档与 git log；本文档不写固定 commit，以 `git log` 为准） |
 | 根配置 | ✅ `package.json` / `pnpm-workspace.yaml` / tsconfig / eslint / commitlint / `.npmrc` / .gitignore 等 |
 | 共享包 | ✅ `packages/shared`（北京时间 `time.ts` + 常量/类型/IPC 契约 + 工具注册表/裁决 + 单测） |
 | 校验脚本 | ✅ `check-latest` / `check-boundaries` / `verify-structure` / **generate-icons.py** |
@@ -154,7 +157,7 @@ docs/
 | **D57** | **「表单设计」应用内置模块立项** | 用户 2026-11-23 敲板口径（方案 `plans/13`，实现待通知）：模块形态=应用内置模块（照 D53 模式改 AppAdminPage，非 tools/ 工具包），一级菜单 表单管理/控件管理（默认进表单管理）；数据源=NeDB 双集合 `forms`/`formControls` 进 BACKUP_COLLECTIONS；schema 真相源抽包 `@sshk/form-schema`（edm-studio 与新模块双消费，纯入口零 .vue + ui 子入口）；复合控件 design-time 引用 + runtime 展开（上限 3 层，结构防环）；EDM 保持 meta.yaml fields 自存，下拉选表单=**派生拷贝**物化为普通 FieldDef、不回写新模块 |
 | **D58** | **FilePicker/UploadTarget 位置记忆收口（终审改判：保留 stateKey 分桶）** | 用户 2026-11-23 敲板后又终审改判（台账 #180）：**保留按 stateKey 分桶存取**（`sshk:file-picker:<stateKey>`，原「全局统一一份」口径作废，e496059 已完整回滚、全局键零残留）；连带清除遗留上传配置——badge-studio config-upload 死配置删、edm-studio config-upload（仅 validation）删、accept/maxSize 收敛全局上传校验、shared optionsSource 收窄 `'llm:providers'`；保留 Profiles 页/getUploadSecret/FILE_CONFIG_GROUPS/presets.ts |
 | **D60** | **片段库族/版本命名与元数据决策（2026-12-06，8 条拍板）** | 真相源 `docs/02-architecture/2026-12-06-片段库族版本命名与元数据规划.md`。**规1（规定）**：不同品牌结构类似/一样的片段用「继承 / 另存为」各存一份、独立演进（样式配色可不同），片段不允许跨品牌共享实例；**规2**：`aiHint` 只在必要时添加（内置基线够用就不加，不批量铺开）；日常资产变更一律不动内置提示词，唯一例外=族 code 更名须同步 `fragment-signatures.ts` 的 `family` 绑定键（否则该族静默丢失内置基线）；**规3**：`policy` 黑白名单暂通用、不用管；**4**：修错别字 + `procell/recommended-events` 补 `default/`（已执行）；**5**：带价格产品卡 vs 产品表格**拆两族** `product-card`/`product-table`（骨架待实现）；**6**：procell 补 webinar / elab 补 recommended-events **暂不做**；**7**：`new-arrivals`→**`indicator-showcase`**（确定性 ID 随之变，内置判据/回放测试同步，已执行）；**8**：`elab/template/standard/v1` 测试数据**直接删除**（seed 测试 id 同步，已执行） |
-| **D59** | **第四轮审查二次复核 6 项拍板 + 二次拍板定案 + 规范定版（2026-12-05）** | 一轮拍板：① U-1 方案 A knip 清零 75 项（总纲 §5.9 禁再开排除）；② B-2 草稿态删除严格确认（§5.2）；③ L-1 AppAdminPage 菜单数据化 + glob 动态分发（menus.ts 单一真相源，§1.2）；④ 大文件尽量拆；⑤ P-1 全项目分页统一（§2.3）；⑥ E-T4 误报回写闭环 + verify-steps G5。**二轮拍板（同日）**：D-新2 E-T4 图片模式闭环、文件模式入口另立需求；D-新3 大文件按安全边界拆（useImportWizard prompt / GeneratePage Monaco 搜索已拆，深耦合状态机保持）；D-新4 `useDevFeatures` 跨层抽取（ui-kit composable，应用+工具渲染层统一，推翻"不为 2 处重复建公共 API"，总纲 §1.3）；D-新5 三能力归属应用管+双消费（判据表 §1.3，不新建包/不下沉/不上提）；D-Q2 释义=EDM AI 文案助手非文件导入。**唯一未决**：D-新1 knip renderer 盲区（实测仅 58 项真实未用、方案 A 可行/C 不全面，用户问因而未选方案，维持现状）。详见 `docs/2026-12-05-第四轮审查二次复核与决策.md` §六 |
+| **D59** | **第四轮审查二次复核 6 项拍板 + 二次拍板定案 + 规范定版（2026-12-05）** | 一轮拍板：① U-1 方案 A knip 清零 75 项（总纲 §5.9 禁再开排除）；② B-2 草稿态删除严格确认（§5.2）；③ L-1 AppAdminPage 菜单数据化 + glob 动态分发（menus.ts 单一真相源，§1.2）；④ 大文件尽量拆；⑤ P-1 全项目分页统一（§2.3）；⑥ E-T4 误报回写闭环 + verify-steps G5。**二轮拍板（同日）**：D-新2 E-T4 图片模式闭环、文件模式入口另立需求；D-新3 大文件按安全边界拆（useImportWizard prompt / GeneratePage Monaco 搜索已拆，深耦合状态机保持）；D-新4 `useDevFeatures` 跨层抽取（ui-kit composable，应用+工具渲染层统一，推翻"不为 2 处重复建公共 API"，总纲 §1.3）；D-新5 三能力归属应用管+双消费（判据表 §1.3，不新建包/不下沉/不上提）；D-Q2 释义=EDM AI 文案助手非文件导入。**D-新1 已执行**：2026-12-05 用户追问后拍板方案 A（knip 删 renderer ignore + 58 项清零，P9 批 `4b431b7`），门禁全层生效，零待敲板项。详见 `docs/2026-12-05-第四轮审查二次复核与决策.md` §六.2 |
 
 > **覆盖说明**：D33 中「注册表真相源上移 `packages/shared/src/tool-catalog.ts`」与 D35 中「宿主内置 edm / badge / model 三张 SVG」已被 **D39 / D40 推翻**：
 > shared 现为**纯契约 / 裁决层**（零具体工具数据），真相源下沉到各工具包 manifest；`DEFAULT_SETTINGS.tools` 也已清空。
