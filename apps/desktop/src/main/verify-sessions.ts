@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { AppError } from '@sshk/shared'
 import { dirname, join } from 'node:path'
-import type { VerifySession } from '../shared/verify-steps'
+import type { VerifySession } from '../app-shared/verify-steps'
 
 /** 自 startDir 向上找仓库根（pnpm-workspace.yaml 标记），8 层内找不到返回 null */
 export function findRepoRoot(startDir: string): string | null {

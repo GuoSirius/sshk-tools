@@ -21,7 +21,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Expand, Fold } from '@element-plus/icons-vue'
 import { provideToolId, useDevFeatures } from '@sshk/ui-kit'
 import type { ToolMenu } from '@sshk/shared'
-import { MODULE_IDS } from '@app/shared/module-ids'
+import { MODULE_IDS } from '@app/app-shared/module-ids'
 import { useSidebarNav } from '@renderer/composables/useSidebarNav'
 import SidebarMenu from '@renderer/components/SidebarMenu.vue'
 import ToolSettingsPage from '@renderer/SettingsPage.vue'
@@ -48,7 +48,7 @@ defineOptions({ name: 'AppAdminPage' })
 
 // 工具 id 注入（#129 铁律）：本壳承载四个模块共树，provide 不写死某个模块默认值（曾兜底
 // 'file-manager'，深层组件忘覆盖会静默挂错命名空间），而是按激活页动态映射（navIndex.pageModule page→组
-// + MODULE_BY_GROUP 组→模块 id，见下方 activePage 定义之后）；模块 id 单一来源 @app/shared module-ids。
+// + MODULE_BY_GROUP 组→模块 id，见下方 activePage 定义之后）；模块 id 单一来源 @app/app-shared module-ids。
 const emit = defineEmits<{ 'create-tool': [] }>()
 
 // ── 菜单树（总计划 §五.5 v1.3 定稿：下移基线 + 二/三轮规整；页面 id 即路由 page 段） ──

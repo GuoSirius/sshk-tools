@@ -124,8 +124,8 @@ for (const file of all.filter((f) => /\.(ts|tsx|mjs|js|vue)$/.test(f))) {
     TOOL_IDS: new Set(['edmStudio', 'badgeStudio']),
     MODULE_IDS: new Set(['fileManager', 'modelManager', 'shareManager', 'formManager']),
   }
-  // P5-2（C-10）：verify-steps 外迁宿主 apps/desktop/src/shared/（shared 回归纯契约）
-  const vsPath = join(ROOT, 'apps/desktop/src/shared/verify-steps.ts')
+  // P5-2（C-10）：verify-steps 外迁宿主 apps/desktop/src/app-shared/（shared 回归纯契约；D4 改名避免与 packages/shared 混淆）
+  const vsPath = join(ROOT, 'apps/desktop/src/app-shared/verify-steps.ts')
   if (existsSync(vsPath)) {
     const content = readFileSync(vsPath, 'utf8')
     for (const m of content.matchAll(/target: (?:(?:'([^']+)')|([A-Z][A-Za-z0-9_$.]*))/g)) {

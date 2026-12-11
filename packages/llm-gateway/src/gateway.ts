@@ -435,7 +435,8 @@ export async function chat(req: ChatRequest): Promise<ChatResponse> {
   }
 
   const body = res.body
-  if (!body) throw new Error('模型响应无内容流')
+  // 预期内业务失败用 AppError（validation），否则被 ipc-wrap 判 unknown 刷堆栈（审计 A7）
+  if (!body) throw new AppError('模型响应无内容流', 'validation')
   return parseSseStream(protocol, body, onDelta, model)
 }
 
@@ -451,7 +452,7 @@ export async function chatWithFallback(
   retries = 0,
 ): Promise<ChatResponse> {
   const chain = [...new Set(models.map((m) => (m ?? '').trim()).filter(Boolean))]
-  if (chain.length === 0) throw new Error('模型链为空：请先在 Provider 配置默认模型名')
+  if (chain.length === 0) throw new AppError('模型链为空：请先在 Provider 配置默认模型名', 'validation')
   const maxAttempts = Math.max(1, Math.floor(retries) + 1)
   const onDelta = req.onDelta
   let emitted = false

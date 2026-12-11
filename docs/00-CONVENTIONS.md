@@ -59,6 +59,7 @@ tools/<id>/
 
 - **唯一 `*Page.vue` 入口**：renderer 顶层只能有一个 `XxxPage.vue`（discovery 单层 glob 依赖）。
 - **分层铁律**：renderer 禁引 `electron`/`node:fs`/`BrowserWindow`；main 禁引 `.vue`/`element-plus`/`window.api`。`check-boundaries.mjs` 强制。
+- **tools 零侵入宿主（审计 A2 · 2026-12-11 定版）**：tools/ 经 manifest + discovery 的 `import.meta.glob` 装载，**不进宿主 `apps/desktop/package.json` 依赖**；新增工具 = 放目录 + 写 manifest，宿主零改动。禁把工具包加回宿主 dependencies（曾在 A1 清理 badge/edm/dayjs 冗余依赖，knip 压制项同步删除）。
 - **工具 id 单一来源**：renderer 一律 `provideToolId(() => props.toolId)` + `useToolId()` 注入，**禁止任何工具 id 字面量或本地 TOOL_ID 常量**；主进程/跨进程/改名迁移链静态引用走 `@sshk/shared` 的 `TOOL_IDS`；manifest id 是最终真相源。
 
 **应用管理页组织（`pages/app-admin/`，2026-12-05 L-1 重构定版）**：
@@ -196,6 +197,7 @@ docs/
 ## 4. 契约规范
 
 - **IPC**：`IpcResult`/`AppError` + `check-ipc` 门禁；主进程 handler 一律 `handleOk`/`wrapIpcHandler`，永不 reject；preload 统一解包且保留 code 分类。业务校验失败 `AppError(msg,'validation'|'permission'|'io')`。
+- **错误归类注册制（审计 A7/F3 · 2026-12-11）**：新领域有「预期内业务失败」要归类时，领域包导出 `xxxErrorClassifier(err) => IpcErrorCode | null` 并由宿主 `registerErrorClassifier` 注册（范本 `upload-core/uploadErrorClassifier`）；**首选直接抛带 code 的 `AppError`**（ipc-wrap 直通命中，如 llm-gateway `httpAppError`），禁裸 `throw new Error` 刷堆栈；ipc-wrap 内置兜底关键词已清空（F3 完成），不再往里加 SDK 知识。
 - **preload**：产物必须 `.cjs`（sandbox）；裸 `ipcRenderer.invoke` 只允许 1 处（统一包装）。
 - **时间**：一律北京时间，走 `@sshk/shared` time.ts：`format()`/`toMs()`/`inMsRange()`/`toFileName()`；禁散写 `Date.parse` 比较、`toLocaleString('sv-SE')`、`toISOString`。
 - **字数**：`countText().words` = 非空白字符数（中西文逐字符计 1），不是西文按词计。
@@ -247,7 +249,7 @@ docs/
 - 迁移兼容代码、IPC 通道名、文件名即使"旧"也必须保留（改名迁移链 first-wins）。
 - 任何"报告结论"落到代码前必须回源码验证当前态——两份 CodeReview 报告已发现多处"当前已修复/失实"条目（CR-21/CR-51/R5/R6）。
 - **P4-8c（C-3）配置键一次性迁移已落定**：`tools.file-manager.editorMode` → `app.modules.fileManager.editorMode`、`tools.model-console.*` → `app.modules.modelManager.*`（模块 id model-manager，C-11；旧键弃用不写运行时迁移，存量数据不迁移）；`app.fs.multipart.*` / `app.upload.*` / `app.shareHub.*` / `app.llm.*` / 密钥命名空间不动。新代码禁再写旧键。
-- **verify-steps 现址 `apps/desktop/src/shared/verify-steps.ts`**（P5-2 · C-10：宿主专用，shared 回归纯契约）；其 target 白名单门禁在 `scripts/verify-structure.mjs` §3a-2（KNOWN：纯工具 3 家 + 模块 id 3 个 + share 预览路由）。
+- **verify-steps 现址 `apps/desktop/src/app-shared/verify-steps.ts`**（P5-2 · C-10：宿主专用，shared 回归纯契约；D4 审计 2026-12-11 目录 `src/shared/` → `src/app-shared/` 改名，避免与 `packages/shared` 混淆，别名 `@app/app-shared/*`）；其 target 白名单门禁在 `scripts/verify-structure.mjs` §3a-2（KNOWN：纯工具 3 家 + 模块 id 3 个 + share 预览路由）。
 - **注释中的 env 名 / 符号名必须与实际代码一致（2026-12-05 E-1 事故）**：`check-env.mjs` 扫描时剥离注释，注释里写废弃 env 名（如 `SSHK_BUILTIN_TOOLS`/`SSHK_AUTO_UPDATE`）会静默逃逸门禁，照注释配置不生效。改 env 名（§4 env 三段式分组）时必须全仓 grep 同步注释、文档、代码；CHANGELOG/历史台账里的旧名是历史记录，保留不改。
 
 ### 5.7 写入与生命周期铁律（2026-11-22 第三轮复核新增，勿再犯）

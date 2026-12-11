@@ -28,7 +28,7 @@ const loading = ref(false)
 const selected = ref<FormRecord[]>([])
 
 // 工具 id（#129 铁律）：壳 AppAdminPage 按激活页动态 provideToolId（forms 组 → form-manager），
-// 本页 useToolId() 直接读取；模块 id 单一来源 @app/shared module-ids，页面不再各自 provide 覆盖
+// 本页 useToolId() 直接读取；模块 id 单一来源 @app/app-shared module-ids，页面不再各自 provide 覆盖
 const toolId = useToolId()
 /** 图片库桥接：表单 tab 富文本上传/图片库 + 图片字段 FilePicker 全走共享 FilePicker（与 EDM 同源） */
 const library = computed(() => createHostImageLibrary(toolId.value, host.upload, { includeLocalProfiles: true }))

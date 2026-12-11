@@ -1,6 +1,7 @@
 /// <reference path="../types/vite-glob.d.ts" />
 import { readFileSync } from 'node:fs'
 import type { ToolDescriptor } from '@sshk/shared'
+import { builtinIncluded, toolIdOf } from '@app/app-shared/tool-discovery-core'
 
 /**
  * 主进程构建期插件发现：扫描 tools/* 下每个工具包自带的清单与主进程入口。
@@ -20,16 +21,8 @@ const manifestModules = import.meta.glob('../../../../tools/*/tool.manifest.json
 })
 const mainModules = import.meta.glob('../../../../tools/*/src/main/index.ts')
 
-function toolIdOf(path: string): string {
-  return path.replace(/\\/g, '/').match(/\/tools\/([^/]+)\//)?.[1] ?? ''
-}
-
 /** X5-A 构建裁剪：__SSHK_BUILD_TOOLS__ 由 electron.vite.config 注入（all=全量 / list=内建 id 名单） */
 const BUILTIN = __SSHK_BUILD_TOOLS__
-function builtinIncluded(id: string): boolean {
-  return BUILTIN.mode === 'all' || (BUILTIN.ids ?? []).includes(id)
-}
-
 /** 依赖闭包拉入的工具（非用户显式选择）：清单保留（能力可被依赖），目录裁决层强制不可见 */
 export const PULLED_IN_TOOLS: string[] = BUILTIN.pulledIn ?? []
 
@@ -37,7 +30,7 @@ export const MANIFESTS: ToolDescriptor[] = Object.entries(manifestModules).flatM
   const manifest = raw as ToolDescriptor | null
   const dirId = toolIdOf(file)
   // 构建裁剪掉的清单是 stub（default null）或直接不在名单：静默跳过，不进无效清单告警
-  if (!builtinIncluded(dirId)) return []
+  if (!builtinIncluded(BUILTIN, dirId)) return []
   if (!manifest?.id || manifest.id !== dirId) {
     console.warn(`[sshk] 跳过无效工具清单 ${file}（id 必须存在且与目录名一致）`)
     return []
@@ -49,7 +42,7 @@ export const MANIFESTS: ToolDescriptor[] = Object.entries(manifestModules).flatM
 export const MAIN_LOADERS: Record<string, () => Promise<unknown>> = {}
 for (const [file, loader] of Object.entries(mainModules)) {
   const id = toolIdOf(file)
-  if (id && builtinIncluded(id)) MAIN_LOADERS[id] = loader as () => Promise<unknown>
+  if (id && builtinIncluded(BUILTIN, id)) MAIN_LOADERS[id] = loader as () => Promise<unknown>
 }
 
 /**
@@ -60,7 +53,7 @@ for (const [file, loader] of Object.entries(mainModules)) {
 export function reloadManifestFile(file: string): boolean {
   try {
     const manifest = JSON.parse(readFileSync(file, 'utf8')) as ToolDescriptor
-    const dirId = file.replace(/\\/g, '/').match(/\/tools\/([^/]+)\//)?.[1] ?? ''
+    const dirId = toolIdOf(file)
     if (!manifest?.id || manifest.id !== dirId) return false
     const idx = MANIFESTS.findIndex((m) => m.id === manifest.id)
     if (idx >= 0) MANIFESTS[idx] = manifest
