@@ -195,7 +195,7 @@ onMounted(() => {
             <div v-if="row.lastError" class="warning-line">最近错误 [{{ row.lastError.time }}] {{ row.lastError.text }}</div>
           </div>
         </template>
-        <div v-else class="hint">按工具聚合加载状态 / 主进程插件 / 依赖缺失 / 最近日志错误；异常行可一键打开日志目录定位。</div>
+        <FormHint v-else detail="汇总各工具的加载状态、依赖缺失与最近错误；异常项可打开日志目录定位。">展开查看各工具的运行状态</FormHint>
       </section>
 
       <section class="settings-card">
@@ -211,13 +211,13 @@ onMounted(() => {
           <el-button size="small" type="primary" @click="saveKey">保存密钥</el-button>
           <el-button size="small" type="danger" plain @click="clearKey">清除</el-button>
         </div>
-        <div class="hint">密钥只写入系统凭据库（safeStorage），settings.json 仅保存 sha256 摘要，明文永不下发渲染层。工具设为「需访问密钥」后，未配置时不出现在桌面。完整体系见 docs/02-architecture/安全与密钥体系.md。</div>
+        <FormHint detail="密钥只写入本机凭据库，配置文件仅保存摘要，明文不会下发到界面。标记为「需访问密钥」的工具在未配置时不显示。">密钥仅存本机凭据库，明文不下发</FormHint>
       </section>
 
       <!-- 分发白名单是运行时配置（不影响安装包内容），devFeatures 下放开（#190：与 dev 同权操作） -->
       <section v-if="devFeatures" class="settings-card">
         <div class="card-title">分发白名单</div>
-        <div class="hint" style="margin-bottom: 10px">留空 = 包含全部工具；选定后仅这些工具随当前分发可见（运行时可见性，不影响安装包内容）。要「构建时只打选中的工具」，打包前设环境变量 SSHK_BUILD_TOOLS=工具id1,工具id2。</div>
+        <FormHint detail="留空表示包含全部工具；选定后只在这些工具中展示，不改变已安装的应用内容。若要在打包阶段只包含选定工具，构建时设置 SSHK_BUILD_TOOLS 环境变量。">留空 = 全部工具；选定后仅显示所选</FormHint>
         <div class="inline-form">
           <el-select v-model="distribution" multiple collapse-tags clearable placeholder="全部工具" style="min-width: 340px">
             <el-option v-for="tool in payload.tools" :key="tool.id" :label="tool.name" :value="tool.id" />
@@ -228,7 +228,7 @@ onMounted(() => {
 
       <section v-if="payload.orphans.length" class="settings-card orphan-box">
         <div class="card-title">孤儿配置</div>
-        <div class="hint">以下工具已从注册表删除，但 settings.json 仍有残留：{{ payload.orphans.join('、') }}</div>
+        <div class="hint">以下工具已移除，但配置中仍有残留：{{ payload.orphans.join('、') }}</div>
         <div class="card-actions"><el-button size="small" type="danger" plain @click="cleanupOrphans">清理孤儿配置</el-button></div>
       </section>
 

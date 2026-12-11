@@ -5,6 +5,7 @@
  */
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { FormHint } from '@sshk/ui-kit'
 import { useToolCatalog } from '@renderer/composables/useToolCatalog'
 
 type InstalledPackageRecord = import('@sshk/shared').InstalledPackageRecord
@@ -119,7 +120,7 @@ onMounted(() => {
         <el-button size="small" type="primary" @click="importKey">导入</el-button>
       </template>
     </el-dialog>
-    <div class="hint">未签名包以 utility 沙箱安装；main 权限需要有效签名与显式信任。安装/卸载后工具目录即时刷新（useToolCatalog 单例）。</div>
+    <FormHint detail="未签名的包以受限沙箱安装；更高的权限需要有效签名并显式信任。安装或卸载后工具列表会自动刷新。">未签名包以受限沙箱安装</FormHint>
   </section>
 </template>
 

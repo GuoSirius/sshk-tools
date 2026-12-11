@@ -5,6 +5,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { FormHint } from '@sshk/ui-kit'
 import { toFileName } from '@sshk/shared'
 
 defineProps<{ version: string }>()
@@ -57,7 +58,7 @@ onMounted(() => { void refreshLogInfo() })
 
 <template>
   <section class="settings-card">
-    <div class="card-title">系统与数据</div>
+    <div class="card-title">数据目录与备份</div>
     <div class="kv-line"><span>应用版本</span><strong>v{{ version }}</strong></div>
     <div class="kv-line"><span>数据目录</span><el-button size="small" type="primary" text @click="openDataDir">打开</el-button></div>
     <div class="kv-line">
@@ -66,11 +67,14 @@ onMounted(() => { void refreshLogInfo() })
         <span class="hint log-summary">{{ logSummary }} ⓘ</span>
       </el-tooltip>
       <div class="btn-group">
-        <el-button size="small" type="primary" text :disabled="!logInfo" @click="openLogDir">打开</el-button>
         <el-button size="small" text type="danger" :disabled="!logInfo" @click="cleanLogs">清空</el-button>
+        <el-button size="small" type="primary" text :disabled="!logInfo" @click="openLogDir">打开</el-button>
       </div>
     </div>
-    <div class="kv-line"><span>密钥管理</span><span class="hint">模型 Provider 密钥：Model Console；应用访问密钥：「工具与权限」页</span></div>
+    <div class="kv-line">
+      <span>密钥管理</span>
+      <span class="hint">分别在「模型管理」「工具与权限」配置</span>
+    </div>
     <div class="kv-line">
       <span>备份</span>
       <div class="btn-group">
@@ -80,9 +84,10 @@ onMounted(() => { void refreshLogInfo() })
       </div>
     </div>
     <div class="kv-line">
-      <span>迁移口令</span>
+      <span>迁移口令
+        <FormHint inline detail="填写后，备份包中的密钥会加密保存，导入时用同一口令还原；留空则密钥不随备份迁移。跨设备迁移两端填同一口令即可。">可选</FormHint>
+      </span>
       <el-input v-model="migrationPassphrase" size="small" type="password" show-password clearable placeholder="留空 = 密钥不加密" style="width: 230px" />
     </div>
-    <div class="hint">D18：填写口令则备份包内密钥以口令加密（AES），导入时用同一口令还原；留空则密钥不随备份迁移。跨设备迁移两端填同一口令即可。</div>
   </section>
 </template>

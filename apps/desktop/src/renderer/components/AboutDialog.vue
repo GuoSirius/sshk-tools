@@ -40,6 +40,6 @@ watch(() => props.modelValue, (open) => {
       </template>
       <div v-else class="hint">运行环境信息加载中…</div>
     </section>
-    <div class="hint" style="margin-top: 10px">完整信息见 应用管理 &gt; 应用设置 &gt; 关于应用</div>
+    <div class="hint" style="margin-top: 10px; margin-bottom: 12px">完整信息见 应用管理 &gt; 应用设置 &gt; 关于应用</div>
   </el-dialog>
 </template>

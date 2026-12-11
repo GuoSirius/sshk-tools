@@ -5,6 +5,7 @@
  */
 import { ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { FormHint } from '@sshk/ui-kit'
 import { IPC_CHANNELS, toFileName, type HostApiSpec, callHostApi } from '@sshk/shared'
 
 const PRESET_EXPORT_SPEC: HostApiSpec = { group: 'presets', method: 'export', channel: IPC_CHANNELS.presetExport, label: '配置预设导出' }
@@ -49,7 +50,7 @@ async function importPresetFile(): Promise<void> {
       <!-- 开关固定居右（用户 2026-11-18：开/关前后位置不变），提示消息插在 label 与开关之间 -->
       <span class="switch-label">
         包含密钥
-        <FormHint inline detail="开启后，导出预设会携带模型 API Key 与上传密钥明文，用于可信设备间完整迁移。默认关闭（只导出配置、不含密钥）。含密钥文件请妥善保管，导入会自动写回本机密钥库。">含明文密钥</FormHint>
+        <FormHint inline detail="开启后导出文件会包含密钥明文，用于可信设备间完整迁移；默认关闭，只导出配置。含密钥文件请妥善保管，导入时自动写回本机密钥库。">含明文密钥</FormHint>
       </span>
       <span v-if="presetIncludeSecrets" class="hint danger-text switch-inline-tip">当前将导出明文密钥，请仅用于可信设备</span>
       <el-switch v-model="presetIncludeSecrets" size="small" />
@@ -61,6 +62,6 @@ async function importPresetFile(): Promise<void> {
         <el-button size="small" @click="importPresetFile">导入预设</el-button>
       </div>
     </div>
-    <div class="hint">导出模型 Provider 与上传 Profile 为 JSON 预设；默认剔除密钥、本机默认目录不带入。导入按 id 合并（同名覆盖、新增追加），含密钥预设导入时自动写回密钥库。</div>
+    <FormHint detail="把模型和上传配置导出为 JSON 文件，或从文件导入。默认不含密钥；导入时与现有配置合并，含密钥的预设会自动写回密钥库。">导入导出为 JSON 预设，默认不含密钥</FormHint>
   </section>
 </template>

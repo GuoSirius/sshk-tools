@@ -5,6 +5,7 @@
  */
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { FormHint } from '@sshk/ui-kit'
 import { IPC_CHANNELS, type HostApiSpec, callHostApi } from '@sshk/shared'
 import { appConfig } from '@renderer/composables/useAppConfig'
 
@@ -53,7 +54,7 @@ onMounted(() => { void refreshSnapshots() })
       回滚快照
       <el-switch v-model="appConfig.outputSnapshot" size="small" @change="saveSnapshotSwitch" />
     </div>
-    <div class="hint">开启后（默认关，D19 覆盖行为不变）：badge / EDM 重新生成产物前自动把旧文件留一份快照（每文件最近 1 份，总量上限 50MB 自动清最旧）。恢复会覆盖当前产物。</div>
+    <FormHint detail="开启后，工具重新生成产物前会自动保留旧版本，每个文件留最近 1 份，总量上限 50MB，超出时清理最旧的。恢复快照会覆盖当前产物。">开启后重新生成时自动保留旧版本</FormHint>
     <div v-for="s in snapshots" :key="s.id" class="kv-line">
       <span class="snap-name">{{ s.toolId }} · {{ s.rel }}</span>
       <span class="hint">{{ (s.sizeBytes / 1024).toFixed(1) }} KB · {{ snapshotTime(s.time) }}</span>

@@ -90,7 +90,7 @@ onMounted(() => { void loadAppConfig() })
                 <el-option label="亮色" value="light" />
                 <el-option label="跟随系统" value="system" />
               </el-select>
-              <FormHint inline detail="顶栏主题胶囊与此处同源（useTheme 单例），改一处两处同步">与顶栏同源</FormHint>
+              <FormHint inline detail="与顶栏主题切换保持同步，改一处两处同时生效">与顶栏同步</FormHint>
             </el-form-item>
           </FormGrid>
         </el-form>
@@ -109,7 +109,7 @@ onMounted(() => { void loadAppConfig() })
         </div>
         <div class="switch-row">
           <span class="switch-label">关闭按钮最小化到托盘
-            <FormHint inline detail="默认关：点关闭弹确认框，确认后退出应用；开启后点关闭直接隐藏到托盘（托盘需开启）。托盘不可用时仍走确认退出">默认关</FormHint>
+            <FormHint inline detail="开启后点关闭按钮直接隐藏到托盘（需先开启「系统托盘」）；默认关闭时点关闭会先弹确认框。托盘不可用仍走确认退出。">默认关</FormHint>
           </span>
           <el-switch v-model="appConfig.closeToTray" />
         </div>
@@ -126,11 +126,11 @@ onMounted(() => { void loadAppConfig() })
         </div>
         <div class="switch-row">
           <span class="switch-label">自动安装更新
-            <FormHint inline detail="默认关：新版本仅在后台下载，可在「系统与数据 → 更新」点「立即安装」；开启后退出应用时自动安装">默认关</FormHint>
+            <FormHint inline detail="开启后，已下载的新版本会在退出应用时自动安装；默认关闭时需手动点「立即安装」。">默认关</FormHint>
           </span>
           <el-switch v-model="appConfig.autoInstallOnAppQuit" />
         </div>
-        <div class="hint">检查更新 / 立即安装入口在顶栏更新胶囊与「系统与数据」页；此处只管策略开关。</div>
+        <div class="hint">检查更新与立即安装的入口在顶栏工具栏。</div>
       </section>
 
       <!-- 产物目录 -->

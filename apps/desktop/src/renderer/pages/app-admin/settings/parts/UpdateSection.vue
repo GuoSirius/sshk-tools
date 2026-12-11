@@ -6,6 +6,7 @@
  */
 import { computed } from 'vue'
 import { ElMessage } from 'element-plus'
+import { FormHint } from '@sshk/ui-kit'
 import { useUpdater } from '@renderer/composables/useUpdater'
 import { useUpdateBanner } from '@renderer/composables/useUpdateBanner'
 
@@ -70,7 +71,7 @@ async function checkUpdate(): Promise<void> {
       <el-button v-if="updaterState.phase === 'downloaded'" size="small" type="primary" @click="installUpdate">立即安装</el-button>
     </div>
     <div v-if="updaterState.phase === 'error'" class="warning-line">{{ updaterState.error }}</div>
-    <div v-if="updaterState.phase === 'disabled'" class="hint">自动更新已被环境变量 SSHK_APP_AUTO_UPDATE=0 禁用：不检查、不下载、不提示新版本（内网/定制分发场景）。</div>
-    <div v-else class="hint">自动更新默认开启（见「常规设置」）；新版本后台下载，完成后点「立即安装」重启生效。若需在退出应用时自动安装，请在「常规设置 → 自动安装更新」开启（默认关闭）。</div>
+    <FormHint v-if="updaterState.phase === 'disabled'" detail="由环境变量 SSHK_APP_AUTO_UPDATE=0 关闭，不检查、不下载、不提示新版本，常见于内网或定制分发。">自动更新已禁用</FormHint>
+    <FormHint v-else detail="更新策略在「常规设置」中调整；若要在退出应用时自动安装新版本，可在那里开启「自动安装更新」（默认关闭）。">新版本在后台下载，完成后点「立即安装」重启生效</FormHint>
   </section>
 </template>

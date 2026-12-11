@@ -38,7 +38,7 @@ onMounted(() => { void window.api.app.runtime().then((r) => { runtime.value = r 
             <tr><td>密钥</td><td><code>secrets.bin</code>（safeStorage）</td><td>主进程注入，永不下发渲染层</td></tr>
           </tbody>
         </table>
-        <div class="hint" style="margin-top: 12px">后期新增应用级菜单只需在应用管理左菜单加一组；新增工具只需把工具包放进 <code>tools/&lt;id&gt;/</code> 并写好自己的 tool.manifest.json —— 宿主构建期自动发现，零改动接入。</div>
+        <div class="hint" style="margin-top: 12px">应用功能与工具都支持按需扩展，新增后自动接入，无需改动现有配置。</div>
       </section>
     </div>
   </div>
