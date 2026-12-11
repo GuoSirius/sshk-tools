@@ -33,7 +33,7 @@ function cacheUrl(file: string): string {
  * 生成/命中缩略图，返回可直接给 <img src> 的 localres URL；任何失败返回 ''（渲染层回退）。
  * req.modified 用 FsEntry.modified（毫秒），源文件变更后缓存 key 自动失效。
  */
-export function thumbnail(core: FsCore, req: { profileId: string; path: string; modified?: number }): Promise<string> {
+export function thumbnail(core: FsCore, req: { profileId: string; path: string; modified?: number }, signal?: AbortSignal): Promise<string> {
   const entryPath = String(req?.path ?? '')
   if (!isThumbableImage(entryPath)) return Promise.resolve('')
   let resolved: ReturnType<FsCore['resolve']>
@@ -53,7 +53,7 @@ export function thumbnail(core: FsCore, req: { profileId: string; path: string; 
   const pending = inflight.get(cacheFile)
   if (pending) return pending
 
-  const task = generate(resolved, p, cacheFile)
+  const task = generate(resolved, p, cacheFile, signal)
   inflight.set(cacheFile, task)
   void task.finally(() => { inflight.delete(cacheFile) })
   return task
@@ -63,13 +63,15 @@ async function generate(
   resolved: ReturnType<FsCore['resolve']>,
   p: string,
   cacheFile: string,
+  signal?: AbortSignal,
 ): Promise<string> {
   try {
     const stat = await resolved.driver.stat(p)
     if (!stat.exists || stat.isDir) return ''
     if ((stat.size ?? 0) > THUMB_SOURCE_CAP) return ''
 
-    const { data } = await resolved.driver.readBuffer(p)
+    // signal 取消：S3/SFTP 真中断下载；OSS/FTP 忽略（调用方代次校验兜底作废）
+    const { data } = await resolved.driver.readBuffer(p, { signal })
     const image = nativeImage.createFromBuffer(data)
     if (image.isEmpty()) return ''
 

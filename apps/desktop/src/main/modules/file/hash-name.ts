@@ -46,7 +46,7 @@ export interface FsHashNameResult {
  * 计算源文件 SHA-256 并生成候选 hash 名；冲突探测经 driver.stat（全通道可用）。
  * 目录直接拒绝（无内容可哈希）；读失败/无权限由 AppError 透传给渲染层提示。
  */
-export async function hashName(core: FsCore, req: FsHashNameRequest): Promise<FsHashNameResult> {
+export async function hashName(core: FsCore, req: FsHashNameRequest, signal?: AbortSignal): Promise<FsHashNameResult> {
   const profileId = String(req?.profileId ?? '')
   const entryPath = core.assertPath(req?.path ?? '')
   if (entryPath === '/') throw new AppError('目录无法生成 hash 名', 'validation')
@@ -66,7 +66,8 @@ export async function hashName(core: FsCore, req: FsHashNameRequest): Promise<Fs
   if (cached) {
     hash = cached
   } else {
-    const { data } = await driver.readBuffer(entryPath)
+    // signal 取消：S3/SFTP 真中断下载；OSS/FTP 忽略（调用方代次校验兜底作废）
+    const { data } = await driver.readBuffer(entryPath, { signal })
     hash = createHash('sha256').update(data).digest('hex')
     if (stat.etag || stat.modified != null) hashResultCache.set(ck, hash)
   }

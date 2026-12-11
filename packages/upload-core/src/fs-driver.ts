@@ -30,8 +30,11 @@ export interface FsDriver {
   /** 同通道移动（云 copy+delete；远程 rename） */
   mv(src: string, dest: string): Promise<void>
 
-  /** 读全量内容（预览/编辑/复制用；调用方负责大小阈值） */
-  readBuffer(path: string): Promise<{ data: Buffer; size: number; modified?: number; etag?: string }>
+  /** 读全量内容（预览/编辑/复制用；调用方负责大小阈值）。
+   *  opts.signal 取消（E3/F1 · 2026-12-11 拍板「贯穿 signal，支持的彻底取消」）：
+   *  仅支持的驱动真正中断（S3 abortSignal / SFTP stream.destroy）；
+   *  不支持的（OSS get / FTP downloadTo / 本地同步读）忽略 signal，由调用方代次校验兜底作废。 */
+  readBuffer(path: string, opts?: { signal?: AbortSignal }): Promise<{ data: Buffer; size: number; modified?: number; etag?: string }>
 
   /** 写内容：Buffer 或流；onProgress 报告累计写入字节（传输进度） */
   write(path: string, body: Buffer | Readable, onProgress?: (bytes: number) => void): Promise<void>
@@ -94,6 +97,16 @@ export function deleteDeniedError(op: string, channelKind: string): Error {
     `「${op}」已取消：当前${channelKind}凭据没有删除权限（未执行任何修改，源文件原样保留）。请先为凭据开通删除/写入权限后重试。`,
     'permission',
   )
+}
+
+/** 读取消统一错误（signal 已 abort 时的拒绝口径；各驱动复用） */
+export function readCanceledError(): Error {
+  return new AppError('读取已取消（通道或目录已切换）', 'io')
+}
+
+/** signal 已取消时抛统一取消错误（下载启动前的廉价预检） */
+export function throwIfReadAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw readCanceledError()
 }
 
 // ── 递归遍历通用骨架（远程/本地驱动共用） ──

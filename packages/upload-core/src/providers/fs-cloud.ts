@@ -4,7 +4,7 @@ import { AppError, toMs } from '@sshk/shared'
 import type { FsEntry, FsListPage, FsSearchResult, FsStatResult, FsUsageResult } from '@sshk/shared'
 import { cloudKey, normalizeRootRel } from '../fs-paths'
 import { collectPrefixes } from '../directories'
-import { deleteDeniedError, type FsDriver } from '../fs-driver'
+import { deleteDeniedError, readCanceledError, throwIfReadAborted, type FsDriver } from '../fs-driver'
 import { sortFsEntries, type FsSearchBatchFn } from '../fs-driver'
 import { CLOUD_REQUEST_TIMEOUT, collectObjects, ctorOf, listCloudPage, loadSdk, specOf, strOf, withCloudTimeout, withScheme, type CloudProfile, type SdkModule } from './cloud-sdk'
 
@@ -447,26 +447,36 @@ export class CloudFsDriver implements FsDriver {
     }
   }
 
-  async readBuffer(path: string): Promise<{ data: Buffer; size: number; modified?: number; etag?: string }> {
+  async readBuffer(path: string, opts?: { signal?: AbortSignal }): Promise<{ data: Buffer; size: number; modified?: number; etag?: string }> {
+    const signal = opts?.signal
+    throwIfReadAborted(signal) // 下载启动前的廉价预检（取消后不再开新下载）
     const mod = await loadSdk(specOf(this.profile))
     const key = cloudKey(path, 'file')
     if (!key) throw new Error('目录无内容可读')
     const ep = this.profile.endpoint?.trim() ?? ''
     switch (this.profile.provider) {
       case 'aliyun-oss': {
+        // OSS SDK get 无 signal 支持（仅全局 timeout）：保留现状，取消靠调用方代次校验作废结果
         const client = this.newOss(mod, ep)
         const r = await client.get(key)
         const h = r.res?.headers ?? {}
         return { data: Buffer.from(r.content), size: r.content.length, etag: h['etag'], modified: h['last-modified'] ? new Date(h['last-modified']).getTime() : undefined }
       }
       case 'aws-s3': {
-        const S3Client = ctorOf(mod, ['S3Client'], '@aws-sdk/client-s3') as new (o: Record<string, unknown>) => { send(cmd: unknown): Promise<unknown> }
+        const S3Client = ctorOf(mod, ['S3Client'], '@aws-sdk/client-s3') as new (o: Record<string, unknown>) => { send(cmd: unknown, opts?: { abortSignal?: AbortSignal }): Promise<unknown> }
         const GetCommand = mod['GetObjectCommand'] as new (o: Record<string, unknown>) => unknown
         const client = new S3Client({
           region: this.profile.region || 'auto', endpoint: ep ? withScheme(ep) : undefined, forcePathStyle: Boolean(ep),
           credentials: { accessKeyId: this.profile.accessKeyId, secretAccessKey: this.profile.accessKeySecret },
         })
-        const r = await client.send(new GetCommand({ Bucket: this.bucketOf(), Key: key })) as { Body: Readable; ContentLength?: number; ETag?: string; LastModified?: string }
+        let r: { Body: Readable; ContentLength?: number; ETag?: string; LastModified?: string }
+        try {
+          r = await client.send(new GetCommand({ Bucket: this.bucketOf(), Key: key }), { abortSignal: signal }) as typeof r
+        } catch (err) {
+          // SDK 中断抛 AbortError（含 body 流阶段）：归一为统一取消错误
+          if (signal?.aborted) throw readCanceledError()
+          throw err
+        }
         const data = await streamToBuffer(r.Body)
         return { data, size: data.length, etag: r.ETag, modified: r.LastModified ? new Date(r.LastModified).getTime() : undefined }
       }

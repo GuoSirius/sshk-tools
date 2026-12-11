@@ -4,7 +4,7 @@ import { Client as FtpClient } from 'basic-ftp'
 import { Client as SshClient } from 'ssh2'
 import type { FsEntry, FsListPage, FsSearchResult, FsStatResult, FsUsageResult } from '@sshk/shared'
 import { fsBasename, fsJoin, fsParent, normalizeRootRel } from '../fs-paths'
-import { deleteDeniedError, type FsDriver } from '../fs-driver'
+import { deleteDeniedError, readCanceledError, throwIfReadAborted, type FsDriver } from '../fs-driver'
 import { nameMatches, sortFsEntries, walkRemote, type FsSearchBatchFn } from '../fs-driver'
 import type { RemoteProfile } from './remote'
 
@@ -353,9 +353,12 @@ export class RemoteFsDriver implements FsDriver {
     },
   }
 
-  async readBuffer(path: string): Promise<{ data: Buffer; size: number; modified?: number; etag?: string }> {
+  async readBuffer(path: string, opts?: { signal?: AbortSignal }): Promise<{ data: Buffer; size: number; modified?: number; etag?: string }> {
+    const signal = opts?.signal
+    throwIfReadAborted(signal)
     const target = this.abs(path)
     if (this.isFtp) {
+      // basic-ftp downloadTo 无 signal 支持：保留现状，取消靠调用方代次校验作废结果
       return await withFtp(this.profile, async (client) => {
         const sink = memorySink()
         await client.downloadTo(sink, target)
@@ -366,9 +369,17 @@ export class RemoteFsDriver implements FsDriver {
     return await withSftp(this.profile, (sftp) => new Promise((res, rej) => {
       const chunks: Buffer[] = []
       const stream = sftp.createReadStream(target)
+      // signal 取消 = 真中断：destroy 读流并拒绝（ssh2 createReadStream 可随时销毁）
+      const onAbort = (): void => {
+        stream.destroy()
+        rej(readCanceledError())
+      }
+      signal?.addEventListener('abort', onAbort, { once: true })
+      const cleanup = (): void => { signal?.removeEventListener('abort', onAbort) }
       stream.on('data', (c: Buffer) => chunks.push(c))
-      stream.on('error', (e: Error) => rej(e))
+      stream.on('error', (e: Error) => { cleanup(); rej(e) })
       stream.on('end', () => {
+        cleanup()
         const data = bufferFromChunks(chunks)
         res({ data, size: data.length })
       })

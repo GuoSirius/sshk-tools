@@ -226,21 +226,40 @@ export class FsRuntime implements FsCore {
     return media.readMedia(this, req)
   }
 
-  /** 网格图片缩略图：缓存开时返回 localres URL，失败返回空串（渲染层回退直链/icon） */
-  thumbnail(req: { profileId: string; path: string; modified?: number }): Promise<string> {
-    return thumbnail.thumbnail(this, req)
+  /** 网格图片缩略图：缓存开时返回 localres URL，失败返回空串（渲染层回退直链/icon）。
+   *  带代次校验：切目录/切 profile 后 abort（S3/SFTP 真中断）或作废结果，恒返回 ''。 */
+  async thumbnail(req: { profileId: string; path: string; modified?: number }): Promise<string> {
+    const profileId = String(req?.profileId ?? '')
+    const ticket = this.reads.acquire(profileId)
+    try {
+      const url = await thumbnail.thumbnail(this, req, ticket.signal)
+      return this.reads.isValid(profileId, ticket.gen) ? url : ''
+    } catch {
+      return '' // 缩略图是增强功能：取消/失败一律静默回退
+    } finally {
+      ticket.release()
+    }
   }
 
-  /** 重命名生成 hash 名：主进程算 SHA-256 + 冲突探测（带代次校验：切走作废） */
+  /** 重命名生成 hash 名：主进程算 SHA-256 + 冲突探测（带代次校验：切走 abort/作废） */
   async hashName(req: hashName.FsHashNameRequest): Promise<hashName.FsHashNameResult> {
     const profileId = String(req?.profileId ?? '')
-    const gen = this.reads.begin(profileId)
-    const result = await hashName.hashName(this, req)
-    if (!this.reads.isValid(profileId, gen)) throw new AppError('读操作已取消（通道或目录已切换）', 'io')
-    return result
+    const ticket = this.reads.acquire(profileId)
+    const canceled = (): AppError => new AppError('读操作已取消（通道或目录已切换）', 'io')
+    try {
+      const result = await hashName.hashName(this, req, ticket.signal)
+      if (!this.reads.isValid(profileId, ticket.gen)) throw canceled()
+      return result
+    } catch (err) {
+      // abort 中断（S3 AbortError / SFTP destroy）统一归为取消口径；未被取消的原样上抛
+      if (!this.reads.isValid(profileId, ticket.gen)) throw canceled()
+      throw err
+    } finally {
+      ticket.release()
+    }
   }
 
-  /** 切目录/切 profile：bump 代次使在途长读结果作废（E3/F1）。无参 = 全部 profile。 */
+  /** 切目录/切 profile：bump 代次 + abort 在途 signal（E3/F1）。无参 = 全部 profile。 */
   cancelReads(profileId?: string): number {
     if (profileId) return this.reads.bump(profileId)
     for (const id of this.reads.allIds()) this.reads.bump(id)
