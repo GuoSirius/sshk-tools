@@ -27510,22 +27510,13 @@ var require_override = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	}
 	module.exports = override;
 }));
-// __vite-browser-external:os
-var require___vite_browser_external_os = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	module.exports = Object.create(new Proxy({}, { get(_, key) {
-		if (key !== "__esModule" && key !== "__proto__" && key !== "constructor" && key !== "splice") {
-			const path = "os";
-			throw new Error(`Module "${path}" has been externalized for browser compatibility. Cannot access "${path}.${key}" in client code.  See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.`);
-		}
-	} }));
-}));
 // node_modules/.pnpm/clean-css@5.3.3/node_modules/clean-css/lib/options/format.js
 var require_format$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var override = require_override();
 	function getSystemLineBreak() {
 		var systemLineBreak = "\n";
 		try {
-			systemLineBreak = require___vite_browser_external_os().EOL;
+			systemLineBreak = require___vite_browser_external().EOL;
 		} catch (_) {}
 		return systemLineBreak;
 	}
@@ -34557,33 +34548,6 @@ var require_compatibility = /* @__PURE__ */ __commonJSMin(((exports, module) => 
 	}
 	module.exports = compatibilityFrom;
 }));
-// __vite-browser-external:http
-var require___vite_browser_external_http = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	module.exports = Object.create(new Proxy({}, { get(_, key) {
-		if (key !== "__esModule" && key !== "__proto__" && key !== "constructor" && key !== "splice") {
-			const path = "http";
-			throw new Error(`Module "${path}" has been externalized for browser compatibility. Cannot access "${path}.${key}" in client code.  See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.`);
-		}
-	} }));
-}));
-// __vite-browser-external:https
-var require___vite_browser_external_https = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	module.exports = Object.create(new Proxy({}, { get(_, key) {
-		if (key !== "__esModule" && key !== "__proto__" && key !== "constructor" && key !== "splice") {
-			const path = "https";
-			throw new Error(`Module "${path}" has been externalized for browser compatibility. Cannot access "${path}.${key}" in client code.  See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.`);
-		}
-	} }));
-}));
-// __vite-browser-external:url
-var require___vite_browser_external_url = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	module.exports = Object.create(new Proxy({}, { get(_, key) {
-		if (key !== "__esModule" && key !== "__proto__" && key !== "constructor" && key !== "splice") {
-			const path = "url";
-			throw new Error(`Module "${path}" has been externalized for browser compatibility. Cannot access "${path}.${key}" in client code.  See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.`);
-		}
-	} }));
-}));
 // node_modules/.pnpm/clean-css@5.3.3/node_modules/clean-css/lib/utils/is-http-resource.js
 var require_is_http_resource = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var HTTP_RESOURCE_PATTERN = /^http:\/\//;
@@ -34602,9 +34566,9 @@ var require_is_https_resource = /* @__PURE__ */ __commonJSMin(((exports, module)
 }));
 // node_modules/.pnpm/clean-css@5.3.3/node_modules/clean-css/lib/reader/load-remote-resource.js
 var require_load_remote_resource = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var http = require___vite_browser_external_http();
-	var https = require___vite_browser_external_https();
-	var url = require___vite_browser_external_url();
+	var http = require___vite_browser_external();
+	var https = require___vite_browser_external();
+	var url = require___vite_browser_external();
 	var isHttpResource = require_is_http_resource();
 	var isHttpsResource = require_is_https_resource();
 	var override = require_override();
@@ -34666,7 +34630,7 @@ var require_inline = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 }));
 // node_modules/.pnpm/clean-css@5.3.3/node_modules/clean-css/lib/options/inline-request.js
 var require_inline_request = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var url = require___vite_browser_external_url();
+	var url = require___vite_browser_external();
 	var override = require_override();
 	function inlineRequestFrom(option) {
 		return override(proxyOptionsFrom(process.env.HTTP_PROXY || process.env.http_proxy), option || {});
@@ -34724,18 +34688,9 @@ var require_rebase$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	}
 	module.exports = rebaseFrom;
 }));
-// __vite-browser-external:path
-var require___vite_browser_external_path = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	module.exports = Object.create(new Proxy({}, { get(_, key) {
-		if (key !== "__esModule" && key !== "__proto__" && key !== "constructor" && key !== "splice") {
-			const path = "path";
-			throw new Error(`Module "${path}" has been externalized for browser compatibility. Cannot access "${path}.${key}" in client code.  See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.`);
-		}
-	} }));
-}));
 // node_modules/.pnpm/clean-css@5.3.3/node_modules/clean-css/lib/options/rebase-to.js
 var require_rebase_to = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var path = require___vite_browser_external_path();
+	var path = require___vite_browser_external();
 	function rebaseToFrom(option) {
 		return option ? path.resolve(option) : process.cwd();
 	}
@@ -36768,15 +36723,6 @@ var require_input_source_map_tracker = /* @__PURE__ */ __commonJSMin(((exports, 
 	}
 	module.exports = inputSourceMapTracker;
 }));
-// __vite-browser-external:fs
-var require___vite_browser_external_fs = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	module.exports = Object.create(new Proxy({}, { get(_, key) {
-		if (key !== "__esModule" && key !== "__proto__" && key !== "constructor" && key !== "splice") {
-			const path = "fs";
-			throw new Error(`Module "${path}" has been externalized for browser compatibility. Cannot access "${path}.${key}" in client code.  See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.`);
-		}
-	} }));
-}));
 // node_modules/.pnpm/clean-css@5.3.3/node_modules/clean-css/lib/utils/is-remote-resource.js
 var require_is_remote_resource = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var REMOTE_RESOURCE_PATTERN = /^(\w+:\/\/|\/\/)/;
@@ -36796,8 +36742,8 @@ var require_has_protocol = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 }));
 // node_modules/.pnpm/clean-css@5.3.3/node_modules/clean-css/lib/reader/is-allowed-resource.js
 var require_is_allowed_resource = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var path = require___vite_browser_external_path();
-	var url = require___vite_browser_external_url();
+	var path = require___vite_browser_external();
+	var url = require___vite_browser_external();
 	var isRemoteResource = require_is_remote_resource();
 	var hasProtocol = require_has_protocol();
 	var HTTP_PROTOCOL = "http:";
@@ -36849,7 +36795,7 @@ var require_match_data_uri = /* @__PURE__ */ __commonJSMin(((exports, module) =>
 }));
 // node_modules/.pnpm/clean-css@5.3.3/node_modules/clean-css/lib/reader/rebase-local-map.js
 var require_rebase_local_map = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var path = require___vite_browser_external_path();
+	var path = require___vite_browser_external();
 	function rebaseLocalMap(sourceMap, sourceUri, rebaseTo) {
 		var currentPath = path.resolve("");
 		var absoluteUri = path.resolve(currentPath, sourceUri);
@@ -36863,8 +36809,8 @@ var require_rebase_local_map = /* @__PURE__ */ __commonJSMin(((exports, module) 
 }));
 // node_modules/.pnpm/clean-css@5.3.3/node_modules/clean-css/lib/reader/rebase-remote-map.js
 var require_rebase_remote_map = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var path = require___vite_browser_external_path();
-	var url = require___vite_browser_external_url();
+	var path = require___vite_browser_external();
+	var url = require___vite_browser_external();
 	function rebaseRemoteMap(sourceMap, sourceUri) {
 		var sourceDirectory = path.dirname(sourceUri);
 		sourceMap.sources = sourceMap.sources.map(function(source) {
@@ -36884,8 +36830,8 @@ var require_is_data_uri_resource = /* @__PURE__ */ __commonJSMin(((exports, modu
 }));
 // node_modules/.pnpm/clean-css@5.3.3/node_modules/clean-css/lib/reader/apply-source-maps.js
 var require_apply_source_maps = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var fs = require___vite_browser_external_fs();
-	var path = require___vite_browser_external_path();
+	var fs = require___vite_browser_external();
+	var path = require___vite_browser_external();
 	var isAllowedResource = require_is_allowed_resource();
 	var matchDataUri = require_match_data_uri();
 	var rebaseLocalMap = require_rebase_local_map();
@@ -37108,8 +37054,8 @@ var require_extract_import_url_and_media = /* @__PURE__ */ __commonJSMin(((expor
 }));
 // node_modules/.pnpm/clean-css@5.3.3/node_modules/clean-css/lib/reader/load-original-sources.js
 var require_load_original_sources = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var fs = require___vite_browser_external_fs();
-	var path = require___vite_browser_external_path();
+	var fs = require___vite_browser_external();
+	var path = require___vite_browser_external();
 	var isAllowedResource = require_is_allowed_resource();
 	var hasProtocol = require_has_protocol();
 	var isRemoteResource = require_is_remote_resource();
@@ -37225,8 +37171,8 @@ var require_restore_import = /* @__PURE__ */ __commonJSMin(((exports, module) =>
 }));
 // node_modules/.pnpm/clean-css@5.3.3/node_modules/clean-css/lib/reader/rewrite-url.js
 var require_rewrite_url = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var path = require___vite_browser_external_path();
-	var url = require___vite_browser_external_url();
+	var path = require___vite_browser_external();
+	var url = require___vite_browser_external();
 	var isDataUriResource = require_is_data_uri_resource();
 	var DOUBLE_QUOTE = "\"";
 	var SINGLE_QUOTE = "'";
@@ -38066,8 +38012,8 @@ var require_tokenize = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 }));
 // node_modules/.pnpm/clean-css@5.3.3/node_modules/clean-css/lib/reader/read-sources.js
 var require_read_sources = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var fs = require___vite_browser_external_fs();
-	var path = require___vite_browser_external_path();
+	var fs = require___vite_browser_external();
+	var path = require___vite_browser_external();
 	var applySourceMaps = require_apply_source_maps();
 	var extractImportUrlAndMedia = require_extract_import_url_and_media();
 	var isAllowedResource = require_is_allowed_resource();
@@ -38859,7 +38805,7 @@ var require_query = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 }));
 // node_modules/.pnpm/relateurl@0.2.7/node_modules/relateurl/lib/parse/urlstring.js
 var require_urlstring = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var _parseUrl = require___vite_browser_external_url().parse;
+	var _parseUrl = require___vite_browser_external().parse;
 	function clean(urlObj) {
 		var scheme = urlObj.protocol;
 		if (scheme) {
