@@ -212,10 +212,20 @@ const rendered = computed<PoolItem[]>(() => {
   return visible.value.filter((i) => !inTaskCard.has(i.url)).slice(0, renderedCount.value)
 })
 
-/** 预览 URL 解析钩子包装（单图预览由 PickerThumbGrid 逐张调用） */
+/** 预览 URL 解析钩子包装（预览逐张/成组经此解析，rich-text 传 localres 显示形态转换） */
 function resolveSrcOf(url: string): string {
   return props.resolveSrc ? props.resolveSrc(url) : url
 }
+
+/**
+ * 多图翻看预览源（当前 tab 可见全集）：上传/已选择 tab 数据都在本地内存且量小，预览全集可左右翻看；
+ * 图库 tab 文件多（可达数百上千），传空走「每次点击只预览一张」（2026-12-11 用户拍板）。
+ */
+const tabPreviewUrls = computed<string[]>(() => {
+  if (tab.value === 'gallery') return []
+  const view = tab.value === 'upload' ? uploadView.value : selectedView.value
+  return view.map((i) => resolveSrcOf(i.url))
+})
 
 /** 作用域中文标签，用于「已选择」tab 卡片标注来源 */
 function scopeLabel(scope: string): string {
@@ -478,6 +488,7 @@ function onPaneScroll(e: Event): void {
         <PickerThumbGrid
           :tab="tab"
           :items="rendered"
+          :preview-urls="tabPreviewUrls"
           :is-image="isImage"
           :is-selected="isSelected"
           :resolve-src="resolveSrcOf"

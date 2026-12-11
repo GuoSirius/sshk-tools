@@ -246,6 +246,8 @@ export function useFsMedia(deps: FsMediaDeps) {
         title: () => entry.name,
         onHidden: () => { imageViewerOpen.value = false },
         onImageError: onError,
+        // 直链失败即销毁并由宿主重开回退源（image-viewer 默认已改为占位不销毁，此处必须显式开启）
+        closeOnError: true,
       })
     }
     if (directUrl) {

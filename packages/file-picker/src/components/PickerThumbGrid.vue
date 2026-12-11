@@ -19,6 +19,8 @@ const props = defineProps<{
   tab: PickerTab
   /** 已渲染条目（分批渲染切片） */
   items: PoolItem[]
+  /** 当前页签的多图翻看预览源（可见全集按序解析后的 URL；图库 tab 传 []，走单张预览） */
+  previewUrls: string[]
   /** 图片模式：缩略图 + 大图预览；文件模式：类型图标卡片 */
   isImage: boolean
   isSelected(item: PoolItem): boolean
@@ -42,17 +44,24 @@ async function copyLink(item: PoolItem): Promise<void> {
 }
 
 /**
- * 每次点击只预览当前这一张（2026-12-11 用户反馈「预览一闪就消失」）：
- * viewer.js 会给传入的每张图挂 error，任一坏图都会 destroy 整个 viewer——此前把
- * previewUrls 整个可见集合传进去，列表里只要有一张失效图片，点好图也会瞬间闪退。
- * 这里只传单张；该张自身失效时给明确 toast，避免静默闪退。
+ * 三 tab 差异化预览（2026-12-11 用户拍板）：
+ * - 图库 tab：文件多，每次只预览点击的这一张；该张自身失效时 closeOnError 直接关闭 + toast，
+ *   不留空画布。
+ * - 上传 / 已选择 tab：预览当前 tab 可见全集，可左右翻看；坏图由查看器内联破损占位展示
+ *   （image-viewer 默认失败不销毁），多图翻看不被中断。
  */
-function previewOne(item: PoolItem): void {
-  openImageViewer({
-    sources: [props.resolveSrc(item.url)],
-    title: () => item.name || item.key || '',
-    onImageError: () => ElMessage.error('图片加载失败或链接已失效'),
-  })
+function preview(item: PoolItem): void {
+  if (props.tab === 'gallery') {
+    openImageViewer({
+      images: [props.resolveSrc(item.url)],
+      title: () => item.name || item.key || '',
+      closeOnError: true,
+      onImageError: () => ElMessage.error('图片加载失败或链接已失效'),
+    })
+    return
+  }
+  const index = props.previewUrls.indexOf(props.resolveSrc(item.url))
+  openImageViewer({ images: props.previewUrls, index: Math.max(0, index) })
 }
 </script>
 
@@ -71,7 +80,7 @@ function previewOne(item: PoolItem): void {
       fit="cover"
       loading="lazy"
       class="thumb-img"
-      @click.stop="previewOne(item)"
+      @click.stop="preview(item)"
     >
       <template #placeholder>
         <div class="img-placeholder" aria-hidden="true">
