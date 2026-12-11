@@ -100,6 +100,8 @@ export function setupServices(): AppServices {
       })
     },
     chat: async (req) => {
+      // 双层校验（后端层，2026-12-11 实锤：demo 直连传空 baseURL 报 ERR_INVALID_URL 不可读）
+      if (!req.baseURL) throw new AppError('直连 chat 缺少 baseURL：请在请求中提供模型端点地址，或改用「按 Provider 对话」走宿主配置', 'validation')
       const provider: LlmProvider = {
         _id: 'host-tool-vision',
         name: 'Tool Vision',

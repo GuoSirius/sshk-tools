@@ -4,7 +4,7 @@ import { ElMessage } from 'element-plus'
 import { call, logs } from '../store'
 
 /** 能力演示页（2026-11-16 用户反馈改版）：左侧能力导航 + 右侧详情面板 */
-const providers = ref<{ _id: string; name: string; kind: string; model: string; hasApiKey: boolean }[]>([])
+const providers = ref<{ _id: string; name: string; kind: string; model: string; baseURL?: string; hasApiKey: boolean }[]>([])
 const providerId = ref('')
 async function loadProviders(): Promise<void> {
   const list = await call<typeof providers.value>('listProviders')
@@ -24,7 +24,10 @@ const chatOutputDirect = ref('')
 async function runChatDirect(): Promise<void> {
   const p = providers.value.find((x) => x._id === providerId.value)
   if (!p) { ElMessage.warning('请先选择 Provider'); return }
-  const r = await call<string>('chat', { baseURL: p.kind === 'local' ? 'http://localhost:11434/v1' : '', model: p.model, messages: [{ role: 'user', content: chatInput.value }] })
+  // 2026-12-11 实锤修复：远程 Provider 此前写死 baseURL:''，fetch('/chat/completions') 必现 ERR_INVALID_URL
+  const baseURL = p.baseURL || (p.kind === 'local' ? 'http://localhost:11434/v1' : '')
+  if (!baseURL) { ElMessage.warning(`Provider「${p.name}」未配置端点地址（baseURL），无法直连；请在 模型配置 中补齐或改用「按 Provider 对话」`); return }
+  const r = await call<string>('chat', { baseURL, model: p.model, messages: [{ role: 'user', content: chatInput.value }] })
   if (r !== undefined) chatOutputDirect.value = r
 }
 
