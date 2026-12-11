@@ -10,6 +10,9 @@ export * from './data-url'
 export * from './dev-flag'
 /** H3 前端日志上报唯一口径（CR-25② · P0-7） */
 export * from './front-log'
+/** 宿主能力调用与安全代理唯一口径（A3 · 2026-12-11 下沉：纯逻辑零 DOM 框架依赖） */
+export * from './host-api'
+export * from './safe-host'
 /** 构建期烤入 env + 覆盖白名单（getEnv 统一取值入口） */
 export * from './baked-env'
 export * from './constants'
