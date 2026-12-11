@@ -286,8 +286,8 @@ const api = {
       invoke(IPC_CHANNELS.snapshotList),
     /** 恢复快照到原路径（覆盖当前产物） */
     restore: (id: string): Promise<string> => invoke(IPC_CHANNELS.snapshotRestore, id),
-    /** 清空全部快照 */
-    clear: (): Promise<{ removed: number }> => invoke(IPC_CHANNELS.snapshotClear),
+    /** 清空快照：传 toolId 只清该工具，不传清全部（工具产物页按 toolId 调用） */
+    clear: (toolId?: string): Promise<{ removed: number }> => invoke(IPC_CHANNELS.snapshotClear, toolId),
   },
   backup: {
     export: (zipPath: string, passphrase?: string): Promise<unknown> =>

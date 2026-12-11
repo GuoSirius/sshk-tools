@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { toolConfigKey } from '@sshk/shared'
 import {
   clearSnapshots,
   listSnapshots,
@@ -27,7 +28,7 @@ afterEach(() => {
 })
 
 describe('outputSnapshotOptions（N4 开关）', () => {
-  const cfg = (value: unknown): SnapshotConfigReader => ({ get: (key) => (key === 'app.outputSnapshot' ? value : null) })
+  const cfg = (value: unknown): SnapshotConfigReader => ({ get: (key) => (key === toolConfigKey('badge-studio', 'outputSnapshot') ? value : null) })
 
   it('开关关闭 / 未配置返回空对象（D19 默认行为零变化）', () => {
     expect(outputSnapshotOptions(undefined, 'tool', userData)).toEqual({})
@@ -38,6 +39,11 @@ describe('outputSnapshotOptions（N4 开关）', () => {
   it('开关开启返回 .snapshots/<toolId> 快照目录', () => {
     const opts = outputSnapshotOptions(cfg(true), 'badge-studio', userData)
     expect(opts.snapshotDir).toBe(join(userData, '.snapshots', 'badge-studio'))
+  })
+
+  it('工具级开关互不串台：badge 开启不影响 edm', () => {
+    expect(outputSnapshotOptions(cfg(true), 'badge-studio', userData).snapshotDir).toBe(join(userData, '.snapshots', 'badge-studio'))
+    expect(outputSnapshotOptions(cfg(true), 'edm-studio', userData)).toEqual({})
   })
 })
 

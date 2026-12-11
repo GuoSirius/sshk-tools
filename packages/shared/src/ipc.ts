@@ -228,7 +228,7 @@ export const IPC_CHANNELS = {
   /** N3 配置预设分享：导出（脱敏 JSON）/ 导入（按 id 合并，密钥不随预设走） */
   presetExport: 'preset:export',
   presetImport: 'preset:import',
-  /** N4 回滚快照：列表 / 恢复 / 清空（开关 app.outputSnapshot 默认关，D19 行为零变化） */
+  /** N4 回滚快照：列表 / 恢复 / 清空（toolId 可选，传则只清该工具；开关工具级 tools.<toolId>.outputSnapshot 默认关） */
   snapshotList: 'snapshot:list',
   snapshotRestore: 'snapshot:restore',
   snapshotClear: 'snapshot:clear',

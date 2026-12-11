@@ -14,8 +14,6 @@ export const appConfig = reactive({
   autoUpdate: true,
   autoInstallOnAppQuit: false,
   developerMode: false,
-  /** 回滚快照开关（D19）：「系统与数据」页快照卡独立保存（不走 saveAppConfig） */
-  outputSnapshot: false,
   /** 关闭按钮最小化到托盘（用户 2026-11-18）：默认关=关闭需二次确认后退出应用；开=点关闭隐藏到托盘 */
   closeToTray: false,
 })
@@ -37,12 +35,11 @@ export async function loadAppConfig(): Promise<void> {
   appConfig.autoUpdate = await bool('app.autoUpdate', true)
   appConfig.autoInstallOnAppQuit = await bool('app.autoInstallOnAppQuit', false)
   appConfig.developerMode = await bool('app.developerMode', false)
-  appConfig.outputSnapshot = await bool('app.outputSnapshot', false)
   appConfig.closeToTray = await bool('app.closeToTray', false)
 }
 
 /** 保存常规设置分组配置，各页只写自己负责的 key；未知分组直接拒绝不落盘。
- *  outputSnapshot（回滚快照）不走此函数：「系统与数据」页快照卡开关即改即存。 */
+ *  回滚快照开关归各工具产物页，走 tools.<toolId>.outputSnapshot，不在此管理。 */
 export async function saveAppConfig(group: 'general'): Promise<boolean> {
   if (group !== 'general') return false
   const pairs: [string, unknown][] = [

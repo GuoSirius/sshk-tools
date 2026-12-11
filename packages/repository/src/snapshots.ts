@@ -1,10 +1,10 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { now } from '@sshk/shared'
+import { now, toolConfigKey } from '@sshk/shared'
 
 /**
  * N4 回滚快照（plans/05 §八）：
- * `app.outputSnapshot` 开启时（默认关，D19 行为零变化），覆盖产物前把旧文件
+ * 工具级 `tools.<toolId>.outputSnapshot` 开启时（默认关，D19 行为零变化），覆盖产物前把旧文件
  * 复制进 `<userData>/.snapshots/<toolId>/<产物相对路径>`（每文件只保留最近 1 份）。
  * 全量快照上限 50MB，超出自动从最旧开始清理。
  * 纯 fs 实现（不依赖 electron），宿主与工具插件共用同一份逻辑。
@@ -24,13 +24,13 @@ export interface OutputSnapshotMeta {
   sizeBytes: number
 }
 
-/** 快照列表行（设置页展示 / 恢复入口） */
+/** 快照列表行（工具产物页展示 / 恢复入口） */
 export interface OutputSnapshotEntry extends OutputSnapshotMeta {
   /** 稳定标识：`<toolId>/<rel>`，restore 用 */
   id: string
 }
 
-/** 最小配置投影：只读 `app.outputSnapshot` 开关 */
+/** 最小配置投影：只读工具级 `tools.<toolId>.outputSnapshot` 开关 */
 export interface SnapshotConfigReader {
   get(key: string): unknown
 }
@@ -44,7 +44,7 @@ export function outputSnapshotOptions(
   toolId: string,
   userDataDir: string,
 ): { snapshotDir?: string } {
-  if (!cfg || cfg.get('app.outputSnapshot') !== true) return {}
+  if (!cfg || cfg.get(toolConfigKey(toolId, 'outputSnapshot')) !== true) return {}
   return { snapshotDir: join(userDataDir, '.snapshots', toolId) }
 }
 
@@ -122,7 +122,7 @@ function toEntry(root: string, snap: SnapRootAware): OutputSnapshotEntry {
   return { ...snap.meta, id }
 }
 
-/** 快照清单（按时间倒序，最新的在前；供设置页展示） */
+/** 快照清单（按时间倒序，最新的在前；供工具产物页展示） */
 export function listSnapshots(root: string): OutputSnapshotEntry[] {
   return collectSnapshots(root)
     .map((s) => toEntry(root, s))
@@ -140,7 +140,7 @@ export function restoreSnapshot(root: string, id: string): string {
   return snap.meta.origPath
 }
 
-/** 清空全部快照（设置页「清空快照」；仅清应用自己的 .snapshots 目录） */
+/** 清空快照（工具侧传 `<userData>/.snapshots/<toolId>` 只清本工具；宿主传根目录则清全部） */
 export function clearSnapshots(root: string): number {
   const count = collectSnapshots(root).length
   if (existsSync(root)) rmSync(root, { recursive: true, force: true })

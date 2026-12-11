@@ -16,8 +16,8 @@ export const host = createSafeHost({
   /** N5：从 EDM 邮件选择源 HTML（mail:list 单通道） */
   edm: { api: C.edmApi },
   upload: { batch: C.uploadBatch },
-  /** 产物回滚：列出/恢复本工具的产物快照（与设置页共用宿主 snapshot:* 通道） */
-  snapshots: { list: C.snapshotList, restore: C.snapshotRestore },
+  /** 产物回滚：列出/恢复/清空本工具的产物快照（宿主 snapshot:* 通道） */
+  snapshots: { list: C.snapshotList, restore: C.snapshotRestore, clear: C.snapshotClear },
   badge: {
     generate: C.badgeGenerate,
     sourceState: C.badgeSourceState,

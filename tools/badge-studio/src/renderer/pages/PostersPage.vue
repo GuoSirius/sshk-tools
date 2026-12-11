@@ -11,7 +11,7 @@ import {
   shareDialog, refreshShareLinks, posterLinkState,
   batchExportHtml, batchDeletePosters, openListShare,
   startNewPosterConfirm,
-  snapshotDialog, restoreSnapshotVersion,
+  snapshotDialog, restoreSnapshotVersion, toggleSnapshotEnabled, clearSnapshotHistory,
 } from '../store'
 
 /**
@@ -250,7 +250,10 @@ watch(() => shareDialog.open, (open) => { if (!open) void refreshShareLinks() })
       :entries="snapshotDialog.rows"
       :target-name="snapshotDialog.targetName"
       :loading="snapshotDialog.loading"
+      :snapshot-enabled="snapshotDialog.enabled"
       @restore="restoreSnapshotVersion"
+      @toggle="toggleSnapshotEnabled"
+      @clear="clearSnapshotHistory"
     />
   </div>
 </template>

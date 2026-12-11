@@ -62,9 +62,14 @@ export function registerBackupIpc(ctx: IpcContext): void {
   })
   handleOk(IPC_CHANNELS.presetImport, (_event, filePath: string) => importPreset(services.config, String(filePath ?? ''), presetSecrets))
 
-  // ── N4 回滚快照：列表 / 恢复 / 清空（开关 app.outputSnapshot 在设置页）──
+  // ── N4 回滚快照：列表 / 恢复 / 清空（开关已下沉到各工具产物页：tools.<toolId>.outputSnapshot）──
   const snapshotRoot = join(app.getPath('userData'), '.snapshots')
   handleOk(IPC_CHANNELS.snapshotList, () => listSnapshots(snapshotRoot))
   handleOk(IPC_CHANNELS.snapshotRestore, (_event, id: string) => restoreSnapshot(snapshotRoot, String(id ?? '')))
-  handleOk(IPC_CHANNELS.snapshotClear, () => ({ removed: clearSnapshots(snapshotRoot) }))
+  handleOk(IPC_CHANNELS.snapshotClear, (_event, toolId?: string) => {
+    // 工具侧只清自己的目录；toolId 严格白名单，防止路径穿越清到其它目录
+    const id = String(toolId ?? '')
+    if (id && !/^[A-Za-z0-9_-]+$/.test(id)) throw new AppError('非法的工具标识', 'validation')
+    return { removed: clearSnapshots(id ? join(snapshotRoot, id) : snapshotRoot) }
+  })
 }
